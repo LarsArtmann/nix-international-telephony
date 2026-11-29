@@ -15,7 +15,8 @@ Verdict table + exit codes (the vantage-probe contract):
                          40008 template catch-all, or auth)
   exit 3  NO_ECHO       send accepted but no matching inbound event
                          within the await window
-  exit 4  UNREACHABLE   the bridge receiver never answered /recent
+  exit 4  UNREACHABLE   the bridge receiver never answered /recent,
+                         or the send itself failed at the transport level
 
 The thread tag: the bridge tags inbound WhatsApp senders
 `whatsapp+<number>` (both directions collapse to one webphone thread);
@@ -151,8 +152,8 @@ except urllib.error.HTTPError as error:
     )
     sys.exit(2)
 except (urllib.error.URLError, TimeoutError) as error:
-    print(f"[probe] send transport failure: {error}")
-    sys.exit(3)
+    print(f"[probe] send transport failure (UNREACHABLE): {error}")
+    sys.exit(4)
 
 print(f"[probe] sent {nonce} to {args.to_number} (provider ref {provider_ref})")
 

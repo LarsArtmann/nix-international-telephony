@@ -42,6 +42,8 @@ import re
 import sys
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 TILDE_FENCE_RE = re.compile(r"^~~~")
 STRIKE_RE = re.compile(r"~~")
@@ -193,7 +195,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "paths",
         nargs="*",
-        default=["docs/status/archived", "docs/planning/archived"],
+        default=[
+            str(REPO_ROOT / "docs/status/archived"),
+            str(REPO_ROOT / "docs/planning/archived"),
+        ],
         help="files or directories to audit (default: the archived snapshot dirs)",
     )
     parser.add_argument("--self-test", action="store_true", help="run the negative arms")
@@ -206,15 +211,24 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.self_test:
-        return self_test()
+        try:
+            return self_test()
+        except AssertionError as error:  # an arm regressed: the gate itself is broken
+            print(f"{Path(__file__).name}: self-test FAILED: {error}", file=sys.stderr)
+            return 2
 
     files: list[Path] = []
+    missing = 0
     for entry in args.paths:
         path = Path(entry)
         if path.is_dir():
             files.extend(sorted(path.glob("*.md")))
         elif path.exists():
             files.append(path)
+        else:
+            # A path that matches nothing must never read as a clean sweep.
+            print(f"{path}: no such file or directory")
+            missing += 1
 
     total = 0
     for path in files:
@@ -225,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     for finding in triangle_findings(args.repo_root):
         print(f"triangle: {finding}")
         total += 1
+    total += missing
     print(f"{len(files)} files audited, {total} finding(s)")
     return 1 if total else 0
 

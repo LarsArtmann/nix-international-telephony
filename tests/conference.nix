@@ -29,6 +29,8 @@ in
     };
 
   testScript = ''
+    import time
+
     ${common.bootWait}
 
     wait_for_freeswitch(machine, "test-es-4d5e6f")
@@ -57,7 +59,10 @@ in
         f"{fs_cli} 'conference standup list'", timeout=20
     )
     print(f"CONF-LIST:\n    {listing}", flush=True)
-    assert listing.count("@") >= 2 or "2" in listing, listing
+    # The header names the member count; the "@" arm is the fallback
+    # for a member line per participant. A bare "2" anywhere in the
+    # listing (a UUID, a timestamp) proved nothing.
+    assert "(2 members" in listing or listing.count("@") >= 2, listing
 
     # Both legs finish; each must have received the mixed bridge audio
     # (the other member's noise), not just MOH.
@@ -89,10 +94,17 @@ in
     machine.wait_until_succeeds(
         "grep -q 'VM-JOIN-PIN-SENT' /tmp/joinWrong.log", timeout=60
     )
-    machine.succeed("sleep 6")
-    listing = machine.succeed(f"{fs_cli} 'conference board list'")
-    assert "1000@" not in listing, f"wrong-pin caller was admitted:\n{listing}"
-    machine.wait_until_succeeds("grep -q 'VM-JOIN-BYE' /tmp/joinWrong.log", timeout=90)
+    # Sample the room for the whole life of the wrong-PIN leg: one
+    # sample at a fixed instant could sit before a delayed admission.
+    deadline = time.time() + 60
+    while True:
+        listing = machine.succeed(f"{fs_cli} 'conference board list'")
+        assert "1000@" not in listing, f"wrong-pin caller was admitted:\n{listing}"
+        status, _ = machine.execute("grep -q 'VM-JOIN-BYE' /tmp/joinWrong.log")
+        if status == 0:
+            break
+        assert time.time() < deadline, "wrong-pin leg never hung up"
+        time.sleep(1)
     listing = machine.succeed(f"{fs_cli} 'conference board list'")
     assert "1000@" not in listing, f"wrong-pin caller lingered as member:\n{listing}"
 

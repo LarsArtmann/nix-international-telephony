@@ -49,9 +49,13 @@ in
 
     wait_for_freeswitch(machine, "test-es-4d5e6f"${bootTimeouts})
 
-    # sofia bound its SIP listeners on a real interface.
-    machine.succeed("ss -ltn 'sport = :5060' | grep -q ':5060'")
-    machine.succeed("ss -lun 'sport = :5060' | grep -q ':5060'")
+    # sofia bound its SIP listeners on a real interface: a listener
+    # must exist AND it must not be the silent loopback fallback (no
+    # default route => 127.0.0.1, every external SIP feature dead).
+    for proto in ("-ltn", "-lun"):
+        listeners = machine.succeed(f"ss -H {proto} 'sport = :5060'")
+        assert listeners.strip(), f"no 5060 listener ({proto})"
+        assert "127.0.0.1:5060" not in listeners, f"loopback fallback ({proto}):\n{listeners}"
 
     # Both generated profiles came up and answer fs_cli.
     status = machine.succeed("fs_cli -p test-es-4d5e6f -x 'sofia status'")

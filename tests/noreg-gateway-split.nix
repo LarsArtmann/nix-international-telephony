@@ -37,7 +37,7 @@ in
             username = "noregtest";
             password = "test-gw-noreg";
             register = false;
-            did = "15551230000";
+            did = "15550100123";
             didDestination = "2000";
             allowedCidrs = [ "127.0.0.1/32" ];
           };

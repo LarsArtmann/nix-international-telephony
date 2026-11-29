@@ -46,6 +46,11 @@ MAX_BODY = 4 << 10  # a ring fact is four short fields; 4 KiB is generous
 VALID_STATES = ("ring", "end")
 FORWARD_TIMEOUT = 3  # seconds; the webphone lane answers 202 inertly fast
 
+# One shared opener: an empty ProxyHandler pins the forward to the
+# configured webphone URL even when the unit ships an http_proxy setting
+# (the fs-directory bridge's rule for its loopback lookup).
+WEBPHONE_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
 
 def secret() -> str:
     """The shared webhook secret, read per request (never cached): the
@@ -121,7 +126,7 @@ class RingHookHandler(BaseHTTPRequestHandler):
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=FORWARD_TIMEOUT) as res:
+            with WEBPHONE_OPENER.open(request, timeout=FORWARD_TIMEOUT) as res:
                 verdict = res.status
         except urllib.error.HTTPError as err:
             verdict = err.code

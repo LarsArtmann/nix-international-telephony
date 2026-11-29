@@ -39,7 +39,7 @@ let
         proxy = "203.0.113.99:5060";
         username = "testuser";
         password = "test-gw-pass";
-        did = "15551230000";
+        did = "15550100123";
         # Ring-group destination: exercises the ring-group arm of the CDR
         # attribution (accountcode = the group's voicemail member, 1000).
         didDestination = "2000";
@@ -53,7 +53,7 @@ let
         proxy = "203.0.113.100:5060";
         username = "backupuser";
         password = "test-gw-backup";
-        did = "15551239999";
+        did = "15550100999";
         didDestination = "1001";
         priority = 20;
       };
@@ -285,7 +285,7 @@ in
         f"python3 /etc/sip.py --server {sip_server(machine2, 5080)} --port 5080 "
         "--bind 127.0.0.2 "
         "--domain pbx.test --user 1002 --password test-1002-m3n4o5 "
-        "invite --to 15551230000 --skip-register --expect-status 403"
+        "invite --to 15550100123 --skip-register --expect-status 403"
     )
     if acl_status != 0:
         print(machine2.succeed("journalctl -u freeswitch -q --no-pager | tail -n 120"))
@@ -302,7 +302,7 @@ in
         f"python3 /etc/sip.py --server {sip_server(machine2, 5080)} --port 5080 "
         "--bind 127.0.0.1 "
         "--domain pbx.test --user 1002 --password test-1002-m3n4o5 "
-        "invite --to 15551239999 --skip-register --hold-seconds 2"
+        "invite --to 15550100999 --skip-register --hold-seconds 2"
     )
     # CDR attribution: the DID call above (backup gateway, destination
     # 1001) must land in Master.csv stamped with the destination's

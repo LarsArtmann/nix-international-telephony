@@ -143,7 +143,7 @@ class OperatorOidcTest(unittest.TestCase):
 
     def _get(self, path, headers=None):
         req = urllib.request.Request(self.base + path, headers=headers or {})
-        opener = urllib.request.build_opener(_NoRedirect)
+        opener = urllib.request.build_opener(_NoRedirect, urllib.request.ProxyHandler({}))
         try:
             with opener.open(req, timeout=5) as resp:
                 return resp.status, dict(resp.headers), resp.read()

@@ -739,7 +739,9 @@ in
         country appear local (local presence lifts answer rates; the
         provider must authorize the number — Telnyx allows account-owned
         numbers, foreign ones die with D36). Overlapping prefixes render
-        longest-prefix first, so the most specific match wins.
+        shortest-prefix first as continue="true" extensions: every
+        matching route runs, so the most specific match applies last and
+        wins.
       '';
     };
 

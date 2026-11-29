@@ -43,6 +43,10 @@ from tests.test_voice_agent import WAV_BYTES, voice_agent, wav_file, write_crede
 AGENT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/modules/telephony/voice-agent.py"
 
 
+# Loopback requests never ride the ambient proxy environment.
+LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 class FakeGeminiHttp(threading.Thread):
     """A real loopback HTTP stand-in for the Gemini API.
 
@@ -340,6 +344,18 @@ class EndToEndCallSpec(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             return [json.loads(line) for line in handle]
 
+    def _await_transcript_end(self, tmpdir, uuid, timeout=15):
+        """The agent hangs up or transfers BEFORE it writes the terminal
+        transcript line: a read right after the command is a race."""
+        deadline = time.monotonic() + timeout
+        while True:
+            transcript = self._transcript(tmpdir, uuid)
+            if transcript and transcript[-1]["type"] == "end":
+                return transcript
+            if time.monotonic() > deadline:
+                self.fail(f"{uuid}: no terminal transcript entry within {timeout}s: {transcript[-1:]}")
+            time.sleep(0.05)
+
     def test_when_the_model_asks_for_a_human_the_call_transfers(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             gemini = FakeGeminiHttp(
@@ -365,7 +381,7 @@ class EndToEndCallSpec(unittest.TestCase):
                 self.assertGreaterEqual(len(record_starts), 1)
                 apps = [app for _, app, _ in esl.executions]
                 self.assertGreaterEqual(apps.count("playback"), 2)  # greeting + reply
-                transcript = self._transcript(tmpdir, "uuid-e2e")
+                transcript = self._await_transcript_end(tmpdir, "uuid-e2e")
                 self.assertEqual(transcript[0]["type"], "start")
                 roles = [entry["role"] for entry in transcript if entry["type"] == "turn"]
                 self.assertEqual(roles, ["caller", "agent"])
@@ -402,7 +418,7 @@ class EndToEndCallSpec(unittest.TestCase):
                     "uuid_kill uuid-end normal_clearing",
                     "the end kill must carry normal_clearing (CDR honesty)",
                 )
-                transcript = self._transcript(tmpdir, "uuid-end")
+                transcript = self._await_transcript_end(tmpdir, "uuid-end")
                 self.assertEqual(transcript[-1]["type"], "end")
                 self.assertEqual(transcript[-1]["reason"], "agent_end")
                 # No transfer may fire on the end path.
@@ -422,6 +438,7 @@ class EndToEndCallSpec(unittest.TestCase):
             esl = EslHarness()
             esl.record_gate = threading.Event()
             esl.start()
+            server = None
             try:
                 agent = self._boot(
                     tmpdir,
@@ -440,7 +457,7 @@ class EndToEndCallSpec(unittest.TestCase):
                     }
                 )
                 self.assertTrue(esl.first_record.wait(timeout=10))
-                with urllib.request.urlopen("http://127.0.0.1:18072/health", timeout=5) as response:
+                with LOOPBACK_OPENER.open("http://127.0.0.1:18072/health", timeout=5) as response:
                     self.assertEqual(response.status, 200)
                     body = json.loads(response.read())
                 self.assertGreaterEqual(body["calls_total"], 1)
@@ -450,7 +467,8 @@ class EndToEndCallSpec(unittest.TestCase):
             finally:
                 esl.close()
                 gemini.close()
-                server.shutdown()
+                if server is not None:
+                    server.shutdown()
 
     def test_when_the_caller_presses_zero_the_call_transfers(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -509,7 +527,7 @@ class EndToEndCallSpec(unittest.TestCase):
                 transfer = esl.await_api(lambda c: c.startswith("uuid_transfer uuid-ph"), timeout=15)
                 self.assertIsNotNone(transfer, "fail-closed call did not transfer")
                 self.assertEqual(gemini.requests, [], "no Gemini call without a key")
-                transcript = self._transcript(tmpdir, "uuid-ph")
+                transcript = self._await_transcript_end(tmpdir, "uuid-ph")
                 self.assertEqual(transcript[-1]["reason"], "transferred_unconfigured")
             finally:
                 esl.close()
@@ -600,7 +618,7 @@ class EndToEndCallSpec(unittest.TestCase):
                     agent.active,
                     "the hangup must abort the record wait in seconds, not the turn timeout",
                 )
-                transcript = self._transcript(tmpdir, "uuid-hang")
+                transcript = self._await_transcript_end(tmpdir, "uuid-hang")
                 self.assertIn("hung up during record", transcript[-1]["reason"])
                 time.sleep(0.3)
                 self.assertEqual(

@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the review of the review: vacuous test arms, proxy-sensitive loopback clients, gate exit codes, docs)
+
+- **Three VM suites asserted less than their comments claimed.** The
+  conference suite accepted any member listing that contained the digit
+  "2" as proof of two members (a UUID would do); it now reads the member
+  count. Its wrong-PIN arm samples the room for the whole life of the
+  leg instead of once, six seconds in. The boot suite accepted a
+  loopback-only sofia listener as "bound on a real interface"; a
+  listener must exist and must not be the silent 127.0.0.1 fallback.
+  The demo-wallclock suite uses the shared clock helper instead of an
+  inline copy.
+- Fixture DIDs in six suites moved from made-up 555 numbers into the
+  reserved fictional range the AGENTS.md rule names (`+1-555-01xx`).
+- **The voice-agent end-to-end suite had a read race**: it read the
+  transcript right after the hangup command, before the agent writes
+  the terminal line; one full discovery run was red on it. It waits for
+  the terminal entry now. Its health test no longer masks a boot
+  failure behind a `server` name error.
+- Loopback HTTP in the test harnesses and in the ringhook shim ignores
+  the ambient proxy environment (`ProxyHandler({})`, the fs-directory
+  rule): a developer machine with `http_proxy` set no longer turns
+  green code red.
+- **Three gate scripts now keep their documented exit codes.** A
+  failing self-test in `markers_check.py`, `rendering_audit.py` and
+  `doc_counts.py` exits 2 (it used to escape as an uncaught
+  `AssertionError`, exit 1, indistinguishable from findings). The two
+  snapshot auditors treat a path that matches nothing as a finding
+  (a typo'd directory used to read as a clean sweep) and anchor their
+  default directories to the repository, not the working directory.
+  The `markers_check.py` header names the arrow its regex matches.
+- `tests/whatsapp_probe.py` answers 4 (UNREACHABLE) when the send
+  itself fails at the transport level; 3 keeps meaning "accepted, no
+  echo".
+- Comments restated: the directory binding speaks HTTP Basic on the
+  wire; `callerIdRoutes` renders the shortest prefix first so the most
+  specific route applies last and wins.
+- Docs: `docs/deploy.md` lists the operator password file the template
+  requires, states eight mandatory secrets, names the shipped
+  `secretsDir`, and numbers its section 5 in reading order; the
+  runbook's `fs_cli` alias reads the shipped secrets directory, the
+  env-render row names all four triggers, and a script that does not
+  exist in this tree is no longer named; `docs/security.md` cites
+  `checks.telephony-nat` for the NAT proof and lists the
+  feature-gated loopback listeners; the monthly `flake-update` workflow
+  excludes both tracked inputs (it excluded only webphone, so its own
+  PR failed the lock guard by construction).
+- Proof tier at writing: LOCAL. Full stdlib discovery 639 of 639,
+  `ruff check` and `ruff format --check` clean. VM suites green in a
+  scratch clone at this tree state: `driver-typecheck` (every suite's
+  driver), `telephony-boot`, `telephony-conference`, `telephony-fail2ban`,
+  `telephony-noreg-gateway`, `-split`, `-tcp`, `telephony-monitoring`,
+  `telephony-secrets`. The CI run for the commit that carries this block
+  had not started at writing.
+
 ### Security (2026-11-29 — full code review round 2: recordings view, fax feed, basic-auth file, FreeSWITCH state ACL)
 
 - **The recordings view no longer answers 500 on a malformed `Range`

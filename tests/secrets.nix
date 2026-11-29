@@ -81,7 +81,7 @@ in
           proxy = "203.0.113.50:5060";
           username = "itspuser";
           passwordFile = "/run/secrets/gw-itsp";
-          did = "15557770000";
+          did = "15550100777";
           didDestination = "1000";
         };
       };

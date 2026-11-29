@@ -21,7 +21,7 @@ in
           proxy = "127.0.0.1:9";
           username = "user";
           password = "gw-secret";
-          did = "15557770000";
+          did = "15550100777";
           didDestination = "1000";
         };
       };

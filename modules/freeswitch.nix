@@ -106,9 +106,11 @@
   # only (the historical behavior — config byte-identical). When set:
   #   { url; token; }
   # url is the fs-directory bridge endpoint base (http://127.0.0.1:port),
-  # token the Bearer credential FreeSWITCH presents (the SAME derivation
-  # secret webphone derives under; spliced from its placeholder at
-  # start). xml_curl answers REGISTER-time directory lookups first;
+  # token the HTTP Basic password FreeSWITCH presents on the wire (the
+  # same derivation secret webphone derives under; mod_xml_curl ignores
+  # auth-scheme=bearer, verified against its source; the derivation
+  # secret is the one webphone runs under, spliced from its placeholder
+  # at start). xml_curl answers REGISTER-time directory lookups first;
   # a not-found falls through to the static directory (the fallback
   # extensions that remain in `extensions`).
   directoryBinding ? null,

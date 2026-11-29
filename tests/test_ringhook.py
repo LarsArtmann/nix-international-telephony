@@ -66,12 +66,16 @@ class StubWebphoneHandler(BaseHTTPRequestHandler):
         pass
 
 
+# Loopback requests never ride the ambient proxy environment.
+LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def http(method, url, data=None, headers=None):
     request = urllib.request.Request(url, data=data, method=method)
     for key, value in (headers or {}).items():
         request.add_header(key, value)
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:  # nosec B310 - stub/loopback server
+        with LOOPBACK_OPENER.open(request, timeout=10) as response:  # nosec B310 - stub/loopback server
             return response.status, json.loads(response.read() or b"null")
     except urllib.error.HTTPError as error:
         return error.code, json.loads(error.read() or b"null")

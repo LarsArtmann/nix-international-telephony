@@ -206,7 +206,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.self_test:
-        return self_test()
+        try:
+            return self_test()
+        except AssertionError as error:  # an arm regressed: the gate itself is broken
+            print(f"{Path(__file__).name}: self-test FAILED: {error}", file=sys.stderr)
+            return 2
 
     findings = 0
     if args.check_count is None:

@@ -4,11 +4,11 @@
 House convention (AGENTS.md, Conventions): every item in the open-work
 sections (default: b, c, f, g) of an ARCHIVED snapshot must carry an
 inline resolution marker -- ``~~...~~ done at`` strikes, routed
-``-> done/open/...`` verdicts, ``Won't implement``, ``NOT-DO`` etc.
+``→ done/open/...`` verdicts, ``Won't implement``, ``NOT-DO`` etc.
 Sections a/d/e stay bare by design (achievements and process
 reflections); verdicts may sit on the item's own line or on a following
 line of its block (the routed-arrow style). A stale marker gets a
-``-> corrected`` append, never a rewrite.
+``→ corrected`` append, never a rewrite.
 
 Planning snapshots get the same treatment through their Pareto tables:
 ``## Step 2`` medium-task rows are scoped like open-work items (every
@@ -64,6 +64,8 @@ import sys
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 SECTION_RE = re.compile(r"^## ([a-g])\)")
 PLAN_STEP2_RE = re.compile(r"^## Step 2\b")
@@ -721,7 +723,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "paths",
         nargs="*",
-        default=["docs/status/archived", "docs/planning/archived"],
+        default=[
+            str(REPO_ROOT / "docs/status/archived"),
+            str(REPO_ROOT / "docs/planning/archived"),
+        ],
         help="files or directories to check (default: the archived snapshot dirs)",
     )
     parser.add_argument(
@@ -738,16 +743,25 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.self_test:
-        return self_test()
+        try:
+            return self_test()
+        except AssertionError as error:  # an arm regressed: the gate itself is broken
+            print(f"{Path(__file__).name}: self-test FAILED: {error}", file=sys.stderr)
+            return 2
 
     sections = {letter for letter in args.sections.split(",") if letter}
     files: list[Path] = []
+    missing = 0
     for entry in args.paths:
         path = Path(entry)
         if path.is_dir():
             files.extend(sorted(path.glob("*.md")))
         elif path.exists():
             files.append(path)
+        else:
+            # A path that matches nothing must never read as a clean sweep.
+            print(f"{path}: no such file or directory")
+            missing += 1
 
     total = 0
     for path in files:
@@ -784,6 +798,7 @@ def main(argv: list[str] | None = None) -> int:
                     total += 1
     if mono_skipped:
         print(f"monotonicity arm: skipped ({mono_skipped})")
+    total += missing
     print(f"{len(files)} files checked, {total} finding(s)")
     return 1 if total else 0
 

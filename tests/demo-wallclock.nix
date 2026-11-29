@@ -64,8 +64,7 @@ in
     # Loud clock precondition: the guest must have booted at 22:xx, the
     # pinned RTC (a backwards clock drift would silently re-enable the
     # ring group instead of the after-hours echo).
-    hour = demo.succeed("date +%H").strip()
-    assert hour == "22", f"guest clock is {hour}, expected 22"
+    assert_fs_hour(demo, "22")
 
     # The host zone itself + the abbreviation it renders.
     zone = demo.succeed("timedatectl show -p Timezone --value").strip()
