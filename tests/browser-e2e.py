@@ -37,8 +37,14 @@ def say(marker):
     print(marker, flush=True)
 
 
-def make_driver(tag):
+def make_driver(tag, javascript=True):
     options = ChromeOptions()
+    if not javascript:
+        # A script-free profile: the styled-404 arm reads server-rendered
+        # markup, and with scripts on the island's boot probe bounces an
+        # anonymous visitor to /login (webphone d85d5af2) before a poll
+        # can see the panel under load.
+        options.add_experimental_option("prefs", {"profile.managed_default_content_settings.javascript": 2})
     options.binary_location = CHROMIUM
     options.add_argument("--headless=new")
     options.add_argument("--no-sandbox")
@@ -974,8 +980,10 @@ def styled_404_arm():
     an unknown path renders the app shell with the literal 404, the
     requested path echoed back, a way back home, and NO reload button
     (a 404 has no retry story — views.NotFoundPanel). Anonymous on
-    purpose: the catch-all handler renders for everyone."""
-    driver = make_driver("notfound")
+    purpose: the catch-all handler renders for everyone. Scripts stay
+    OFF in this driver: the island's boot probe redirects an anonymous
+    browser to /login."""
+    driver = make_driver("notfound", javascript=False)
     try:
         driver.get("https://pbx.test/nope-e2e-probe")
         WebDriverWait(driver, 60).until(EC.presence_of_element_located((By.CSS_SELECTOR, ".wp-notfound")))
