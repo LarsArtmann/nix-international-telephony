@@ -122,6 +122,7 @@ environment variable. The key is never printed or logged. In a dry-run,
 """
 
 import argparse
+import http.client
 import json
 import os
 import socket
@@ -173,6 +174,17 @@ class ReconcileError(Exception):
     """Fatal planning error: the account cannot carry the desired state."""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The API key never travels to a second host: a 3xx is an answer, not a hop."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+# No proxy environment variable stands between the engine and the API.
+API_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
 class TelnyxClient:
     """Thin stdlib HTTP client for the Telnyx V2 API.
 
@@ -197,19 +209,31 @@ class TelnyxClient:
             method=method,
         )
         try:
-            with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:  # nosec B310 - Telnyx API URL, never file:
+            with API_OPENER.open(request, timeout=HTTP_TIMEOUT) as response:
                 return response.status, json.load(response)
         except urllib.error.HTTPError as error:
-            payload = error.read().decode(errors="replace")
             try:
-                payload = json.dumps(json.loads(payload))
-            except ValueError:
-                pass
+                payload = error.read().decode(errors="replace")
+                try:
+                    payload = json.dumps(json.loads(payload))
+                except ValueError:
+                    pass
+            finally:
+                error.close()
             return error.code, {"error": payload}
+        except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as error:
+            # A dropped, garbled or non-JSON answer stops the run as ONE
+            # readable line instead of a traceback in the middle of --apply.
+            raise ReconcileError(
+                f"{method} {path} -> no usable answer from the API ({type(error).__name__}); "
+                "the run stopped there, earlier steps stay applied"
+            ) from error
 
     def _request_payload(self, method, path, body=None):
         status, payload = self.sender(method, path, body)
-        if status >= 400:
+        # Anything but a 2xx is a refused request: a 3xx is never followed
+        # (the key stays on the configured host), a 4xx/5xx names its cause.
+        if status >= 300:
             excerpt = json.dumps(payload)
             if len(excerpt) > 400:
                 excerpt = excerpt[:400] + "…"
@@ -300,7 +324,11 @@ def discover(client):
     state.fqdn_records = [
         record
         for record in client.get_list("/fqdns")
-        if connection_id is None or str(record.get("connection_id")) == connection_id
+        # A record for OUR fqdn on a foreign connection must stay visible:
+        # it is moved (PATCH), never duplicated by a second CREATE.
+        if connection_id is None
+        or str(record.get("connection_id")) == connection_id
+        or record.get("fqdn") == DESIRED["fqdn"]
     ]
     numbers = client.get_list("/phone_numbers")
     state.phone_numbers = numbers
@@ -330,20 +358,23 @@ def discover(client):
     # AI assistants / call-control applications / OVP whitelists are
     # optional desired-state families (gate discovery on presence so a
     # deployment that codifies none pays no extra API round-trips).
+    # A retired outbound voice profile is only safe to delete when no live
+    # object pins it, so the retired lane reads every pin-holding list.
+    retired_configured = bool(DESIRED.get("retired_outbound_voice_profiles"))
     if DESIRED.get("ai_assistants") or DESIRED.get("assistant_texml_ovps"):
         state.assistants = client.get_list("/ai/assistants")
-    if DESIRED.get("assistant_texml_ovps"):
+    if DESIRED.get("assistant_texml_ovps") or retired_configured:
         # The per-assistant auto-created TeXML applications (friendly
         # name ai-assistant-<full assistant id>) — the FOURTH profile-
         # attachment surface, minted on the account Default OVP.
         state.texml_apps = client.get_list("/texml_applications")
-    if DESIRED.get("call_control_applications"):
+    if DESIRED.get("call_control_applications") or retired_configured:
         state.call_control_apps = client.get_list("/call_control_applications")
-    if DESIRED.get("fax_applications"):
+    if DESIRED.get("fax_applications") or retired_configured:
         state.fax_apps = client.get_list("/fax_applications")
-    if DESIRED.get("ovp_whitelisted_destinations") or DESIRED.get("retired_outbound_voice_profiles"):
+    if DESIRED.get("ovp_whitelisted_destinations") or retired_configured:
         state.outbound_voice_profiles = client.get_list("/outbound_voice_profiles")
-    if DESIRED.get("credential_connection_ovps"):
+    if DESIRED.get("credential_connection_ovps") or retired_configured:
         # The dedicated list endpoint returns the FULL nested record (the
         # mixed /connections list is a summary view) — live-proven 2026-10-30.
         state.credential_connections = client.get_list("/credential_connections")
@@ -392,6 +423,35 @@ def outbound_drift(connection):
         "outbound_voice_profile_id": DESIRED["outbound_voice_profile_id"],
     }
     return {key: (current.get(key), value) for key, value in wanted.items() if current.get(key) != value}
+
+
+def live_ovp_pins(state):
+    """[(holder, profile id)] for every live object that pins an outbound
+    voice profile: connections nest it under `outbound`, applications
+    carry it nested or flat depending on the view."""
+
+    def pins_from(label, record):
+        nested = (record.get("outbound") or {}).get("outbound_voice_profile_id")
+        profile_id = nested if nested is not None else record.get("outbound_voice_profile_id")
+        return (label, str(profile_id)) if profile_id is not None else None
+
+    candidates = []
+    if state.fqdn_connection:
+        name = state.fqdn_connection.get("connection_name")
+        candidates.append(pins_from(f"fqdn connection {name!r}", state.fqdn_connection))
+    candidates.extend(
+        pins_from(f"credential connection {record.get('connection_name')!r}", record)
+        for record in state.credential_connections
+    )
+    for kind, apps in (
+        ("call control application", state.call_control_apps),
+        ("fax application", state.fax_apps),
+        ("TeXML application", state.texml_apps),
+    ):
+        candidates.extend(
+            pins_from(f"{kind} {record.get('friendly_name') or record.get('id')!r}", record) for record in apps
+        )
+    return [pin for pin in candidates if pin is not None]
 
 
 def build_plan(state):
@@ -489,9 +549,14 @@ def build_plan(state):
             raise ReconcileError("internal: fqdn connection missing at apply time")
         return state.fqdn_connection["id"]
 
+    matching_records = [record for record in state.fqdn_records if record.get("fqdn") == DESIRED["fqdn"]]
     record = next(
-        (record for record in state.fqdn_records if record.get("fqdn") == DESIRED["fqdn"]),
-        None,
+        (
+            candidate
+            for candidate in matching_records
+            if connection is not None and str(candidate.get("connection_id")) == str(connection["id"])
+        ),
+        matching_records[0] if matching_records else None,
     )
     if record is None:
 
@@ -526,7 +591,7 @@ def build_plan(state):
             # for this fqdn sits on a foreign connection and must move.
             if current_connection is not None:
                 drift["connection_id"] = (current_connection, None)
-        elif current_connection is not None and str(current_connection) != str(connection["id"]):
+        elif str(current_connection) != str(connection["id"]):
             drift["connection_id"] = (current_connection, connection["id"])
         if drift:
             summary = ", ".join(f"{key}: {current!r} -> {wanted!r}" for key, (current, wanted) in drift.items())
@@ -716,14 +781,20 @@ def build_plan(state):
         conn_name = wanted_routing.get("connection")
         profile_name = wanted_routing.get("messaging_profile")
         conn_id = None
+        core_connection = False
         profile_record = None
         profile_created_this_run = False
         if conn_name is not None:
-            conn = next(
-                (record for record in state.connections if record.get("connection_name") == conn_name),
-                None,
-            )
-            if conn is None:
+            if conn_name == DESIRED["connection_name"]:
+                # The core connection, present or created by the steps above.
+                conn = state.fqdn_connection
+                core_connection = True
+            else:
+                conn = next(
+                    (record for record in state.connections if record.get("connection_name") == conn_name),
+                    None,
+                )
+            if conn is None and not core_connection:
                 steps.append(
                     Step(
                         "VERIFY connection",
@@ -735,6 +806,7 @@ def build_plan(state):
                     )
                 )
                 continue
+        if conn is not None:
             conn_id = str(conn.get("id"))
         if profile_name is not None:
             if profile_name == DESIRED["messaging_profile_name"]:
@@ -757,7 +829,7 @@ def build_plan(state):
                         )
                     )
                     continue
-        needs_conn = conn_id is not None and str(row.get("connection_id") or "") != conn_id
+        needs_conn = conn_name is not None and (conn_id is None or str(row.get("connection_id") or "") != conn_id)
         needs_profile = profile_name is not None and (
             profile_created_this_run or str(row.get("messaging_profile_id") or "") != str(profile_record.get("id"))
         )
@@ -776,10 +848,19 @@ def build_plan(state):
                 conn_id=conn_id,
                 needs_profile=needs_profile,
                 profile_name=profile_name,
+                core_connection=core_connection,
             ):
                 body = {}
                 if needs_conn:
-                    body["connection_id"] = conn_id
+                    target = state.fqdn_connection if core_connection else None
+                    if target is None and not core_connection:
+                        target = next(
+                            (record for record in state.connections if record.get("connection_name") == conn_name),
+                            None,
+                        )
+                    if target is None:
+                        raise ReconcileError("internal: connection missing at apply time")
+                    body["connection_id"] = target["id"]
                 if needs_profile:
                     if profile_name == DESIRED["messaging_profile_name"]:
                         target = state.messaging_profile
@@ -996,13 +1077,20 @@ def build_plan(state):
             for app in (DESIRED.get("fax_applications") or {}).values()
             if app.get("outbound_voice_profile_id")
         )
+        referenced_ids.update((DESIRED.get("assistant_texml_ovps") or {}).values())
         referenced_names = set((DESIRED.get("ovp_whitelisted_destinations") or {}).keys())
+        referenced_ids = {str(profile_id) for profile_id in referenced_ids}
+        live_pins = live_ovp_pins(state)
         for record in state.outbound_voice_profiles:
             name = record.get("name")
             if name not in retired_names:
                 continue
-            if record.get("id") in referenced_ids or name in referenced_names:
+            profile_id = str(record.get("id"))
+            pinned_by = [holder for holder, pinned_id in live_pins if pinned_id == profile_id]
+            if profile_id in referenced_ids or name in referenced_names:
                 conflict = "still referenced by the desired state — retire the reference first"
+            elif pinned_by:
+                conflict = "still pinned live by " + ", ".join(pinned_by) + " — move or retire those first"
             else:
                 conflict = "delete it in the portal (owner-gated; the engine never deletes)"
             steps.append(
@@ -1215,11 +1303,20 @@ def preflight(client):
 
 
 def load_api_key(path):
-    if path and os.path.isfile(path):
-        with open(path) as handle:
-            key = handle.read().strip()
-        if key:
-            return key, path
+    if path:
+        # A named file is the whole truth: a typo in its path must stop the
+        # run, never fall back to a key that may belong to another account.
+        try:
+            with open(path) as handle:
+                key = handle.read().strip()
+        except OSError as error:
+            raise ReconcileError(
+                f"--api-key-file {path} cannot be read ({error.strerror}); fix the path "
+                "(the environment is not consulted when a file is named)"
+            ) from error
+        if not key:
+            raise ReconcileError(f"--api-key-file {path} is empty; put the Telnyx V2 key there")
+        return key, path
     env_key = os.environ.get("TELNYX_API_KEY", "").strip()
     if env_key:
         return env_key, "$TELNYX_API_KEY"

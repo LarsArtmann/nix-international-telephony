@@ -54,6 +54,23 @@ GATE4_SUITES=(
 	telephony-fax-feed
 )
 
+usage() {
+	cat <<'USAGE'
+relock-ladder.sh — run the lock-bump gate ladder (gates 2-6) with per-gate verdicts.
+
+Usage: scripts/relock-ladder.sh [OPTIONS]
+  --browser-e2e   also run gate 5 (nix build -L .#telephony-browser)
+  --full-check    also run gate 6 (nix flake check --no-eval-cache)
+  --keep-going    do not stop at the first red gate
+  --log-dir DIR   write per-gate logs to DIR (default: /tmp/relock-ladder-<timestamp>)
+  --dry-run       print the gates without running them
+  -h, --help      this usage text
+
+Exit codes: 0 every gate green; 1 at least one gate red; 2 usage error.
+Run AFTER the relock, per docs/ops-runbook.md "Lock-bump runbook".
+USAGE
+}
+
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--browser-e2e) RUN_BROWSER_E2E=1 ;;
@@ -65,7 +82,7 @@ while [ $# -gt 0 ]; do
 		;;
 	--dry-run) DRY_RUN=1 ;;
 	-h | --help)
-		sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'
+		usage
 		exit 0
 		;;
 	*)
@@ -137,6 +154,11 @@ done
 if [ $FAILURES -gt 0 ]; then
 	echo "=== $FAILURES gate(s) RED — stop and forward-pin per the runbook"
 	exit 1
+fi
+# A dry run executes nothing: it must never print the citable green banner.
+if [ $DRY_RUN = 1 ]; then
+	echo "=== dry run complete — no gate ran, nothing to cite"
+	exit 0
 fi
 echo "=== ladder green — record every verdict line in the relock commit"
 exit 0

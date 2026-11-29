@@ -15,7 +15,9 @@ Usage:
 
 Exit codes: 0 = report produced (stale tracked inputs are information,
 not failure); 1 = repo HEAD has a completed RED verdict or no verdict at
-all; 2 = tool/environment problems (no gh, offline, broken lock).
+all (an unknown or timed-out CI conclusion is also no verdict, never a
+pass); 2 = tool/environment problems (no gh, offline, broken lock) and
+a failed --self-test run.
 """
 
 from __future__ import annotations
@@ -144,9 +146,13 @@ def classify_verdict(runs: list[dict], head: str) -> str:
             return f"GREEN (run {run['databaseId']})"
         if conclusion in ("cancelled", "canceled"):
             return f"NO VERDICT (run {run['databaseId']} canceled — {NO_VERDICT_NOTE})"
+        if conclusion == "timed_out":
+            # a timed-out run produced no verdict: treating it as green
+            # would let an inconclusive CI state pass the gate
+            return f"NO VERDICT (run {run['databaseId']} timed out — {NO_VERDICT_NOTE})"
         if conclusion == "failure":
             return f"RED (run {run['databaseId']} — read the failed step log before blaming code)"
-        return f"UNKNOWN conclusion {conclusion!r} (run {run['databaseId']})"
+        return f"NO VERDICT (run {run['databaseId']} unknown conclusion {conclusion!r})"
     return "NO VERDICT (no CI run for this HEAD yet)"
 
 
@@ -210,6 +216,13 @@ def self_test() -> int:
     assert "NO VERDICT" in classify_verdict(runs, "h2")
     assert "still in_progress" in classify_verdict(runs, "h3")
     assert "no CI run" in classify_verdict(runs, "h9")
+    runs.append({"headSha": "h4", "status": "completed", "conclusion": "timed_out", "databaseId": 4})
+    timed_out = classify_verdict(runs, "h4")
+    assert "NO VERDICT" in timed_out, timed_out
+    runs.append({"headSha": "h5", "status": "completed", "conclusion": "stale_action_required", "databaseId": 5})
+    # an unrecognized conclusion is no verdict either: it must never read green
+    unknown = classify_verdict(runs, "h5")
+    assert unknown.startswith("NO VERDICT"), unknown
     assert parse_args(["--target-rev", "abc1234", "x"]) == ("abc1234", ["x"])
     assert parse_args(["a", "b"]) == (None, ["a", "b"])
     try:
@@ -224,7 +237,11 @@ def self_test() -> int:
 def main() -> int:
     target_rev, rest = parse_args(sys.argv[1:])
     if "--self-test" in rest:
-        return self_test()
+        try:
+            return self_test()
+        except AssertionError as err:
+            print(f"lock-doctor: self-test FAILED: {err}", file=sys.stderr)
+            return 2
 
     root = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],

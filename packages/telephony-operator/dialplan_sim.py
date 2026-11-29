@@ -25,7 +25,9 @@ the sharp edges are recorded in docs/lessons/freeswitch.md):
 Supported actions: set, answer, sleep, echo, bridge, voicemail, rxfax,
 transfer (followed into the target context, max depth 8), record_session,
 ivr (menu follow-through with an optional digit input), hangup,
-conference.
+conference, curl (reported as a webhook step, execution continues) and
+park (reported and ends the walk: nothing after park runs on the
+caller's leg).
 """
 
 import argparse
@@ -40,6 +42,12 @@ MAX_TRANSFER_DEPTH = 8
 
 class DialplanError(Exception):
     pass
+
+
+class SimulationInputError(ValueError):
+    """Operator-fixable input: impossible date, bad destination or
+    unknown context. The API answers these with HTTP 400 instead of the
+    generic 500."""
 
 
 def _load_contexts(xml_path):
@@ -231,6 +239,19 @@ def _action(a, destination, variables, when, contexts, context, trace, depth, iv
         room = data.split("@")[0].split("+")[0]
         return {"type": "conference", "room": room}, None
 
+    if app == "curl":
+        # The ring-while-closed hook and other webhooks fire without
+        # touching the call leg: report the step and keep walking.
+        parts = data.split()
+        trace.append({"application": "curl", "target": parts[0] if parts else "", "effect": "webhook"})
+        return None, None
+
+    if app == "park":
+        # The voice-agent lane parks the caller; nothing after park runs
+        # on the caller's leg, so the simulated walk ends here.
+        trace.append({"application": "park", "effect": "parked"})
+        return {"type": "parked"}, None
+
     raise DialplanError(f"unsupported dialplan application {app!r}")
 
 
@@ -247,6 +268,8 @@ def simulate(contexts, context, destination, variables, when, ivr_input=None):
         destination, context = current
         extensions = contexts.get(context)
         if extensions is None:
+            # A transfer into a context without a dialplan file is a
+            # routing fact to report, not an input error of the operator.
             outcome = {"type": "error", "detail": f"unknown context {context}"}
             break
         next_hop = None
@@ -309,7 +332,7 @@ def _when_from_args(args):
     if args.when:
         match = re.match(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$", args.when)
         if not match:
-            raise DialplanError("--when must be YYYY-MM-DDTHH:MM (server-local time)")
+            raise SimulationInputError("not a valid date-time, expected YYYY-MM-DD HH:MM")
         year, mon, mday, hour, minute = (int(part) for part in match.groups())
     else:
         import time
@@ -322,7 +345,14 @@ def _when_from_args(args):
             now.tm_hour,
             now.tm_min,
         )
-    wday = (calendar.weekday(year, mon, mday) + 1) % 7 + 1  # 1=Sun..7=Sat
+    try:
+        wday = (calendar.weekday(year, mon, mday) + 1) % 7 + 1  # 1=Sun..7=Sat
+    except ValueError:
+        # calendar.weekday rejects impossible month/day pairs such as
+        # 2026-02-30 or month 13; hour and minute are checked here
+        raise SimulationInputError("not a valid date-time, expected YYYY-MM-DD HH:MM") from None
+    if hour > 23 or minute > 59:
+        raise SimulationInputError("not a valid date-time, expected YYYY-MM-DD HH:MM")
     return {
         "year": year,
         "mon": mon,
@@ -384,8 +414,16 @@ def entry_context(contexts, destination):
     return "default"
 
 
+def _validate_destination(destination):
+    # The same alphabet the API route accepts: a dialled number may carry
+    # a leading plus, and feature codes use * and #.
+    if not isinstance(destination, str) or not re.fullmatch(r"[0-9+*#]{1,20}", destination):
+        raise SimulationInputError("destination must be 1 to 20 characters: digits, +, * or #")
+
+
 def simulate_from_query(contexts, destination, variables, when_str, ivr_input=None):
     """Simulate from (optional) "YYYY-MM-DDTHH:MM" string + var dict."""
+    _validate_destination(destination)
 
     class _Args:
         when = when_str
@@ -452,7 +490,7 @@ def main(argv=None):
             _when_from_args(args),
             ivr_input=args.ivr_input,
         )
-    except (DialplanError, ET.ParseError, OSError) as exc:
+    except (DialplanError, SimulationInputError, ET.ParseError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -463,7 +501,7 @@ def main(argv=None):
         for name in result["matched_extensions"]:
             print(f"  extension {name}")
         for entry in result["trace"]:
-            note = f"  - {entry['application']} {entry['data']}"
+            note = f"  - {entry['application']} {entry.get('data', '')}"
             if "note" in entry:
                 note += f"  ({entry['note']})"
             print(note)

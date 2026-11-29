@@ -1083,6 +1083,11 @@ class Handler(BaseHTTPRequestHandler):
             result = dialplan_sim.simulate_from_query(
                 contexts, dest, variables, when, (query.get("ivr-input") or [None])[0]
             )
+        except dialplan_sim.SimulationInputError as exc:
+            # Operator-fixable input (bad date, destination or context):
+            # hand the simulator's message straight back as HTTP 400.
+            self.send_json(400, {"error": str(exc)})
+            return
         except Exception:  # noqa: BLE001 - surface the simulator failure as a fixed text
             traceback.print_exc()
             self.send_json(500, {"error": "simulation failed"})

@@ -23,21 +23,23 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 }
 cd "$root" || exit 2
 
-hook=".git/hooks/pre-commit"
-commit_msg_hook=".git/hooks/commit-msg"
-archive="$(mktemp -d)"
+hook="$root/.git/hooks/pre-commit"
+commit_msg_hook="$root/.git/hooks/commit-msg"
 FAILURES=0
 
-cleanup() {
-	# Last-resort restore so a failed run never leaves the repo ungated.
-	if [ -x "$archive/pre-commit" ] && { [ ! -x "$hook" ] || [ ! -x "$commit_msg_hook" ]; }; then
-		cp "$archive/pre-commit" "$hook" 2>/dev/null
-		cp "$archive/commit-msg" "$commit_msg_hook" 2>/dev/null
-		echo "verify-hook-selfheal: archived hooks restored after failure"
+# Runs on EVERY exit (success, failure, interrupt): a parked `<name>.lost`
+# copy is moved back over the hook, which both restores the drill's
+# original hooks and removes the only `.lost` files this script created.
+restore_parked_hooks() {
+	if [ -e "$hook.lost" ]; then
+		mv -f "$hook.lost" "$hook"
 	fi
-	rm -rf "$archive"
+	if [ -e "$commit_msg_hook.lost" ]; then
+		mv -f "$commit_msg_hook.lost" "$commit_msg_hook"
+	fi
 }
-trap cleanup EXIT
+trap restore_parked_hooks EXIT
+trap 'exit 130' INT TERM HUP
 
 echo "=== arm 1: current installation is complete"
 if [ -x "$hook" ] && [ -x "$commit_msg_hook" ]; then
@@ -48,10 +50,9 @@ else
 fi
 
 echo "=== arm 2: heal restores both stages after a full hook loss"
-cp "$hook" "$archive/pre-commit" 2>/dev/null
-cp "$commit_msg_hook" "$archive/commit-msg" 2>/dev/null
-mv "$hook" "$hook.lost" 2>/dev/null
-mv "$commit_msg_hook" "$commit_msg_hook.lost" 2>/dev/null
+cp "$hook" "$hook.lost" 2>/dev/null || true
+cp "$commit_msg_hook" "$commit_msg_hook.lost" 2>/dev/null || true
+rm -f "$hook" "$commit_msg_hook"
 if bash scripts/heal-pre-commit-hook.sh >/tmp/verify-hook-selfheal-heal.log 2>&1; then
 	: # heal reports its own state; verified below
 fi

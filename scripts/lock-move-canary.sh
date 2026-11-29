@@ -60,7 +60,21 @@ node["locked"]["rev"] = "0" * 40
 node["locked"]["narHash"] = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 p.write_text(json.dumps(d, indent=2) + "\n")
 PY
-git add flake.lock
+if ! git add flake.lock; then
+	echo "FAIL: could not stage flake.lock — the canary cannot prove the tripwire  — flake.lock is NOT staged" >&2
+	FAILURES=$((FAILURES + 1))
+	exit 1
+fi
+# The mutation is only a lock move if it is actually staged: a missing or
+# unchanged flake.lock would make the commit fail for the WRONG reason
+# (nothing to commit) and a broken hook would look healthy.
+staged="$(git diff --cached --name-only)"
+echo "staged before arm 1 commit: ${staged:-<nothing>}"
+if ! printf '%s\n' "$staged" | grep -qx 'flake.lock'; then
+	echo "FAIL: flake.lock is NOT staged (staged: ${staged:-<nothing>}) — the mutation never landed, so a blocked commit proves nothing" >&2
+	FAILURES=$((FAILURES + 1))
+	exit 1
+fi
 if git commit -q -m "chore: auto-commit (heuristic)" 2>/dev/null; then
 	echo "FAIL: unmarked lock move COMMITTED — the tripwire leaked"
 	FAILURES=$((FAILURES + 1))
@@ -71,7 +85,18 @@ git reset -q --mixed HEAD 2>/dev/null || true
 
 # Arm 2: the same move with a relock marker must PASS (the gate's
 # purpose is attribution, not prohibition).
-git add flake.lock
+if ! git add flake.lock; then
+	echo "FAIL: could not stage flake.lock for arm 2" >&2
+	FAILURES=$((FAILURES + 1))
+	exit 1
+fi
+staged="$(git diff --cached --name-only)"
+echo "staged before arm 2 commit: ${staged:-<nothing>}"
+if ! printf '%s\n' "$staged" | grep -qx 'flake.lock'; then
+	echo "FAIL: flake.lock is NOT staged for arm 2 (staged: ${staged:-<nothing>})" >&2
+	FAILURES=$((FAILURES + 1))
+	exit 1
+fi
 if git commit -q -m "chore(deps): relock webphone deadbeef -> 00000000 (canary)"; then
 	echo "PASS: marker-attributed move committed"
 else

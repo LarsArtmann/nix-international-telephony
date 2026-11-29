@@ -7,9 +7,12 @@
 # Stdlib only, like the service itself.
 
 import base64
+import gc
+import http.client
 import importlib.util
 import json
 import os
+import signal
 import socket
 import struct
 import tempfile
@@ -357,6 +360,7 @@ class GeminiHttpTest(unittest.TestCase):
 
     def setUp(self):
         self.requests = []
+        self.raw_reply = None
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -369,12 +373,12 @@ class GeminiHttpTest(unittest.TestCase):
                         "body": json.loads(self.rfile.read(length)),
                     }
                 )
-                body = json.dumps(server.next_reply).encode()
+                raw = server.raw_reply if server.raw_reply is not None else json.dumps(server.next_reply).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(raw)
 
             def log_message(self, fmt, *args):
                 pass
@@ -474,6 +478,23 @@ class GeminiHttpTest(unittest.TestCase):
         self.next_reply = {}
         with mock.patch.object(voice_agent.urllib.request, "urlopen") as fake:
             fake.side_effect = voice_agent.urllib.error.HTTPError("url", 503, "boom", {}, None)
+            with self.assertRaises(voice_agent.GeminiError):
+                self.client().speak("hi")
+
+    def test_non_json_body_raises_gemini_error(self):
+        # A provider hiccup answering HTML/garbage must surface as a
+        # GeminiError (which the call loop and the greeting render
+        # recover from), never a bare ValueError (a boot crash loop).
+        self.raw_reply = b"not json"
+        with self.assertRaises(voice_agent.GeminiError):
+            self.client().speak("hi")
+
+    def test_http_exception_raises_gemini_error(self):
+        # A garbled status line / truncated body raises
+        # http.client.HTTPException inside urlopen; it must land in the
+        # GeminiError tuple like every other transport failure.
+        with mock.patch.object(voice_agent.urllib.request, "urlopen") as fake:
+            fake.side_effect = http.client.HTTPException("bad status line")
             with self.assertRaises(voice_agent.GeminiError):
                 self.client().speak("hi")
 
@@ -632,6 +653,9 @@ class FakeEslServer(threading.Thread):
         self.port = self.sock.getsockname()[1]
         self.sock.listen(1)
         self.stop = threading.Event()
+        # Scripted api failures: command text -> the exact reply body the
+        # peer sends (e.g. "-ERR no such channel").
+        self.api_error_replies = {}
 
     def run(self):
         conn, _ = self.sock.accept()
@@ -645,7 +669,8 @@ class FakeEslServer(threading.Thread):
             if command.startswith(("auth ", "events ")):
                 conn.sendall(b"Content-Type: command/reply\nReply-Text: +OK\n\n")
             elif command.startswith("api "):
-                body = "+OK " + command[4:].strip()
+                text = command[4:].strip()
+                body = self.api_error_replies.get(text) or ("+OK " + text)
                 conn.sendall(f"Content-Type: api/response\nContent-Length: {len(body)}\n\n".encode() + body.encode())
             elif command.startswith("sendmsg "):
                 uuid = command.split()[1]
@@ -689,7 +714,256 @@ class EslClientTest(unittest.TestCase):
         self.assertEqual(done["Unique-ID"], "uuid-1")
         client.close()
         server.close()
+
         server.join(timeout=2)
+
+    def test_close_releases_socket_and_file_and_stops_the_reader(self):
+        # Defect: close() only closed the raw socket, stranding the
+        # makefile — even the error path leaked one open file object per
+        # connection. After connect + close: fileno -1, reader thread
+        # gone, and no ResourceWarning (the whole suite runs under
+        # -W error::ResourceWarning, so a leaked file fails this test).
+        server = FakeEslServer()
+        server.start()
+        client = voice_agent.ESLClient("127.0.0.1", server.port, "secret")
+        client.connect()
+        self.assertGreaterEqual(client.sock.fileno(), 0)
+        reader = client._reader
+        client.close()
+        client.close()  # idempotent
+        gc.collect()
+        self.assertEqual(client.sock.fileno(), -1, "the socket must be fully closed")
+        self.assertFalse(client.connected.is_set())
+        self.assertFalse(reader.is_alive(), "the reader thread must stop on close")
+        server.close()
+        server.join(timeout=2)
+
+    def test_command_returns_its_own_answer_and_raises_on_err(self):
+        # Defect: command() consumed whatever reply came next, so a
+        # command's answer was the PREVIOUS sendmsg acknowledgement and
+        # -ERR failures stayed invisible. The peer answers `api status`
+        # with +OK and `api bogus-command` with -ERR; command() must
+        # return the former's body and raise ESLCommandError carrying
+        # the latter's text.
+        server = FakeEslServer()
+        server.api_error_replies = {"bogus-command": "-ERR no such channel"}
+        server.start()
+        client = voice_agent.ESLClient("127.0.0.1", server.port, "secret")
+        client.connect()
+        try:
+            self.assertEqual(client.command("status"), "+OK status")
+            with self.assertRaises(voice_agent.ESLCommandError) as raised:
+                client.command("bogus-command")
+            self.assertIn("no such channel", str(raised.exception))
+        finally:
+            client.close()
+            server.close()
+            server.join(timeout=2)
+
+    def test_connect_times_out_on_a_silent_peer(self):
+        # Defect: the greeting and auth reads blocked forever without a
+        # timeout. A peer that accepts and never speaks must produce an
+        # ESLCommandError within the connect timeout.
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+
+        def _accept_and_stall():
+            try:
+                conn, _ = listener.accept()
+                time.sleep(5)
+                conn.close()
+            except OSError:
+                return
+
+        staller = threading.Thread(target=_accept_and_stall, daemon=True)
+        staller.start()
+        client = voice_agent.ESLClient("127.0.0.1", listener.getsockname()[1], "secret")
+        started = time.monotonic()
+        with self.assertRaises(voice_agent.ESLCommandError):
+            client.connect(timeout=0.5)
+        self.assertLess(time.monotonic() - started, 5, "the handshake must fail within the timeout")
+        client.close()
+        listener.close()
+
+
+class ReacceptingEslPeer(threading.Thread):
+    """A real event-socket peer that COUNTS every accepted connection
+    while serving auth/events/api frames, so a reconnect loop cannot
+    hide behind a fresh socket."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.sock.listen(5)
+        self.accept_count = 0
+        self.ready = threading.Event()
+        self.api_commands = []
+        self._stop = threading.Event()
+
+    def run(self):
+        while not self._stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except OSError:
+                return
+            self.accept_count += 1
+            self._serve(conn)
+
+    def _serve(self, conn):
+        try:
+            conn.sendall(b"Content-Type: auth/request\n\n")
+            while not self._stop.is_set():
+                command = self._read_command(conn)
+                if command is None:
+                    return
+                if command.startswith(("auth ", "events ")):
+                    conn.sendall(b"Content-Type: command/reply\nReply-Text: +OK\n\n")
+                    self.ready.set()
+                elif command.startswith("api "):
+                    text = command[4:].strip()
+                    self.api_commands.append(text)
+                    body = ("+OK " + text).encode()
+                    conn.sendall(f"Content-Type: api/response\nContent-Length: {len(body)}\n\n".encode() + body)
+        except OSError:
+            return
+
+    def _read_command(self, conn):
+        data = b""
+        while not data.endswith(b"\n\n"):
+            chunk = conn.recv(4096)
+            if not chunk:
+                return None
+            data += chunk
+        return data.decode("utf-8", "replace").strip()
+
+    def await_api(self, predicate, timeout=10):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            match = next((c for c in self.api_commands if predicate(c)), None)
+            if match is not None:
+                return match
+            time.sleep(0.02)
+        return None
+
+    def close(self):
+        self._stop.set()
+        try:
+            socket.create_connection(("127.0.0.1", self.port), timeout=1).close()
+        except OSError:
+            pass
+        self.sock.close()
+
+
+class AgentLifecycleSpec(unittest.TestCase):
+    """The dispatch loop's connection and call lifecycle: idle periods
+    reuse the SAME event socket (no connection leak), a crashed call
+    handler hangs up only its own channel, the per-call cap watchdog
+    reclaims stuck calls, and SIGTERM ends every live call."""
+
+    def _boot_agent(self, tmpdir, peer, env_extra=None):
+        write_credential(tmpdir, "gemini_key", "real-key")
+        write_credential(tmpdir, "esl_pass", "pw")
+        write_credential(tmpdir, "system_prompt", "be helpful")
+        env = agent_config(tmpdir, ESL_PORT=str(peer.port), **(env_extra or {}))
+        with mock.patch.dict(os.environ, env):
+            config = voice_agent.Config()
+        agent = voice_agent.Agent(config, FakeGemini())
+        threading.Thread(target=agent.run_forever, daemon=True).start()
+        return agent
+
+    def test_idle_periods_reuse_one_connection(self):
+        # Defect: every quiet interval escaped to the reconnect loop and
+        # opened a NEW event socket, abandoning the old one (its reader
+        # thread, socket and subscription) until EMFILE. Several idle
+        # periods against a counting peer must accept exactly ONE
+        # connection and leave the SAME reader thread alive.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            peer = ReacceptingEslPeer()
+            peer.start()
+            try:
+                agent = self._boot_agent(tmpdir, peer, {"AGENT_EVENT_IDLE_SECONDS": "1"})
+                self.assertTrue(peer.ready.wait(timeout=5), "agent never subscribed")
+                self.assertTrue(agent.esl.connected.wait(timeout=5), "agent never finished its handshake")
+                reader = agent.esl._reader
+                self.assertIsNotNone(reader)
+                time.sleep(2.5)  # more than two full idle periods
+                self.assertEqual(
+                    peer.accept_count,
+                    1,
+                    "an idle timeout must tick the SAME connection, not open a new one",
+                )
+                self.assertIs(agent.esl._reader, reader, "idle periods must not replace the reader thread")
+                self.assertTrue(reader.is_alive())
+                self.assertTrue(agent.esl.connected.is_set())
+            finally:
+                peer.close()
+
+    def test_crashed_call_handler_hangs_up_only_that_call(self):
+        # Defect: a handler exception left the caller parked in silence
+        # forever. The crash must produce exactly one uuid_kill for that
+        # channel and the agent must keep serving the next call.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = AgentLoopTest.make_agent(unittest.TestCase(), tmpdir)
+
+            class ExplodingSpeaker(FakeGemini):
+                def speak(self, text, language=None):
+                    raise RuntimeError("tts engine exploded")
+
+            agent.gemini = ExplodingSpeaker(["hello"])
+            run_call(agent, voice_agent.CallState("uuid-crash", agent.config))
+            kills = [c for c in agent.esl.commands if c.startswith("uuid_kill uuid-crash")]
+            self.assertEqual(
+                kills, ["uuid_kill uuid-crash normal_clearing"], "the crashed call must be hung up exactly once"
+            )
+            self.assertEqual(agent.active, {})
+
+            # The agent keeps serving: a healthy call after the crash.
+            agent.gemini = FakeGemini(["hello", "Goodbye now. [ACTION: end]"])
+            run_call(agent, voice_agent.CallState("uuid-after", agent.config))
+            self.assertIn("uuid_kill uuid-after normal_clearing", agent.esl.commands)
+            self.assertEqual(
+                [c for c in agent.esl.commands if c.startswith("uuid_kill uuid-crash")],
+                ["uuid_kill uuid-crash normal_clearing"],
+                "the recovery call must not touch the crashed channel",
+            )
+
+    def test_call_max_seconds_watchdog_hangs_up_a_stuck_call(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            peer = ReacceptingEslPeer()
+            peer.start()
+            try:
+                agent = self._boot_agent(tmpdir, peer, {"AGENT_EVENT_IDLE_SECONDS": "1"})
+                self.assertTrue(peer.ready.wait(timeout=5), "agent never subscribed")
+                stuck = voice_agent.CallState("uuid-stuck", agent.config)
+                stuck.started = time.monotonic() - 60
+                with agent.lock:
+                    agent.active["uuid-stuck"] = stuck
+                with mock.patch.object(voice_agent, "CALL_MAX_SECONDS", 0.5):
+                    self.assertIsNotNone(
+                        peer.await_api(lambda c: c.startswith("uuid_kill uuid-stuck"), timeout=10),
+                        "the per-call watchdog never hung up the over-cap call",
+                    )
+                self.assertNotIn("uuid-stuck", agent.active)
+                self.assertTrue(stuck.hungup.is_set())
+            finally:
+                peer.close()
+
+    def test_sigterm_ends_every_live_call_and_exits(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = AgentLoopTest.make_agent(unittest.TestCase(), tmpdir)
+            calls = [voice_agent.CallState(f"uuid-term-{n}", agent.config) for n in (1, 2)]
+            with agent.lock:
+                for call in calls:
+                    agent.active[call.uuid] = call
+            with self.assertRaises(SystemExit):
+                agent._terminate(signal.SIGTERM, None)
+            for call in calls:
+                self.assertIn(f"uuid_kill {call.uuid} normal_clearing", agent.esl.commands)
+                self.assertTrue(call.hungup.is_set())
 
 
 class AgentLoopTest(unittest.TestCase):

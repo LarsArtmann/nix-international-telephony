@@ -11,9 +11,14 @@ network is touched (the DNS preflight is monkeypatched out where needed).
 
 import importlib.util
 import json
+import socket
+import threading
+import os
 import tempfile
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 RECONCILER_PATH = Path(__file__).resolve().parents[1] / "scripts" / "telnyx_reconcile.py"
 
@@ -56,6 +61,12 @@ class FakeTelnyx:
             "GET /phone_numbers?page[size]=100": {"data": [number]},
             "GET /messaging_profiles?page[size]=100": {"data": profiles},
             "GET /whatsapp/phone_numbers?page[size]=100": {"data": whatsapp or []},
+            # The retired-profile lane reads every pin-holding list; a test
+            # that needs a pin overrides the entry it cares about.
+            "GET /credential_connections?page[size]=100": {"data": []},
+            "GET /call_control_applications?page[size]=100": {"data": []},
+            "GET /fax_applications?page[size]=100": {"data": []},
+            "GET /texml_applications?page[size]=100": {"data": []},
         }
         self.number = number
         self.profiles = profiles
@@ -1229,6 +1240,183 @@ class ReconcilerTests(unittest.TestCase):
         fake = self.retired_host([{"id": "ovp1", "name": "old-profile"}])
         steps = self.run_plan(fake)
         self.assertEqual(steps, [])
+
+
+class ReconcilerSafetyTests(unittest.TestCase):
+    """The account-mutating edges: key source, transport answers, record
+    moves, first-run attachment and the retired-profile notice."""
+
+    def test_a_missing_api_key_file_never_falls_back_to_the_environment(self):
+        with mock.patch.dict(os.environ, {"TELNYX_API_KEY": "some-other-accounts-key"}):
+            with self.assertRaises(reconcile.ReconcileError) as caught:
+                reconcile.load_api_key("/nonexistent/telnyx-api-key")
+            self.assertIn("--api-key-file /nonexistent/telnyx-api-key", str(caught.exception))
+            self.assertEqual(reconcile.load_api_key(None), ("some-other-accounts-key", "$TELNYX_API_KEY"))
+
+    def test_an_empty_api_key_file_is_refused(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".key") as handle:
+            handle.write("  \n")
+            handle.flush()
+            with self.assertRaises(reconcile.ReconcileError) as caught:
+                reconcile.load_api_key(handle.name)
+        self.assertIn("is empty", str(caught.exception))
+
+    def test_an_unreachable_api_is_one_readable_fatal_line(self):
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        client = reconcile.TelnyxClient("test-key", base=f"http://127.0.0.1:{port}/v2")
+        with self.assertRaises(reconcile.ReconcileError) as caught:
+            client.get("/connections")
+        self.assertIn("no usable answer from the API", str(caught.exception))
+        self.assertNotIn("test-key", str(caught.exception))
+
+    def test_a_redirect_is_not_followed_with_the_key(self):
+        seen = []
+
+        class Target(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("Authorization"))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"data": []}')
+
+            def log_message(self, *args):
+                pass
+
+        target = ThreadingHTTPServer(("127.0.0.1", 0), Target)
+        target_port = target.server_address[1]
+
+        class Hopper(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{target_port}/v2/connections")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        hopper = ThreadingHTTPServer(("127.0.0.1", 0), Hopper)
+        for server in (target, hopper):
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+            thread.start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        client = reconcile.TelnyxClient("secret-key", base=f"http://127.0.0.1:{hopper.server_address[1]}/v2")
+        with self.assertRaises(reconcile.ReconcileError) as caught:
+            client.get("/connections")
+        self.assertIn("HTTP 302", str(caught.exception))
+        self.assertEqual(seen, [])
+
+
+class ReconcilerDriftTests(unittest.TestCase):
+    run_plan = ReconcilerTests.run_plan
+    converged_host = ReconcilerTests.converged_host
+    retired_host = ReconcilerTests.retired_host
+
+    def test_fqdn_record_on_a_foreign_connection_is_moved_not_duplicated(self):
+        foreign = dict(fqdn_record(), id="9004000000000000004", connection_id=777)
+        fake = FakeTelnyx(
+            connections=[credential_connection(), fqdn_connection_record()],
+            fqdns=[foreign],
+            number=number_record(connection_id=CREATED_CONNECTION_ID),
+            profiles=[messaging_profile(webhook_url=reconcile.DESIRED["webhook_url"])],
+        )
+        steps = self.run_plan(fake)
+        self.assertEqual([step.verb for step in steps], ["PATCH fqdn"])
+        self.assertIn("connection_id: 777", steps[0].detail)
+        self.assertEqual(fake.log, [("PATCH", "/fqdns/9004000000000000004", {"connection_id": CREATED_CONNECTION_ID})])
+
+    def test_an_unattached_fqdn_record_is_attached(self):
+        loose = dict(fqdn_record(), connection_id=None)
+        fake = FakeTelnyx(
+            connections=[credential_connection(), fqdn_connection_record()],
+            fqdns=[loose],
+            number=number_record(connection_id=CREATED_CONNECTION_ID),
+            profiles=[messaging_profile(webhook_url=reconcile.DESIRED["webhook_url"])],
+        )
+        steps = self.run_plan(fake)
+        self.assertEqual([step.verb for step in steps], ["PATCH fqdn"])
+        self.assertEqual(fake.log[-1][2], {"connection_id": CREATED_CONNECTION_ID})
+
+    def test_extra_did_attaches_to_the_core_connection_created_this_run(self):
+        extra = dict(
+            number_record(),
+            id="3040070019414230599",
+            phone_number="+15550100002",
+            connection_id=None,
+            messaging_profile_id=None,
+        )
+        reconcile.DESIRED["phone_numbers"] = {
+            "+15550100002": {"connection": "example-pbx-fqdn", "messaging_profile": "example-pbx-sms"}
+        }
+        self.addCleanup(reconcile.DESIRED.pop, "phone_numbers", None)
+        fake = FakeTelnyx(
+            connections=[credential_connection()],
+            fqdns=[],
+            number=number_record(connection_id=None, profile_id=None),
+            profiles=[],
+        )
+        fake.store["GET /phone_numbers?page[size]=100"] = {"data": [fake.number, extra]}
+        steps = self.run_plan(fake)
+        verbs = [step.verb for step in steps]
+        self.assertNotIn("VERIFY connection", verbs)
+        self.assertIn("PATCH phone_number routing", verbs)
+        routing = next(step for step in steps if step.verb == "PATCH phone_number routing")
+        self.assertIn("+15550100002", routing.detail)
+        patch = next(entry for entry in fake.log if entry[1] == f"/phone_numbers/{extra['id']}")
+        self.assertEqual(patch[2], {"connection_id": CREATED_CONNECTION_ID, "messaging_profile_id": PROFILE_ID})
+
+    def test_retired_ovp_pinned_live_by_a_texml_app_names_the_holder(self):
+        reconcile.DESIRED["retired_outbound_voice_profiles"] = ["old-profile"]
+        self.addCleanup(reconcile.DESIRED.pop, "retired_outbound_voice_profiles", None)
+        fake = self.converged_host(
+            **{
+                "GET /outbound_voice_profiles?page[size]=100": {"data": [{"id": "ovp1", "name": "old-profile"}]},
+                "GET /texml_applications?page[size]=100": {
+                    "data": [
+                        {
+                            "id": "texml-1",
+                            "friendly_name": "ai-assistant-1e5f",
+                            "outbound": {"outbound_voice_profile_id": "ovp1"},
+                        }
+                    ]
+                },
+            },
+        )
+        steps = self.run_plan(fake)
+        self.assertEqual(len(steps), 1)
+        self.assertIn("still pinned live by TeXML application 'ai-assistant-1e5f'", steps[0].detail)
+        self.assertNotIn("delete it in the portal", steps[0].detail)
+        self.assertEqual(fake.log, [])
+
+    def test_retired_ovp_referenced_by_an_assistant_texml_pin_names_the_conflict(self):
+        reconcile.DESIRED["retired_outbound_voice_profiles"] = ["old-profile"]
+        reconcile.DESIRED["assistant_texml_ovps"] = {"Woolly": "ovp1"}
+        self.addCleanup(reconcile.DESIRED.pop, "retired_outbound_voice_profiles", None)
+        self.addCleanup(reconcile.DESIRED.pop, "assistant_texml_ovps", None)
+        fake = self.converged_host(
+            **{
+                "GET /outbound_voice_profiles?page[size]=100": {"data": [{"id": "ovp1", "name": "old-profile"}]},
+                "GET /ai/assistants?page[size]=100": {
+                    "data": [{"id": "assistant-pending", "name": "Woolly", "model": "m"}]
+                },
+                "GET /texml_applications?page[size]=100": {
+                    "data": [
+                        {
+                            "id": "texml-1",
+                            "friendly_name": "ai-assistant-pending",
+                            "outbound": {"outbound_voice_profile_id": "ovp1"},
+                        }
+                    ]
+                },
+            },
+        )
+        steps = self.run_plan(fake)
+        notice = next(step for step in steps if step.verb == "NOTICE retired_outbound_voice_profile")
+        self.assertIn("still referenced by the desired state", notice.detail)
 
 
 if __name__ == "__main__":

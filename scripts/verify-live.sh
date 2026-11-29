@@ -15,6 +15,13 @@
 #   scripts/verify-live.sh <domain>
 #   PBX_DOMAIN=<domain> scripts/verify-live.sh
 #     PBX_WEBHOOK_TOKEN=…     also exercise the token-gated /recent reader
+#     PBX_EXTENSION=… PBX_PASSWORD=…   also mint a session and byte-range-
+#                             fetch a voicemail recording
+# Secrets never travel on a command line (visible to every local user
+# through /proc): the bearer token and the login headers ride curl's
+# config on stdin, the login body a 0600 file that the EXIT trap removes.
+#     PBX_INSECURE_TLS=1       skip TLS verification (lab host with a
+#                             self-signed certificate); every leg warns
 #     PBX_CERT_ISSUER=<glob>  cert issuer expectation, ONE glob (default
 #                             '*Encrypt*' — matches every Let's Encrypt
 #                             intermediate shape; '*' accepts any issuer)
@@ -128,11 +135,17 @@ if have curl; then
 		result FAIL "recent token gate" "got $code, want 403"
 
 	if [ -n "${PBX_WEBHOOK_TOKEN:-}" ]; then
-		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
-			-H "Authorization: Bearer $PBX_WEBHOOK_TOKEN" "https://$domain/telnyx/webhooks/recent" || true)"
-		[ "$code" = 200 ] &&
-			result PASS "recent with token" "200" ||
-			result FAIL "recent with token" "got $code, want 200"
+		case "$PBX_WEBHOOK_TOKEN" in
+		*\"* | *\\*)
+			result FAIL "recent with token" "the token contains a quote or a backslash: not a valid token"
+			;;
+		*)
+			code="$(printf 'header = "Authorization: Bearer %s"\n' "$PBX_WEBHOOK_TOKEN" | curl -s -o /dev/null -w '%{http_code}' --max-time 10 -K - "https://$domain/telnyx/webhooks/recent" || true)"
+			[ "$code" = 200 ] &&
+				result PASS "recent with token" "200" ||
+				result FAIL "recent with token" "got $code, want 200"
+			;;
+		esac
 	else
 		result SKIP "recent with token" "set PBX_WEBHOOK_TOKEN to exercise"
 	fi
@@ -198,37 +211,61 @@ tcp_probe 5080 "sip external"
 # through the production caddy. Absent creds SKIP (a probe must never
 # invent credentials).
 if [ -n "${PBX_EXTENSION:-}" ] && [ -n "${PBX_PASSWORD:-}" ]; then
+	# TLS is verified on this leg as on every other: it carries the
+	# extension's password. PBX_INSECURE_TLS=1 turns that off for a lab
+	# host, and says so.
+	tls_off=()
+	if [ "${PBX_INSECURE_TLS:-}" = 1 ]; then
+		tls_off=(-k)
+		result WARN "vm tls verify" "verification off (PBX_INSECURE_TLS=1): the password travels unverified"
+	fi
 	jar="$(mktemp)"
-	trap 'rm -f "$jar"' EXIT
+	login_body="$(mktemp)"
+	trap 'rm -f "$jar" "$login_body"' EXIT
+	chmod 600 "$login_body"
 	# 1. Anonymous CSRF: /api/csrf sets the csrf_token cookie and names the token.
-	csrf_body="$(curl -ksS -c "$jar" "https://$domain/api/csrf")" || csrf_body=""
+	csrf_body="$(curl -sS ${tls_off[@]+"${tls_off[@]}"} -c "$jar" "https://$domain/api/csrf")" || csrf_body=""
 	csrf_token="$(printf '%s' "$csrf_body" | sed -n 's/.*"token"\s*:\s*"\([^"]*\)".*/\1/p' | head -1)"
 	if [ -z "$csrf_token" ]; then
 		result SKIP "vm audio fetch" "no csrf_token from /api/csrf (shape drift?)"
-	elif login_code="$(curl -ksS -b "$jar" -c "$jar" -o /dev/null -w '%{http_code}' \
-		-X POST "https://$domain/api/session" \
-		-H "Content-Type: application/json" \
-		-H "Origin: https://$domain" \
-		-H "X-CSRF-Token: $csrf_token" \
-		--data "{\"extension\":\"$PBX_EXTENSION\",\"password\":\"$PBX_PASSWORD\"}")" &&
-		[ "$login_code" = "201" ] || [ "$login_code" = "200" ]; then
-		feed="$(curl -ksS -b "$jar" "https://$domain/phone-api/voicemail/$PBX_EXTENSION/messages")" || feed=""
-		audio="$(printf '%s' "$feed" | python3 -c 'import json,sys; msgs=json.load(sys.stdin); m=[x for x in (msgs.get("messages") or msgs if isinstance(msgs,list) else []) if isinstance(x,dict) and x.get("audio_url")]; print(m[0]["audio_url"] if m else "")' 2>/dev/null)"
-		if [ -z "$audio" ]; then
-			result SKIP "vm audio fetch" "no recording in $PBX_EXTENSION's box (deposit one first)"
+	elif case "$csrf_token" in *\"* | *\\*) false ;; *) true ;; esac; then
+		# 2. Session mint. The body is built with json.dumps (a password may
+		# hold any character) and the headers ride the curl config on stdin.
+		PBX_EXTENSION="$PBX_EXTENSION" PBX_PASSWORD="$PBX_PASSWORD" python3 -c \
+			'import json, os, sys; json.dump({"extension": os.environ["PBX_EXTENSION"], "password": os.environ["PBX_PASSWORD"]}, sys.stdout)' >"$login_body" ||
+			result FAIL "vm audio fetch" "could not build the login body"
+		login_code="$(printf 'header = "Content-Type: application/json"\nheader = "Origin: https://%s"\nheader = "X-CSRF-Token: %s"\n' "$domain" "$csrf_token" | curl -sS ${tls_off[@]+"${tls_off[@]}"} -b "$jar" -c "$jar" -o /dev/null -w '%{http_code}' -K - --data-binary @"$login_body" "https://$domain/api/session" || true)"
+		if [ "$login_code" = 201 ] || [ "$login_code" = 200 ]; then
+			feed="$(curl -sS ${tls_off[@]+"${tls_off[@]}"} -b "$jar" "https://$domain/phone-api/voicemail/$PBX_EXTENSION/messages")" || feed=""
+			# Both feed shapes carry the rows: a bare list, or an object
+			# under "messages". The first row with an audio_url is fetched.
+			audio="$(printf '%s' "$feed" | python3 -c '
+import json, sys
+
+feed = json.load(sys.stdin)
+rows = feed.get("messages") or [] if isinstance(feed, dict) else feed
+rows = rows if isinstance(rows, list) else []
+with_audio = [row for row in rows if isinstance(row, dict) and row.get("audio_url")]
+print(with_audio[0]["audio_url"] if with_audio else "")
+' 2>/dev/null)"
+			if [ -z "$audio" ]; then
+				result SKIP "vm audio fetch" "no recording in $PBX_EXTENSION's box (deposit one first)"
+			else
+				case "$audio" in
+				http*) url="$audio" ;;
+				*) url="https://$domain$audio" ;;
+				esac
+				code="$(curl -sS ${tls_off[@]+"${tls_off[@]}"} -b "$jar" -o /dev/null -w '%{http_code}' -H "Range: bytes=0-1023" "$url")"
+				[ "$code" = "206" ] &&
+					result PASS "vm audio fetch" "206 on byte-range ($url)" ||
+					result FAIL "vm audio fetch" "ranged fetch answered $code (want 206): $url"
+			fi
+			curl -sS ${tls_off[@]+"${tls_off[@]}"} -b "$jar" -o /dev/null -X POST "https://$domain/logout" || true
 		else
-			case "$audio" in
-			http*) url="$audio" ;;
-			*) url="https://$domain$audio" ;;
-			esac
-			code="$(curl -ksS -b "$jar" -o /dev/null -w '%{http_code}' -H "Range: bytes=0-1023" "$url")"
-			[ "$code" = "206" ] &&
-				result PASS "vm audio fetch" "206 on byte-range ($url)" ||
-				result FAIL "vm audio fetch" "ranged fetch answered $code (want 206): $url"
+			result FAIL "vm audio fetch" "session mint answered $login_code (bad creds? csrf drift?)"
 		fi
-		curl -ksS -b "$jar" -o /dev/null -X POST "https://$domain/logout" || true
 	else
-		result FAIL "vm audio fetch" "session mint answered $login_code (bad creds? csrf drift?)"
+		result FAIL "vm audio fetch" "csrf_token contains a quote: cannot be passed safely"
 	fi
 else
 	result SKIP "vm audio fetch" "PBX_EXTENSION/PBX_PASSWORD not set (authenticated leg)"

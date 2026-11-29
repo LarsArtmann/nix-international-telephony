@@ -88,20 +88,42 @@ for pattern in "${patterns[@]}"; do
 			hits=$((hits + 1))
 			count="$(printf '%s\n' "$log_hits" | wc -l)"
 			echo "scrub-check: HISTORY HIT [$pattern] — $count commit(s) touched it:" >&2
-			# Label each hit add-vs-remove: a cleanup commit REMOVES the
-			# value, but pickaxe counts it the same as a reintroduction —
-			# the 51dc0fe false alarm.
+			# Classify each pickaxe hit by the diff line's LEADING character:
+			# "+" addition, "-" removal, anything else context. A cleanup
+			# commit REMOVES the value, but pickaxe counts it the same as a
+			# reintroduction — the 51dc0fe false alarm.
 			while read -r rev subject; do
 				[ -n "$rev" ] || continue
 				diff="$(git show "$rev" --format= --unified=0 2>/dev/null || true)"
-				adds="$(printf '%s\n' "$diff" | grep -cF -- "+$pattern" || true)"
-				removes="$(printf '%s\n' "$diff" | grep -cF -- "-$pattern" || true)"
-				if [ "$removes" -gt 0 ] && [ "$adds" = 0 ]; then
-					label="REMOVED (cleanup, not a reintroduction)"
-				elif [ "$adds" -gt 0 ] && [ "$removes" = 0 ]; then
-					label="ADDED"
+				count_lines() {
+					printf '%s\n' "$diff" | awk -v pat="$pattern" -v cls="$1" '
+						BEGIN { c = 0 }
+						{
+							lead = substr($0, 1, 1)
+							is_diff_line = !(substr($0, 1, 3) == "+++" || substr($0, 1, 3) == "---")
+							if (cls == "context") {
+								ok = lead != "+" && lead != "-"
+							} else {
+								ok = lead == cls
+							}
+							if (is_diff_line && ok && index($0, pat) > 0) {
+								c++
+							}
+						}
+						END { print c }
+					'
+				}
+				adds="$(count_lines +)"
+				removes="$(count_lines -)"
+				context="$(count_lines context)"
+				if [ "$adds" -gt 0 ] && [ "$removes" -gt 0 ]; then
+					label="addition + removal"
+				elif [ "$removes" -gt 0 ]; then
+					label="removal"
+				elif [ "$adds" -gt 0 ]; then
+					label="addition"
 				else
-					label="edited"
+					label="context"
 				fi
 				printf '  %s %s — %s\n' "$rev" "$label" "$subject" >&2
 			done <<EOF

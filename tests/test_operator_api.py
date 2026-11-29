@@ -30,6 +30,12 @@ assert spec is not None and spec.loader is not None, API_PATH
 api = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api)
 
+SIM_PATH = Path(__file__).resolve().parents[1] / "packages" / "telephony-operator" / "dialplan_sim.py"
+sim_spec = importlib.util.spec_from_file_location("telephony_dialplan_sim_api", SIM_PATH)
+assert sim_spec is not None and sim_spec.loader is not None, SIM_PATH
+dialplan_sim = importlib.util.module_from_spec(sim_spec)
+sim_spec.loader.exec_module(dialplan_sim)
+
 
 class _FakeFreeSwitchHandler(socketserver.StreamRequestHandler):
     """Speaks the inbound ESL protocol just enough for EslClient."""
@@ -207,6 +213,7 @@ class _ConfigStandIn:
         self.sms_store = sms_store
         self.tls_cert_file = None
         self.voicemail_db = "/nonexistent/voicemail.db"
+        self.dialplan_dir = "/nonexistent/dialplan"
 
     def fs_cli_cmd(self, command, timeout=10):
         for needle, answer in self.esl_answers.items():
@@ -559,6 +566,58 @@ class BasicAuthHeaderTest(unittest.TestCase):
     def test_parse_basic_auth_round_trip(self):
         header = "Basic " + base64.b64encode(b"1002:secret").decode()
         self.assertEqual(api.parse_basic_auth(header), ("1002", "secret"))
+
+
+class SimulationStatusMappingTest(unittest.TestCase):
+    """Drives the real Handler over loopback for /api/simulate."""
+
+    def setUp(self):
+        import sys
+        import threading
+
+        self.httpd = api.ThreadingHTTPServer(("127.0.0.1", 0), api.Handler)
+        self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.httpd.shutdown)
+        self.addCleanup(self.httpd.server_close)
+        api.OIDC = None
+        api.OPERATOR_WEBROOT = None
+        api.CONFIG = _ConfigStandIn()
+        # api.py imports dialplan_sim by name at request time; inject a
+        # stand-in module whose simulate_from_query raises our two cases
+        self.sys_modules = {"dialplan_sim": mock.MagicMock()}
+        self.patches = mock.patch.dict(sys.modules, self.sys_modules)
+        self.patches.start()
+        self.addCleanup(self.patches.stop)
+
+    def fake_module(self, raising):
+        fake = self.sys_modules["dialplan_sim"]
+        fake.reset_mock()
+        fake.SimulationInputError = dialplan_sim.SimulationInputError
+        fake.load_contexts_dir.return_value = {}
+        fake.simulate_from_query.side_effect = raising
+        return fake
+
+    def get(self, path):
+        try:
+            with urllib.request.urlopen(self.base + path) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
+
+    def test_simulation_input_error_answers_400(self):
+        input_error = dialplan_sim.SimulationInputError("not a valid date-time, expected YYYY-MM-DD HH:MM")
+        self.fake_module(input_error)
+        status, body = self.get("/api/simulate?dest=100")
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body), {"error": "not a valid date-time, expected YYYY-MM-DD HH:MM"})
+
+        self.fake_module(RuntimeError("secret internals"))
+        status, body = self.get("/api/simulate?dest=100")
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(body), {"error": "simulation failed"})
+        self.assertNotIn(b"secret internals", body)
 
 
 if __name__ == "__main__":

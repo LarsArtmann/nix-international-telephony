@@ -7,6 +7,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security (2026-11-28 — full code review round 2: the agents, the Telnyx reconciler, the dialplan simulator)
+
+- **The text agent fences untrusted content against instruction
+  smuggling.** Every contact turn, note, preference, memory entry and
+  timeline line goes into the model prompt inside numbered fences
+  (`<<<CONTACT n>>>`, `<<<OWNER n>>>`), and the marker sequence is
+  neutralised inside the fenced text, so a contact cannot close a
+  fence and write as the owner. The listener no longer dies on one
+  malformed request, its error count shows in health, ages and JSON
+  answers are parsed without regular-expression backtracking, and a
+  draft is claimed by one sender only (`claim_draft_for_send`).
+- **The voice agent can no longer strand a caller or leak a socket.**
+  A crashed call handler hangs up its own channel instead of parking
+  the caller in silence; a per-call cap watchdog (30 minutes,
+  `AGENT_CALL_MAX_SECONDS`) reclaims a pinned handler; SIGTERM ends
+  every live call before exit. A quiet event socket is a normal tick
+  now (it used to reconnect every 30 s and abandon the old socket and
+  its reader thread). ESL answers are correlated per command, so an
+  `-ERR` reply or a missing reply raises one typed `ESLCommandError`
+  instead of returning the previous acknowledgement; the handshake
+  times out against a silent peer; `close()` releases the makefile
+  and the socket. A non-JSON Gemini answer is a `GeminiError` the
+  call loop recovers from, not a boot crash loop.
+- **The Telnyx reconciler refuses to talk to anything but the API.**
+  Requests follow no redirect, ignore proxy environment variables and
+  treat every non-2xx answer and transport error as a `ReconcileError`.
+  A named key file that is missing or empty is fatal (no environment
+  fallback). An FQDN record on a foreign connection is reported and
+  moved, a spare DID attaches to the connection this run created, and
+  the retired lane is compared against the live outbound voice
+  profiles. `scripts/verify-live.sh` keeps the API token and the login
+  headers off the process command line (`curl -K -`), verifies TLS
+  unless `PBX_INSECURE_TLS=1` is exported and reads the feed parser's
+  exit status.
+- **The dialplan simulator validates its input.** A destination must
+  match `[0-9+*#]{1,20}`; anything else is a 400 with a fixed message
+  (`SimulationInputError`), never a traceback or a route evaluated on
+  an arbitrary string. An unknown context stays a reported outcome.
+  `curl` and `park` actions are modelled.
+
+### Fixed (2026-11-28 — the operator scripts: hook heal, canary, scrub labels, verdicts, count gate)
+
+- `heal-pre-commit-hook.sh` builds both hook files in a staging
+  directory and renames them into place, so a half-written hook is
+  never visible; a failure leaves the previous hooks untouched. The
+  devshell installer paths stay preferred; the new fail-closed
+  stand-ins (a pre-commit that blocks, the repo's own commit-msg gate)
+  install only when both are unavailable. `core.hooksPath` is anchored
+  absolute (a relative anchor disarms linked worktrees). New flag
+  `--hooks-dir DIR` installs hermetic hooks for tests and offline
+  hosts.
+- `lock-move-canary.sh` refuses to report green unless `flake.lock`
+  is actually staged: a canary whose mutation never landed used to
+  pass for the wrong reason (nothing to commit).
+- `verify-hook-selfheal.sh` restores the parked hooks on every exit,
+  success, failure and interrupt, and leaves no `.lost` files behind.
+- `relock-ladder.sh --dry-run` no longer prints the citable "ladder
+  green" banner.
+- `scrub-check.sh --history` labels each hit "addition", "removal" or
+  "addition + removal" from the diff line's leading character; the
+  old labels ("REMOVED", "edited") mislabelled mixed commits.
+- `lock-doctor.py` treats a timed-out run and any unknown conclusion
+  as NO VERDICT, never as a pass; a failed `--self-test` exits 2 with
+  a message.
+- `scripts/doc_counts.py` re-derives every per-module claim of the
+  form `` `tests/<name>.py` N `` in FEATURES.md and fails on a
+  mismatch or an unloadable module.
+- Proof tier at writing: LOCAL. Full stdlib discovery 624 of 624
+  (`tests/test_voice_agent.py` 76, `tests/test_text_agent.py` 107,
+  `tests/test_telnyx_reconcile.py` 62, `tests/test_dialplan_sim.py`
+  14, `tests/test_doc_counts.py` and `tests/test_hook_scripts.py`
+  20), `ruff check` and `ruff format --check` clean, `doc_counts`
+  green at 55 checks. VM suites green in a scratch clone at this tree
+  state: `telephony-operator`, `telephony-textagent`,
+  `telephony-agent`. The CI run for the commit that carries this block
+  had not started at writing.
+
 ### Security (2026-11-28 — Telnyx webhook signatures, the operator API's event socket, the OIDC session cookie, the directory bridge)
 
 - **Telnyx webhooks can be required to carry a valid Ed25519

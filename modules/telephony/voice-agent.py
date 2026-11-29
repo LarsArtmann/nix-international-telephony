@@ -46,6 +46,7 @@ Contracts are pinned by tests/test_voice_agent.py (stdlib unittest).
 
 import array
 import base64
+import http.client
 import json
 import math
 import os
@@ -108,6 +109,13 @@ def env_json(name, default):
     return dict(default)
 
 
+# Hard per-call ceiling enforced by the dispatch loop's watchdog: a call
+# whose handler is pinned (a wedged FreeSWITCH app, a lost socket) still
+# gets hung up instead of parking the caller forever. Configurable via
+# AGENT_CALL_MAX_SECONDS so tests and deployments can tighten it.
+CALL_MAX_SECONDS = env_int("AGENT_CALL_MAX_SECONDS", 1800)
+
+
 # Localized fallback lines: everything the agent says that is NOT model
 # output (silence farewell, error apology, transfer line, time-up
 # goodbye). Languages key on the primary subtag of the call's BCP-47 tag;
@@ -159,6 +167,10 @@ class Config:
         self.max_turns = env_int("AGENT_MAX_TURNS", 20)
         self.turn_max_seconds = env_int("AGENT_TURN_MAX_SECONDS", 10)
         self.max_call_seconds = env_int("AGENT_MAX_CALL_SECONDS", 600)
+        # How long the dispatch loop may sit idle on the LIVE event socket
+        # before it ticks the per-call watchdog again. An idle timeout is
+        # a normal tick, never a reason to reconnect.
+        self.event_idle_seconds = env_int("AGENT_EVENT_IDLE_SECONDS", 30)
         self.silence_threshold = env_int("AGENT_SILENCE_THRESHOLD", 300)
         self.silence_hits = env_int("AGENT_SILENCE_HITS", 70)
         # No-speech cap per turn: closes an empty turn quickly instead of
@@ -302,12 +314,20 @@ class GeminiClient:
         )
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
+                raw = response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")[:500]
             raise GeminiError(f"HTTP {error.code}: {detail}") from error
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as error:
             raise GeminiError(f"request failed: {error}") from error
+        try:
+            return json.loads(raw)
+        except ValueError as error:
+            # A provider hiccup (HTML error page, truncated body) must be
+            # a GeminiError, not a bare ValueError: the call loop and the
+            # greeting render recover from GeminiError, a ValueError
+            # becomes a boot crash loop or a silent reload death.
+            raise GeminiError(f"non-JSON response: {raw[:200]}") from error
 
     def _audio_content(self, wav_bytes):
         return {
@@ -417,6 +437,11 @@ class GeminiClient:
 # ---------------------------------------------------------------- esl
 
 
+class ESLCommandError(RuntimeError):
+    """The event socket refused a command (-ERR reply) or never answered
+    it within the timeout."""
+
+
 class ExecuteWaiter:
     """One pending sendmsg-execute completion (a named type over the
     bare (matcher, holder-dict, Event) 3-tuple it replaces — the shape
@@ -446,27 +471,41 @@ class ESLClient:
         self.file = None
         self.events = queue.Queue()
         self.replies = queue.Queue()
+        self._pending_replies = []
+        self._reply_lock = threading.Lock()
         self.connected = threading.Event()
         self._send_lock = threading.Lock()
         self._reader = None
         self._execute_waiters = []
         self._execute_lock = threading.Lock()
 
-    def connect(self):
-        self.sock = socket.create_connection((self.host, self.port), timeout=10)
-        self.sock.settimeout(None)
+    def connect(self, timeout=10):
+        self.sock = socket.create_connection((self.host, self.port), timeout=timeout)
         self.file = self.sock.makefile("rb")
-        content_type, _, _ = self._read_frame()
-        if content_type != "auth/request":
-            raise GeminiError(f"unexpected ESL greeting: {content_type}")
-        self._send_raw(f"auth {self.password}\n\n")
-        content_type, headers, body = self._read_frame()
-        if content_type != "command/reply" or "+ok" not in headers.get("reply-text", body).lower():
-            raise GeminiError(f"ESL auth refused: {body.strip()}")
-        self._send_raw("events plain CHANNEL_PARK CHANNEL_HANGUP CHANNEL_EXECUTE_COMPLETE DTMF\n\n")
-        content_type, headers, body = self._read_frame()
-        if content_type != "command/reply" or "+ok" not in headers.get("reply-text", body).lower():
-            raise GeminiError(f"ESL event subscription refused: {body.strip()}")
+        # The handshake reads ride the socket timeout so a silent or wrong
+        # peer fails within `timeout` seconds instead of blocking forever.
+        try:
+            content_type, _, _ = self._read_frame()
+            if content_type != "auth/request":
+                raise ESLCommandError(f"unexpected ESL greeting: {content_type}")
+            self._send_raw(f"auth {self.password}\n\n")
+            content_type, headers, body = self._read_frame()
+            if content_type != "command/reply" or "+ok" not in headers.get("reply-text", body).lower():
+                raise ESLCommandError(f"ESL auth refused: {body.strip()}")
+            self._send_raw("events plain CHANNEL_PARK CHANNEL_HANGUP CHANNEL_EXECUTE_COMPLETE DTMF\n\n")
+            content_type, headers, body = self._read_frame()
+            if content_type != "command/reply" or "+ok" not in headers.get("reply-text", body).lower():
+                raise ESLCommandError(f"ESL event subscription refused: {body.strip()}")
+        except ESLCommandError:
+            self.close()
+            raise
+        except (TimeoutError, ConnectionError, OSError, ValueError) as error:
+            self.close()
+            raise ESLCommandError(f"ESL handshake failed: {error}") from error
+        # Once subscribed the connection sits idle for long stretches;
+        # blocking reads again so the reader thread never times out on a
+        # quiet period.
+        self.sock.settimeout(None)
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
         self.connected.set()
@@ -493,7 +532,7 @@ class ESLClient:
     def _read_loop(self):
         try:
             while True:
-                content_type, _, body = self._read_frame()
+                content_type, headers, body = self._read_frame()
                 if content_type == "text/event-plain":
                     event = self._parse_event(body)
                     if not self._resolve_execute(event):
@@ -503,8 +542,17 @@ class ESLClient:
                     "api/response",
                     "text/event-json",
                 ):
-                    self.replies.put((content_type, body))
-        except (ConnectionError, OSError, ValueError):
+                    # command/reply answers carry their text in Reply-Text
+                    # (no body); api/response carries it in the body.
+                    text = headers.get("reply-text", body) if content_type == "command/reply" else body
+                    with self._reply_lock:
+                        if self._pending_replies:
+                            # Correlate by order: the oldest sender on the
+                            # single connection gets the next answer.
+                            self._pending_replies.pop(0).put((content_type, text))
+                        else:
+                            self.replies.put((content_type, text))
+        except (ConnectionError, OSError, ValueError, AttributeError):
             self.connected.clear()
             log("event socket disconnected")
 
@@ -521,21 +569,43 @@ class ESLClient:
             self.sock.sendall(payload.encode("utf-8"))
 
     def command(self, text, timeout=15):
-        """Send `api <text>` and return the response body."""
-        self._send_raw(f"api {text}\n\n")
+        """Send `api <text>` and return the answer to THIS command.
+
+        The claim (a reply box queued at the head) and the send happen
+        under one lock, so on the single connection replies correlate by
+        order: the reader thread hands the next command/reply or
+        api/response to the oldest pending sender. An `-ERR` answer or a
+        reply that never arrives raises ESLCommandError.
+        """
+        words = text.split()
+        verb = words[0] if words else text
+        box = queue.Queue()
+        with self._send_lock:
+            with self._reply_lock:
+                self._pending_replies.append(box)
+            try:
+                self.sock.sendall(f"api {text}\n\n".encode("utf-8"))
+            except (OSError, AttributeError) as error:
+                self._discard_reply_box(box)
+                raise ConnectionError(f"event socket send failed: {error}") from error
         deadline = time.monotonic() + timeout
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise TimeoutError(f"no reply to api {text.split()[0]}")
+                self._discard_reply_box(box)
+                raise ESLCommandError(f"no reply to api {verb} within {timeout}s")
             try:
-                content_type, body = self.replies.get(timeout=remaining)
+                _content_type, body = box.get(timeout=remaining)
             except queue.Empty:
                 continue
-            if content_type == "api/response":
-                return body
-            if content_type == "command/reply":
-                return body
+            if body.strip().startswith("-ERR"):
+                raise ESLCommandError(body.strip())
+            return body
+
+    def _discard_reply_box(self, box):
+        with self._reply_lock:
+            if box in self._pending_replies:
+                self._pending_replies.remove(box)
 
     # -- execute-completion routing
     #
@@ -606,12 +676,33 @@ class ESLClient:
             self._clear_execute_waiter(waiter)
 
     def close(self):
-        try:
-            if self.sock:
+        """Close the makefile AND the socket, idempotently, and stop the
+        reader thread. Closing only the socket used to strand the
+        makefile: even the error path leaked one open file object per
+        connection (ResourceWarning under -W error)."""
+        # Order matters: a makefile close() blocks while the reader thread
+        # holds the file's read lock, so break the socket first (the
+        # reader's blocking read then fails), join the reader, and close
+        # the file handle last.
+        file_handle, self.file = self.file, None
+        if self.sock is not None:
+            try:
+                self.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
                 self.sock.close()
-        except OSError:
-            pass
+            except OSError:
+                pass
         self.connected.clear()
+        reader = self._reader
+        if reader is not None and reader is not threading.current_thread():
+            reader.join(timeout=1)
+        if file_handle is not None:
+            try:
+                file_handle.close()
+            except OSError:
+                pass
 
 
 # ---------------------------------------------------------------- turns
@@ -849,16 +940,55 @@ class Agent:
                 self.esl.connect()
                 backoff = 5
                 while True:
-                    event = self.esl.events.get(timeout=30)
+                    self._enforce_call_cap()
+                    try:
+                        event = self.esl.events.get(timeout=self.config.event_idle_seconds)
+                    except queue.Empty:
+                        # An idle timeout on the LIVE connection is a
+                        # normal tick: fall through and keep using the
+                        # same socket, reader thread and subscription.
+                        # (This used to escape to the reconnect loop,
+                        # which leaked one orphan connection per quiet
+                        # period until EMFILE.)
+                        continue
                     self._dispatch(event)
-            except queue.Empty:
-                continue
-            except (ConnectionError, OSError, TimeoutError, GeminiError) as error:
+            except (ConnectionError, OSError, TimeoutError, GeminiError, ESLCommandError) as error:
                 self.last_error = f"event socket: {error}"
                 log(f"{self.last_error}; reconnecting in {backoff}s")
                 self.esl.close()
                 time.sleep(backoff)
                 backoff = min(backoff * 2, 60)
+
+    def _enforce_call_cap(self):
+        """Watchdog: hang up any call older than CALL_MAX_SECONDS so a
+        pinned handler can never park a caller forever."""
+        now = time.monotonic()
+        with self.lock:
+            calls = list(self.active.values())
+        for call in calls:
+            if now - call.started > CALL_MAX_SECONDS:
+                log(f"call {call.uuid}: exceeded the {CALL_MAX_SECONDS}s call cap, hanging up")
+                call.hungup.set()
+                try:
+                    self._hangup(call)
+                except Exception as error:  # noqa: BLE001 - the watchdog must survive a dead socket
+                    log(f"call {call.uuid}: watchdog hangup failed: {error}")
+                with self.lock:
+                    self.active.pop(call.uuid, None)
+
+    def _terminate(self, _signum, _frame):
+        """SIGTERM body: end every live call so systemd stop never leaves
+        callers parked, then exit."""
+        with self.lock:
+            calls = list(self.active.values())
+        for call in calls:
+            call.hungup.set()
+            try:
+                self._hangup(call)
+            except Exception as error:  # noqa: BLE001 - exiting anyway
+                log(f"call {call.uuid}: SIGTERM hangup failed: {error}")
+        log(f"SIGTERM: {len(calls)} live call(s) ended, exiting")
+        raise SystemExit(0)
 
     def _dispatch(self, event):
         name = event.get("Event-Name", "")
@@ -993,7 +1123,11 @@ class Agent:
                 self._transcribe_line(transcript_path, {"type": "end", "reason": "turn_or_time_limit"})
         except Exception as error:  # noqa: BLE001 - one bad call must not kill the agent
             self.last_error = f"call {call.uuid}: {error}"
-            log(self.last_error)
+            log(f"call {call.uuid}: handler failed ({type(error).__name__}: {error}); hanging up")
+            try:
+                self._hangup(call)
+            except Exception as hangup_error:  # noqa: BLE001 - the cleanup best effort
+                log(f"call {call.uuid}: hangup after handler failure failed: {hangup_error}")
             try:
                 if transcript_path:
                     self._transcribe_line(transcript_path, {"type": "end", "reason": f"error: {error}"})
@@ -1054,7 +1188,7 @@ class Agent:
         finally:
             try:
                 self.esl.command(f"uuid_record {call.uuid} stop {path}")
-            except (ConnectionError, OSError, TimeoutError):
+            except (ConnectionError, OSError, TimeoutError, ESLCommandError):
                 pass
         if not vad.speech_seen:
             try:
@@ -1185,6 +1319,9 @@ def main():
         threading.Thread(target=agent.reload_config, daemon=True).start()
 
     signal.signal(signal.SIGHUP, on_sighup)
+    # SIGTERM (systemctl stop): end every live call, then exit — a plain
+    # SIGTERM used to leave callers parked on a dying process.
+    signal.signal(signal.SIGTERM, agent._terminate)
 
     agent.run_forever()
     return 0
