@@ -25,7 +25,7 @@ needs each port, and where it is enforced:
 | 49160-49260/udp            | coturn relay range                    | same                           | allocation requires REST creds                         |
 | 16384-16584/udp            | FreeSWITCH RTP media                  | whoever has a call up          | only useful with signalling; window enforced/tested    |
 | 22/tcp                     | sshd (nix-ssh-config)                 | the operator machine(s)        | keys-only, pinned kex/ciphers (`tests/ssh.nix`)        |
-| 127.0.0.1:7443, 8021, 8071 | sofia wss, event socket, operator API | nobody external                | loopback-only bindings (8021 assert-tested)            |
+| 127.0.0.1:7443, 8021, 8071 (+ 8069 messaging, 8070 agent health, 8073 ringhook, 8074 directory bridge, 8300 lens, each only when its feature is on) | sofia wss, event socket, operator API, and the feature-gated loopback services | nobody external                | loopback-only bindings (8021 assert-tested)            |
 
 Rules of thumb:
 
@@ -170,7 +170,7 @@ provisioning) are [`docs/secrets.md`](secrets.md)'s single home.
 | SSH keys-only + pinned crypto posture             | `checks.telephony-ssh` (VM)                  |
 | ACME wiring (incl. HTTP-01 port 80 gating)        | `checks.telephony-eval` (eval-only)          |
 | coturn turns:/DTLS listener                       | eval-only (runtime gap, noted above)         |
-| NAT advertisement behind real NAT                 | untested (ROADMAP; two-NIC suite is planned) |
+| NAT advertisement behind real NAT                 | `checks.telephony-nat` (VM, two-NIC topology with an outer-network call) |
 
 ## Going-live checklist
 

@@ -1,8 +1,9 @@
 # Monthly flake-input refresh: opens a PR with `nix flake update` so the
 # cadence is visible and reviewable instead of relying on remembering.
-# The webphone input is deliberately EXCLUDED: its relocks are ritual-
-# gated (lock-guard + the VM-suite ladder, docs/ops-runbook.md
-# "Lock-bump runbook") and a blind bump would fail checks.lock-guard.
+# The tracked inputs (webphone and pbx-lens, scripts/tracked_inputs.py)
+# are deliberately EXCLUDED: their relocks are ritual-gated (lock-guard
+# + the VM-suite ladder, docs/ops-runbook.md "Lock-bump runbook") and a
+# blind bump would fail checks.lock-guard on this PR.
 name: flake-update
 
 on:
@@ -23,10 +24,10 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
-      - name: Update flake inputs (webphone excluded)
+      - name: Update flake inputs (tracked inputs excluded)
         run: |
           inputs=$(jq -r '.nodes.root.inputs | to_entries[]
-                          | select(.key != "webphone") | .key' flake.lock | tr '\n' ' ')
+                          | select(.key != "webphone" and .key != "pbx-lens") | .key' flake.lock | tr '\n' ' ')
           echo "refreshing inputs:$inputs"
           # shellcheck disable=SC2086  # deliberate word splitting
           nix flake update $inputs
@@ -45,10 +46,10 @@ jobs:
             echo "inputs already up to date"
             exit 0
           fi
-          git commit -m "chore: monthly flake input refresh $(date +%Y-%m) (webphone excluded)"
+          git commit -m "chore: monthly flake input refresh $(date +%Y-%m) (tracked inputs excluded)"
           git push origin "$branch"
           title="chore: monthly flake input refresh $(date +%Y-%m)"
-          body="Automated \`nix flake update\` for every top-level input except webphone (its relocks follow the lock-guard ritual in docs/ops-runbook.md). The cross-arch eval gate passed; review the diff and let CI validate the rest."
+          body="Automated \`nix flake update\` for every top-level input except the tracked inputs webphone and pbx-lens (their relocks follow the lock-guard ritual in docs/ops-runbook.md). The cross-arch eval gate passed; review the diff and let CI validate the rest."
           if gh pr create --title "$title" --body "$body" --base main --head "$branch"; then
             exit 0
           fi

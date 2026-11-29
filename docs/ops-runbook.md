@@ -14,7 +14,7 @@ and defaults. All commands assume a root shell on the PBX host.
 | `coturn.service`                      | STUN/TURN relay for WebRTC media                                                                                                                                                     |
 | `telephony-tls.service`               | `tls.mode = "self-signed"` only: renders the throwaway cert at boot                                                                                                                  |
 | `telephony-fs-cert.service` + `.path` | `tls.mode = "acme"` only: provisions the cert to FreeSWITCH, re-runs on renewal                                                                                                      |
-| `telephony-webphone-env.service`      | Only when a file-sourced secret exists (`turn.authSecretFile` / `webphone.crm.tokenFile`): renders the umask-077 webphone env file once at boot                                      |
+| `telephony-webphone-env.service`      | Only when a file-sourced secret exists (`turn.authSecretFile`, `webphone.crm.tokenFile`, `webphone.push.ntfy.tokenFile`, `webphone.asr.tokenFile`): renders the umask-077 webphone env file once at boot                                      |
 | `telephony-recordings-dir.service`    | Creates the shared recordings dir (`root:telephony 2770`) before FreeSWITCH                                                                                                          |
 | `telephony-recordings-auth.service`   | Renders the `/recordings/` basic-auth htpasswd from the password file                                                                                                                |
 | `telephony-recording-retention.timer` | Daily prune of recordings past `recording.retentionDays`                                                                                                                             |
@@ -79,8 +79,9 @@ wrapper — `-H` is REQUIRED: fs_cli's builtin profile has an EMPTY host,
 so a bare call dies `Error Connecting []` against a healthy socket):
 
 ```console
-# eventSocketPasswordFile deployments (hosts/pbx-prod default):
-fs_cli() { fs_cli -H 127.0.0.1 -p "$(cat /run/secrets/telephony_event_socket)" -x "$1"; }
+# eventSocketPasswordFile deployments (path: the host's secretsDir,
+# /var/lib/telephony-secrets as the prod template ships it):
+fs_cli() { fs_cli -H 127.0.0.1 -p "$(cat /var/lib/telephony-secrets/telephony_event_socket)" -x "$1"; }
 # plain eventSocketPassword deployments: inline it instead
 # fs_cli() { fs_cli -H 127.0.0.1 -p "<eventSocketPassword>" -x "$1"; }
 ```
@@ -998,7 +999,7 @@ Operational surface:
   DID with a tone + transfer to the `transferDestination` (2000) and
   makes ZERO Gemini API calls — a placeholder key never reaches the
   network. The same fail-closed shape applies to an EMPTY key file.
-  Fix = push the real key (`push-secrets.sh` file list) + restart.
+  Fix = stage the real key into the file `agent.apiKeyFile` names, then `systemctl restart telephony-agent`.
 - **Credential failure signatures** (proven 2026-10-01): a MISSING
   LoadCredential SOURCE fails the unit as `243/CREDENTIALS` with no
   Main PID; an empty/unreadable credential makes the script exit
@@ -1523,7 +1524,7 @@ by 7s on 2026-10-03 and the re-author needed a `git reset --soft`).
 Minimize the relock→commit window; when the daemon races you and both
 commits are yours and unpushed, soft-reset and re-author immediately.
 The GitHub `flake-update` bot refreshes every top-level input EXCEPT
-webphone since 2026-10-03 — it is never a webphone sweep source, but
+the tracked inputs (webphone and pbx-lens) since 2026-10-03 — it is never a sweep source for either, but
 its PR requires the owner toggle "Allow GitHub Actions to create and
 approve pull requests" (Settings → Actions → General).
 

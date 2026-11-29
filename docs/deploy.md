@@ -19,7 +19,7 @@ step below.
 | DNS              | `A` (and `AAAA`) record for your domain (e.g. `pbx.example.com`) pointing at the server. ACME needs ports 80 and 443 reachable from the internet.                                            |
 | Operator SSH key | `hosts/pbx-prod` authorizes the keys tracked in the [nix-ssh-config](https://github.com/LarsArtmann/nix-ssh-config) input (`sshKeys`). Swap in your own `authorizedKeys` if that is not you. |
 | ITSP account     | Optional until you want PSTN calls: SIP username/password, proxy, one DID (your inbound number), and the provider's source IP ranges for the ACL.                                            |
-| Secrets          | 4 mandatory + 2 optional short random strings, generated in step 3.                                                                                                                          |
+| Secrets          | 8 mandatory plus the optional ones (short random strings), generated in step 3.                                                                                                                          |
 
 Ports: the module opens everything the stack needs itself (see the
 canonical listening-port table in
@@ -90,11 +90,12 @@ The template uses `*File` options exclusively: no credential lands in the
 world-readable Nix store, and exactly-one-of plain/file is asserted at eval
 time. The files it expects (all single-line):
 
-| File (`secretsDir = /run/secrets`) | Option reading it                                                                                                            |
+| File (`secretsDir = /var/lib/telephony-secrets` as shipped) | Option reading it                                                                                                            |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `telephony_event_socket`           | `eventSocketPasswordFile` (fs_cli)                                                                                           |
 | `telephony_ext_1000` / `_1001`     | `extensions.<n>.passwordFile`                                                                                                |
-| `telephony_turn`                   | `turn.authSecretFile` (coturn)                                                                                               |
+| `telephony_turn`                   | `turn.authSecretFile` (coturn)
+| `telephony_operator_password`      | `operator.apiPasswordFile` (the operator window is on in the template; basic-auth and OIDC login both need it)                                                                                               |
 | `telephony_gw_itsp`                | `gateways.itsp.passwordFile`                                                                                                 |
 | `telephony_recordings`             | `recording.serve.basicAuthPasswordFile` (only if enabled)                                                                    |
 | `telephony_backup_repo`            | `backups.repositoryFile` (restic URL, e.g. Storage Box)                                                                      |
@@ -111,11 +112,13 @@ Generate values, e.g. `openssl rand -hex 24` (on hosts with the default
 **Option A — sops-nix (recommended).** Follow the complete recipe in
 [`secrets.md`](secrets.md): add `sops-nix` as an input, declare the
 `telephony_*` secrets (remember `owner = "turnserver"` for
-`telephony_turn`), and the default `secretsDir = "/run/secrets"` matches
-where they render at activation.
+`telephony_turn`), and SET `secretsDir = "/run/secrets"` in the
+template: that is where sops-nix renders them at activation (the
+shipped value is the manual-files directory below).
 
-**Option B — manual runtime files.** Change `secretsDir` in the template to
-a persistent directory (`/run` is tmpfs and empties on reboot), then on the
+**Option B — manual runtime files.** Keep the shipped `secretsDir =
+"/var/lib/telephony-secrets" (a persistent directory; `/run` is tmpfs and
+empties on reboot), then on
 target host before the first switch:
 
 ```console
@@ -234,7 +237,7 @@ Then the human checks:
 If the webphone is dead but softphones work, it is almost always the wss
 hop — see the hint under "Health checks" in the runbook.
 
-### 5.2 Post-deploy browser smoke (the full pass)
+### 5.1 Post-deploy browser smoke (the full pass)
 
 The checklist above proves the surfaces answer; the browser smoke proves
 the app WORKS in a real browser the way the VM E2E does. Order:
@@ -257,7 +260,7 @@ the app WORKS in a real browser the way the VM E2E does. Order:
    means the vhost serves `/assets/theme-preload.js` wrong (the VM
    suite's theme lane proves the mechanism; this checks YOUR vhost).
 
-### 5.1 Outbound trunk (gateway) diagnosis
+### 5.2 Outbound trunk (gateway) diagnosis
 
 Webphone shows "The SMS/call gateway did not answer" or every outbound
 call dies instantly with `503 GATEWAY_DOWN` (Q.850 cause 809): sofia has

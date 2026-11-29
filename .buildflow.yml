@@ -13,8 +13,7 @@ build_mode: fast
 exclude:
   - "packages/telephony-operator/webroot/**"
 #
-# pytest-test runs since 2026-09-26: tests/test_telnyx_bridge.py (32) and
-# tests/test_telnyx_reconcile.py (10) are stdlib unittest suites (the
-# messaging-bridge contracts and the Telnyx reconciler engine); the VM
-# checks in `nix flake check` remain the system-level gate. The remaining
-# Python files are NixOS test-driver scripts pytest never collects.
+# pytest-test collects every tests/test_*.py stdlib unittest module (the
+# count is re-derived by scripts/doc_counts.py and pinned in AGENTS.md);
+# the VM checks in `nix flake check` remain the system-level gate. The
+# other Python files under tests/ are helpers and probes, never collected.
