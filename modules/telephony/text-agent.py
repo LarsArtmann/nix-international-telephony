@@ -766,7 +766,7 @@ class JsonlTailer:
         identity = (
             event.get("id")
             or event.get("data", {}).get("id")
-            or hashlib.sha1(raw_line.encode("utf-8", "replace")).hexdigest()
+            or hashlib.sha1(raw_line.encode("utf-8", "replace"), usedforsecurity=False).hexdigest()
         )
         if identity in self.seen:
             return True
@@ -1037,7 +1037,8 @@ class GatewayError(RuntimeError):
 
 
 def encode_multipart(fields):
-    boundary = f"textagent-{hashlib.sha1(json.dumps(fields).encode()).hexdigest()[:24]}"
+    digest = hashlib.sha1(json.dumps(fields).encode(), usedforsecurity=False).hexdigest()
+    boundary = f"textagent-{digest[:24]}"
     lines = []
     for name, value in fields.items():
         lines.append(f"--{boundary}")
@@ -1505,7 +1506,8 @@ class Autopilot:
             )
         prompt = self.build_prompt(contact, trigger, note)
         result = self.gemini.draft(prompt)
-        draft_id = hashlib.sha1(f"{contact}:{trigger}:{time.time_ns()}".encode()).hexdigest()[:16]
+        seed = f"{contact}:{trigger}:{time.time_ns()}".encode()
+        draft_id = hashlib.sha1(seed, usedforsecurity=False).hexdigest()[:16]
         draft = {
             "id": draft_id,
             "contact": contact,

@@ -169,7 +169,9 @@ def directory_document(domain: str, user: str, credentials) -> str:
 
 
 def a1_hash(user: str, domain: str, password: str) -> str:
-    digest = hashlib.md5(f"{user}:{domain}:{password}".encode()).hexdigest()
+    # MD5 is the SIP digest algorithm itself (RFC 8761: MD5 is the mandatory
+    # baseline), not a choice of hash.
+    digest = hashlib.md5(f"{user}:{domain}:{password}".encode()).hexdigest()  # nosec B324
     return digest
 
 
