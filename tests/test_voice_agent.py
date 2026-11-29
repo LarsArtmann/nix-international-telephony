@@ -63,7 +63,7 @@ class FakeGemini:
 
 class StubEsl:
     """Records the event-socket commands the agent issues and fakes the
-    uuid_record media bug: `start` writes a WAV carrying a speech burst
+    uuid_record media defect: `start` writes a WAV carrying a speech burst
     (high-amplitude samples) so the agent's energy VAD sees an
     utterance; the trailing silence is simply no further bytes. With
     record_bytes=0 only a header lands: a silent turn. With `hold_open`

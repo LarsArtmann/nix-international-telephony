@@ -132,7 +132,7 @@ class RingHookTest(unittest.TestCase):
             data=b'{"owner":"1000","state":"ring"}',
             headers={"Content-Type": "application/json"},
         )
-        # A POST to a non-/ring path is a dialplan bug: 404, not a silent 202.
+        # A POST to a non-/ring path is a dialplan defect: 404, not a silent 202.
         self.assertEqual(status, 404)
         self.assertEqual(StubWebphoneHandler.seen, [])
 
