@@ -346,7 +346,7 @@ class MediaHandler(BaseHTTPRequestHandler):
         pass
 
 
-_CERTIFICATE = {}
+_CERTIFICATE: dict[str, object] = {}
 
 
 def certificate():

@@ -584,7 +584,7 @@ class ESLClient:
             with self._reply_lock:
                 self._pending_replies.append(box)
             try:
-                self.sock.sendall(f"api {text}\n\n".encode("utf-8"))
+                self.sock.sendall(f"api {text}\n\n".encode())
             except (OSError, AttributeError) as error:
                 self._discard_reply_box(box)
                 raise ConnectionError(f"event socket send failed: {error}") from error

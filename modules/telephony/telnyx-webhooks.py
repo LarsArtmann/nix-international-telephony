@@ -257,8 +257,8 @@ DELIVERED_MAX = 4096
 # Longer than one forward can take at most (the media deadline plus the
 # webphone hook's two attempts): a waiting copy always sees the outcome.
 DELIVERY_WAIT_SECONDS = 60
-_DELIVERED = {}
-_IN_FLIGHT = {}
+_DELIVERED: dict[str, float] = {}
+_IN_FLIGHT: dict[str, threading.Event] = {}
 _DELIVERY_LOCK = threading.Lock()
 
 
@@ -500,7 +500,7 @@ def parse_ed25519_public_key(text):
     return raw
 
 
-_PUBLIC_KEY_CACHE = {}
+_PUBLIC_KEY_CACHE: dict[str, tuple[object, WebhookKeyError | None]] = {}
 
 
 def reset_caches():
@@ -661,7 +661,7 @@ def token_valid(headers):
     if placeholder_or_absent(expected):
         return False
     presented = headers.get("Authorization", "").encode("utf-8")
-    return hmac.compare_digest(presented, f"Bearer {expected}".encode("utf-8"))
+    return hmac.compare_digest(presented, f"Bearer {expected}".encode())
 
 
 def bearer_token(headers):
