@@ -107,7 +107,7 @@ in
         "telephony-sms-store-acl.service"
       ];
       wantedBy = [ "multi-user.target" ];
-      environment = {
+      environment = shared.eslEnv // {
         HTTP_PORT = toString agent.httpPort;
         GEMINI_API_BASE = agent.geminiApiBase;
         GEMINI_LLM_MODEL = agent.llmModel;
