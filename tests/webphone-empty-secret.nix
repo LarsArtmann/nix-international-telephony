@@ -52,6 +52,9 @@ in
     machine.wait_until_fails("systemctl is-active --quiet webphone.service")
     machine.sleep(3)
     machine.fail("systemctl is-active --quiet webphone.service")
-    machine.fail("ss -ltn 'sport = :8080' | grep -q ':8080'")
+    # ss itself must run (a failing ss inside `fail | grep` would read as
+    # the same verdict): read the listener table and judge it here.
+    listeners = machine.succeed("ss -H -ltn 'sport = :8080'")
+    assert ":8080" not in listeners, f"the app port opened despite the rejection: {listeners}"
   '';
 }

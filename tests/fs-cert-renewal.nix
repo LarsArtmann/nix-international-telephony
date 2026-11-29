@@ -105,6 +105,9 @@ in
     # calls for nothing).
     t1 = pbx.succeed("systemctl show freeswitch -p ExecMainStartTimestamp --value").strip()
     pbx.succeed("systemctl start telephony-fs-cert.service")
+    # The oneshot ran to completion successfully (not failed, not skipped
+    # by a condition) before the timestamp comparison judges it.
+    pbx.succeed("test \"$(systemctl show telephony-fs-cert -p Result --value)\" = success")
     pbx.succeed("sleep 5")
     t_now = pbx.succeed("systemctl show freeswitch -p ExecMainStartTimestamp --value").strip()
     assert t_now == t1, f"redundant fs-cert run restarted freeswitch: {t1} -> {t_now}"

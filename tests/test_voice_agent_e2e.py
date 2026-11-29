@@ -439,12 +439,17 @@ class EndToEndCallSpec(unittest.TestCase):
             esl.record_gate = threading.Event()
             esl.start()
             server = None
+            # An ephemeral loopback port: a fixed one collides with any
+            # parallel run of this file (the kernel hands out a free one).
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
             try:
                 agent = self._boot(
                     tmpdir,
                     gemini,
                     esl,
-                    HTTP_PORT="18072",
+                    HTTP_PORT=str(port),
                 )
                 server = voice_agent.start_health_server(agent)
                 server.timeout = 5
@@ -457,7 +462,7 @@ class EndToEndCallSpec(unittest.TestCase):
                     }
                 )
                 self.assertTrue(esl.first_record.wait(timeout=10))
-                with LOOPBACK_OPENER.open("http://127.0.0.1:18072/health", timeout=5) as response:
+                with LOOPBACK_OPENER.open(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                     self.assertEqual(response.status, 200)
                     body = json.loads(response.read())
                 self.assertGreaterEqual(body["calls_total"], 1)
@@ -469,6 +474,7 @@ class EndToEndCallSpec(unittest.TestCase):
                 gemini.close()
                 if server is not None:
                     server.shutdown()
+                    server.server_close()
 
     def test_when_the_caller_presses_zero_the_call_transfers(self):
         with tempfile.TemporaryDirectory() as tmpdir:
