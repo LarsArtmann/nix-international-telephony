@@ -34,6 +34,10 @@
 let
   inherit (pkgs.lib) concatMapStringsSep mapAttrsToList hasInfix;
 
+  # The trunk-profile test port, ONE literal for the fixture, the firewall
+  # expectation and the nftables assertion (trunkProfilePort + pin).
+  trunkTestPort = 5090;
+
   # tests/tls-mode-host.nix carries the shared host (domain, passwords,
   # acmeEmail); each variant only overrides services.telephony.tls.
   evalWith =
@@ -681,7 +685,7 @@ let
       (import ./tls-mode-host.nix)
       {
         services.telephony = {
-          trunkProfilePort = 5090;
+          trunkProfilePort = trunkTestPort;
           extensions."1001".password = "eval";
           gateways.itsp = {
             proxy = "sip.provider.example";
@@ -704,7 +708,7 @@ let
       telephonyModule
       (import ./file-secrets-host.nix)
       {
-        services.telephony.trunkProfilePort = 5090;
+        services.telephony.trunkProfilePort = trunkTestPort;
       }
     ];
   };
@@ -732,14 +736,14 @@ let
           (import ./tls-mode-host.nix)
           {
             services.telephony = {
-              trunkProfilePort = 5090;
+              trunkProfilePort = trunkTestPort;
               firewall.restrictExternalTo = [ "203.0.113.0/24" ];
             };
           }
         ];
       };
       restricted = restrictedEval.config.networking.firewall;
-      openOk = builtins.elem 5090 fw.allowedTCPPorts && builtins.elem 5090 fw.allowedUDPPorts;
+      openOk = builtins.elem trunkTestPort fw.allowedTCPPorts && builtins.elem trunkTestPort fw.allowedUDPPorts;
       restrictedOk =
         !(builtins.elem 5090 restricted.allowedTCPPorts)
         && !(builtins.elem 5080 restricted.allowedTCPPorts)
