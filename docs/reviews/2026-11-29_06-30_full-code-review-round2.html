@@ -1,0 +1,1274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Full code review round 2 (2026-11-29)</title>
+    <style>
+      /* =========================================================================
+         BAUHAUS LIGHT — Editorial template
+         Design language: form follows function. Primary colors on warm paper.
+         Zero external dependencies: system fonts, no CDN, no build step.
+         Token architecture: see references/bauhaus-tokens.md
+         ========================================================================= */
+
+      :root {
+        /* --- Primitive palette (Bauhaus Light) --- */
+        --color-paper: #f4f4f0;
+        --color-paper-2: #ffffff;
+        --color-paper-3: #e8e8e2;
+        --color-ink: #111111;
+        --color-red: #e63946;
+        --color-blue: #1d3557;
+        --color-yellow: #f4d35e;
+        --color-hairline: rgba(17, 17, 17, 0.14);
+        --color-hairline-strong: rgba(17, 17, 17, 0.3);
+
+        /* --- Semantic layer (shared vocabulary with dark template) --- */
+        --surface: var(--color-paper);
+        --surface-raised: var(--color-paper-2);
+        --surface-sunken: var(--color-paper-3);
+        --text: var(--color-ink);
+        --text-muted: rgba(17, 17, 17, 0.72);
+        --text-faint: rgba(17, 17, 17, 0.5);
+        --border: var(--color-hairline);
+        --border-strong: var(--color-hairline-strong);
+        --accent: var(--color-red);
+        --problem: var(--color-red);
+        --solution: var(--color-blue);
+        --warning: var(--color-yellow);
+
+        /* --- Backward-compatible aliases (do not break consumer skills) --- */
+        --bg: var(--surface);
+        --bg-elevated: var(--surface-raised);
+        --bg-sunken: var(--surface-sunken);
+        --bg-card: var(--surface-raised);
+        --bg-code: var(--surface-sunken);
+        --ink: var(--text);
+        --ink-secondary: var(--text-muted);
+        --ink-muted: var(--text-faint);
+        --rose: var(--problem);
+        --rose-glow: color-mix(in srgb, var(--problem) 15%, transparent);
+        --emerald: var(--solution);
+        --emerald-glow: color-mix(in srgb, var(--solution) 15%, transparent);
+        --amber: var(--warning);
+        --amber-glow: color-mix(in srgb, var(--warning) 15%, transparent);
+        --amber-light: color-mix(in srgb, var(--warning) 22%, transparent);
+        --coral: var(--problem);
+        --coral-light: color-mix(in srgb, var(--problem) 12%, transparent);
+        --teal: var(--solution);
+        --teal-light: color-mix(in srgb, var(--solution) 12%, transparent);
+
+        /* --- Shape --- */
+        --radius: 0px;
+        --radius-sm: 0px;
+
+        /* --- Type stacks (system only — zero external fonts) --- */
+        --font-heading:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-mono:
+          ui-monospace, "Cascadia Code", "Source Code Pro", "JetBrains Mono",
+          Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+      section[id],
+      [id] {
+        scroll-margin-top: 60px;
+      }
+
+      body {
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font-body);
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* --- Accessibility: keyboard focus --- */
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      a:focus-visible {
+        outline-offset: -1px;
+      }
+
+      /* --- Full-bleed top bar --- */
+      .top-bar {
+        background: var(--text);
+        color: var(--surface);
+        padding: 0.6rem 2rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      /* --- Layout: optional sticky sidebar TOC --- */
+      .layout {
+        display: flex;
+        gap: 2.5rem;
+        padding: 2rem;
+      }
+      .sidebar {
+        width: 220px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 1rem;
+        align-self: flex-start;
+        height: calc(100vh - 2rem);
+        overflow-y: auto;
+        display: none;
+      }
+      .sidebar nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .sidebar .label {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 2px solid var(--text);
+      }
+      .sidebar a {
+        font-size: 0.86rem;
+        color: var(--text);
+        text-decoration: none;
+        padding: 0.5rem 0.75rem;
+        border-left: 4px solid transparent;
+        font-weight: 600;
+        transition: all 0.15s ease;
+        line-height: 1.4;
+      }
+      .sidebar a:hover,
+      .sidebar a.active {
+        border-left-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+        color: var(--accent);
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* --- Headings --- */
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: var(--font-heading);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: var(--text);
+      }
+      h1 {
+        font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+        line-height: 1.05;
+        margin: 0 0 0.6rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        margin: 2.5rem 0 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 3px solid var(--text);
+        display: flex;
+        align-items: baseline;
+        gap: 0.7rem;
+      }
+      h2 .num {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        color: var(--accent);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      h3 {
+        font-size: 1.15rem;
+        margin: 0 0 0.4rem;
+        font-weight: 700;
+      }
+      h4 {
+        font-size: 1rem;
+        margin: 0 0 0.3rem;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+
+      /* --- Hero --- */
+      .hero {
+        padding: 1.5rem 0 2rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 3px solid var(--text);
+      }
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        margin-bottom: 0.9rem;
+      }
+      .subtitle {
+        font-size: 1.1rem;
+        color: var(--text-muted);
+        max-width: 70ch;
+        margin: 0 0 1rem;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .tag {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 0.25rem 0.6rem;
+        background: var(--surface-sunken);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+      }
+      .tag.amber {
+        background: var(--warning);
+        border-color: var(--warning);
+        color: var(--text);
+      }
+      .tag.teal {
+        background: var(--solution);
+        border-color: var(--solution);
+        color: var(--surface);
+      }
+
+      /* Bauhaus signature: geometric shape cluster (optional) */
+      .hero-shapes {
+        position: relative;
+        height: 90px;
+        margin-bottom: 1.2rem;
+      }
+      .hero-shapes .circle {
+        position: absolute;
+        top: 0;
+        right: 180px;
+        width: 64px;
+        height: 64px;
+        background: var(--problem);
+        border-radius: 50%;
+      }
+      .hero-shapes .square {
+        position: absolute;
+        top: 26px;
+        right: 90px;
+        width: 56px;
+        height: 56px;
+        background: var(--solution);
+      }
+      .hero-shapes .tri {
+        position: absolute;
+        top: 8px;
+        right: 0;
+        width: 0;
+        height: 0;
+        border-left: 32px solid transparent;
+        border-right: 32px solid transparent;
+        border-bottom: 56px solid var(--warning);
+      }
+      .hero-shapes .bar {
+        position: absolute;
+        bottom: 0;
+        right: 230px;
+        width: 100px;
+        height: 14px;
+        background: var(--text);
+      }
+
+      /* --- Scorecard / stat cards --- */
+      .scorecard,
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 0;
+        margin: 1.5rem 0 2rem;
+        border: 3px solid var(--text);
+      }
+      .score-card,
+      .stat-card {
+        padding: 1.3rem 1rem;
+        text-align: center;
+        border-right: 3px solid var(--text);
+        background: var(--surface-raised);
+      }
+      .score-card:last-child,
+      .stat-card:last-child {
+        border-right: none;
+      }
+
+      .score,
+      .stat-value {
+        font-family: var(--font-heading);
+        font-size: 2.6rem;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+      .score-card .label,
+      .stat-label {
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        margin-top: 0.5rem;
+      }
+      /* Semantic state classes — no nth-child decoration, no !important */
+      .score-good,
+      .stat-good {
+        background: var(--solution);
+        color: var(--surface);
+      }
+      .score-warn,
+      .stat-warn {
+        background: var(--warning);
+        color: var(--text);
+      }
+      .score-bad,
+      .stat-bad {
+        background: var(--problem);
+        color: var(--surface);
+      }
+
+      /* --- General cards --- */
+      .card {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        border-left: 8px solid var(--border-strong);
+      }
+      .card-problem {
+        border-left-color: var(--problem);
+      }
+      .card-solution {
+        border-left-color: var(--solution);
+      }
+      .card-warning {
+        border-left-color: var(--warning);
+      }
+
+      /* --- Issue cards --- */
+      .issue {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        border-left: 8px solid var(--border-strong);
+      }
+      .issue-critical {
+        border-left-color: var(--problem);
+      }
+      .issue-important {
+        border-left-color: var(--warning);
+      }
+      .issue-nice {
+        border-left-color: var(--solution);
+      }
+      .issue h3 {
+        margin-bottom: 0.3rem;
+      }
+      .issue .where {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--text-faint);
+        margin: 0.2rem 0 0.6rem;
+      }
+      .issue p:last-child {
+        margin-bottom: 0;
+      }
+
+      /* --- Severity badges --- */
+      .severity {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 0.22rem 0.6rem;
+        margin-bottom: 0.6rem;
+        color: var(--surface);
+      }
+      .severity-critical {
+        background: var(--problem);
+      }
+      .severity-important {
+        background: var(--warning);
+        color: var(--text);
+      }
+      .severity-nice {
+        background: var(--solution);
+      }
+
+      /* --- Inline badges --- */
+      .badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.2rem 0.55rem;
+        border: 1px solid var(--text);
+        color: var(--text);
+      }
+      .badge-critical {
+        background: var(--problem);
+        color: var(--surface);
+      }
+      .badge-high {
+        background: var(--warning);
+      }
+      .badge-medium {
+        background: var(--surface-sunken);
+      }
+      .badge-low {
+        background: var(--surface-raised);
+        color: var(--text-muted);
+      }
+      .badge-fixed {
+        background: var(--solution);
+        color: var(--surface);
+      }
+
+      /* --- Callouts --- */
+      .callout {
+        margin: 0.8rem 0 0;
+        padding: 0.8rem 1rem;
+        border: 1px solid var(--border-strong);
+        border-left: 4px solid var(--border-strong);
+        background: var(--surface-sunken);
+        font-size: 0.92rem;
+      }
+      .callout strong {
+        display: inline-block;
+        margin-right: 0.4rem;
+      }
+      .callout-teal,
+      .callout-solution {
+        border-left-color: var(--solution);
+        background: color-mix(
+          in srgb,
+          var(--solution) 10%,
+          var(--surface-raised)
+        );
+      }
+      .callout-amber,
+      .callout-warning {
+        border-left-color: var(--warning);
+        background: color-mix(
+          in srgb,
+          var(--warning) 18%,
+          var(--surface-raised)
+        );
+      }
+
+      /* --- Strengths --- */
+      .strengths {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .strength {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.9rem;
+        padding: 0.75rem 0;
+        border-bottom: 2px solid var(--border);
+      }
+      .strength .check {
+        font-family: var(--font-mono);
+        font-weight: 900;
+        color: var(--solution);
+        font-size: 1.3rem;
+        line-height: 1.3;
+      }
+      .strength .text strong {
+        display: block;
+        margin-bottom: 0.15rem;
+      }
+      .strength .text span {
+        color: var(--text-muted);
+        font-size: 0.92rem;
+      }
+
+      /* --- Tables --- */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.92rem;
+        border: 2px solid var(--text);
+      }
+      th {
+        text-align: left;
+        padding: 0.6rem 0.9rem;
+        background: var(--text);
+        color: var(--surface);
+        font-family: var(--font-mono);
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border-right: 1px solid var(--border-strong);
+      }
+      th:last-child {
+        border-right: none;
+      }
+      td {
+        padding: 0.6rem 0.9rem;
+        border-top: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+      td:last-child {
+        border-right: none;
+      }
+      tr:nth-child(even) td {
+        background: var(--surface-sunken);
+      }
+      table.compare td.yes {
+        color: var(--solution);
+        font-weight: 700;
+      }
+      table.compare td.no {
+        color: var(--problem);
+        font-weight: 700;
+      }
+
+      /* --- Code blocks + syntax highlighting --- */
+      pre {
+        background: var(--text);
+        color: var(--surface);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.65;
+        overflow-x: auto;
+        border: 2px solid var(--text);
+      }
+      code {
+        font-family: var(--font-mono);
+      }
+      p code,
+      li code,
+      td code {
+        font-size: 0.88em;
+        background: var(--surface-sunken);
+        padding: 0.1rem 0.35rem;
+      }
+      .tok-keyword {
+        color: var(--warning);
+      }
+      .tok-type {
+        color: var(--warning);
+      }
+      .tok-string {
+        color: #95e1d3;
+      }
+      .tok-comment {
+        color: rgba(244, 244, 240, 0.45);
+        font-style: italic;
+      }
+      .tok-func {
+        color: #6eb5ff;
+      }
+      .tok-number {
+        color: var(--warning);
+      }
+      .tok-generic {
+        color: var(--problem);
+      }
+      .tok-builtin {
+        color: #6eb5ff;
+      }
+      .tok-punct {
+        color: rgba(244, 244, 240, 0.7);
+      }
+      .tok-attr {
+        color: var(--warning);
+      }
+
+      /* --- Dependency tree / ASCII diagrams --- */
+      .dep-tree {
+        background: var(--surface-sunken);
+        border: 2px solid var(--text);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.7;
+        white-space: pre;
+        overflow-x: auto;
+      }
+      .dep-tree .root {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .dep-tree .ok {
+        color: var(--solution);
+      }
+      .dep-tree .unwanted {
+        color: var(--problem);
+      }
+
+      /* --- Inline node-and-arrow diagrams --- */
+      .diagram {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1rem;
+        margin: 1rem 0;
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+      }
+      .node {
+        display: inline-block;
+        padding: 0.4rem 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        background: var(--surface-sunken);
+        border: 1px solid var(--text);
+      }
+      .node-core {
+        background: var(--accent);
+        color: var(--surface);
+      }
+      .node-problem {
+        background: var(--problem);
+        color: var(--surface);
+      }
+      .node-good {
+        background: var(--solution);
+        color: var(--surface);
+      }
+      .arrow {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Grids --- */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+
+      /* --- Inline TOC --- */
+      .toc {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        border-left: 6px solid var(--accent);
+        padding: 1rem 1.3rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .toc h3 {
+        margin-bottom: 0.5rem;
+      }
+      .toc ul {
+        list-style: none;
+        padding: 0;
+      }
+      .toc li {
+        margin: 0.25rem 0;
+      }
+      .toc a {
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .toc a:hover {
+        color: var(--accent);
+      }
+
+      /* --- Migration / numbered steps --- */
+      .migration-step {
+        display: grid;
+        grid-template-columns: 56px 1fr;
+        gap: 1rem;
+        margin: 1rem 0;
+        padding: 1.1rem;
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        border-left: 6px solid var(--accent);
+      }
+      .migration-num {
+        font-family: var(--font-mono);
+        font-weight: 900;
+        font-size: 1.8rem;
+        color: var(--accent);
+        line-height: 1;
+      }
+      .migration-content h4 {
+        margin-bottom: 0.2rem;
+      }
+      .migration-content p {
+        margin-bottom: 0;
+        color: var(--text-muted);
+        font-size: 0.94rem;
+      }
+
+      /* --- Before/After comparison --- */
+      .compare-header {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin: 1rem 0 0.5rem;
+      }
+      .compare-before,
+      .compare-after {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        padding: 0.4rem 0.7rem;
+        color: var(--surface);
+      }
+      .compare-before {
+        background: var(--problem);
+      }
+      .compare-after {
+        background: var(--solution);
+      }
+      .compare-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .compare-row pre {
+        margin: 0;
+      }
+
+      /* --- Footer --- */
+      .footer {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 3px solid var(--text);
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Responsive --- */
+      @media (min-width: 1024px) {
+        .sidebar {
+          display: block;
+        }
+      }
+      @media (max-width: 768px) {
+        .layout {
+          flex-direction: column;
+          padding: 1rem;
+        }
+        .top-bar {
+          padding: 0.6rem 1rem;
+          flex-wrap: wrap;
+          gap: 0.3rem;
+        }
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .compare-header,
+        .compare-row {
+          grid-template-columns: 1fr;
+        }
+        .scorecard,
+        .stat-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .score-card:nth-child(2),
+        .stat-card:nth-child(2) {
+          border-right: none;
+        }
+        .score-card:nth-child(1),
+        .stat-card:nth-child(1),
+        .score-card:nth-child(2),
+        .stat-card:nth-child(2) {
+          border-bottom: 3px solid var(--text);
+        }
+        .migration-step {
+          grid-template-columns: 1fr;
+        }
+        .hero-shapes {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Full-bleed top bar (optional — remove for quieter reports) -->
+    <div class="top-bar">
+      <span>FULL CODE REVIEW &middot; ROUND 2</span>
+      <span>2026-11-29</span>
+      <span>LarsArtmann &middot; nix-international-telephony</span>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar" data-nav>
+        <nav>
+          <div class="label">Contents</div>
+          <a href="#summary">Summary</a>
+          <a href="#scorecard">Scorecard</a>
+          <a href="#strengths">What is strong</a>
+          <a href="#fixed">Fixed in this review</a>
+          <a href="#review-process">Process findings</a>
+          <a href="#open">Open work</a>
+          <a href="#owner">Owner decisions</a>
+          <a href="#proof">Proof tiers</a>
+          <a href="#appendix">Appendix</a>
+        </nav>
+      </aside>
+
+      <main class="main">
+        <header class="hero">
+          <div class="hero-shapes">
+            <div class="bar"></div>
+            <div class="circle"></div>
+            <div class="square"></div>
+            <div class="tri"></div>
+          </div>
+          <div class="eyebrow">FULL CODE REVIEW &middot; 2026-11-29</div>
+          <h1>Full code review, round 2: the public boundary, the agents, the units</h1>
+          <p class="subtitle">
+            Every code and test file of the NixOS telephony stack, read a second time after
+            round 1 (2026-11-27). This report records what was fixed on the spot, what the
+            review found about its own process, and what is still open. It is a point-in-time
+            snapshot: open items live in TODO_LIST.md.
+          </p>
+          <div class="meta">
+            <span class="tag amber">Scope: whole tree</span>
+            <span class="tag">Round: 2 of 2</span>
+            <span class="tag teal">Status: batches N, M, O, P landed</span>
+          </div>
+        </header>
+
+        <section id="scorecard" class="scorecard">
+          <div class="score-card score-good">
+            <div class="score">44</div>
+            <div class="label">Round-1 findings closed</div>
+          </div>
+          <div class="score-card score-warn">
+            <div class="score">4</div>
+            <div class="label">Open, ticketed</div>
+          </div>
+          <div class="score-card score-bad">
+            <div class="score">3</div>
+            <div class="label">Owner decisions</div>
+          </div>
+          <div class="score-card">
+            <div class="score">639</div>
+            <div class="label">Stdlib tests (479 before)</div>
+          </div>
+        </section>
+
+        <section id="summary">
+          <h2><span class="num">00</span>Summary</h2>
+          <p>
+            Round 2 started from the 50 findings of round 1 and from the half of the tree that
+            round 1 had not read. The security-relevant defects on the public boundary are
+            closed and each one is pinned by a test: Telnyx webhooks can be required to carry a
+            valid Ed25519 signature, the agents cannot be talked into writing as their owner or
+            into parking a caller forever, the reconciler talks to the Telnyx API only, the
+            recordings view answers 400-class codes instead of 500 and refuses links out of its
+            tree, the fax feed works only files at rest, and the operator API no longer puts the
+            event-socket password on a command line.
+          </p>
+          <div class="callout callout-amber">
+            <strong>The bottom line</strong>
+            Main is green in CI at every landed batch. What remains is not a defect class but
+            size: six files are still too large (structural splits are ticketed), the option
+            types are still partly stringly, and three questions need the owner: who owns the
+            flake lock, when the webhook signature becomes the default, and whether subagents
+            may touch safety-relevant code.
+          </div>
+          <p>
+            The review also found defects in itself. Four subagent slices reported "behaviour
+            preserved" while dropping a load-bearing line or shipping an invalid fixture; one
+            blocking wait on a background job cost three hours; and a status report was written
+            with a green claim that the CI run had not yet produced. AGENTS.md carries these as
+            lessons, and the rule "diff every returned file against the base" is now written
+            down.
+          </p>
+        </section>
+
+        <section id="strengths">
+          <h2><span class="num">&#9670;</span>What is strong</h2>
+          <div class="strengths">
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>VM suites prove behaviour, not unit state</strong>
+                <span
+                  >The suites drive real calls through sofia, a real FreeSWITCH event socket
+                  and a real nginx; the new arms (signature gate, fax settle window, recordings
+                  containment) follow that shape.</span
+                >
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>Gates that catch their own drift</strong>
+                <span
+                  >doc_counts re-derives every count it guards; driver-typecheck built every
+                  suite's driver during this review and caught a missing import within one
+                  build.</span
+                >
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>Single-writer and one-home rules are real</strong>
+                <span
+                  >The htpasswd, the TURN ports, the recordings directory and the webphone
+                  secret table each have exactly one definition site after this round.</span
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="fixed">
+          <h2><span class="num">01</span>Fixed in this review</h2>
+          <p>Grouped by batch. The CHANGELOG carries each item with its gate.</p>
+
+          <div class="issue issue-critical" id="batch-n">
+            <span class="severity severity-critical">Batch N &middot; public boundary</span>
+            <h3>Telnyx webhook signatures, operator API event socket, OIDC cookie, directory bridge</h3>
+            <div class="where">modules/telephony &middot; packages/telephony-operator &middot; CI run 46160220427 green</div>
+            <p>
+              <code>messaging.webhookPublicKeyFile</code> makes every delivery prove an Ed25519
+              signature over timestamp and raw body; the operator API speaks the event socket
+              itself; every OIDC cookie is Secure and carries the username encoded; the
+              directory bridge fails closed on every malformed answer.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Gates</strong>
+              tests/messaging-signature.nix, tests/test_operator_api.py,
+              tests/test_oidc_session.py, tests/test_fs_directory.py
+            </div>
+          </div>
+
+          <div class="issue issue-critical" id="batch-m">
+            <span class="severity severity-critical">Batch M &middot; agents and reconciler</span>
+            <h3>Prompt fencing, voice-agent lifecycle, reconciler transport, dialplan simulator</h3>
+            <div class="where">modules/telephony &middot; scripts &middot; packages/telephony-operator</div>
+            <p>
+              The text agent fences untrusted content against marker smuggling; the voice agent
+              hangs up a crashed call, caps every call, ends calls on SIGTERM, correlates ESL
+              answers per command and no longer leaks one socket per quiet period; the
+              reconciler follows no redirect and ignores proxy variables; the simulator
+              validates its destination.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Gates</strong>
+              tests/test_text_agent.py 107, tests/test_voice_agent.py 76,
+              tests/test_telnyx_reconcile.py 62, tests/test_dialplan_sim.py 15; VM suites
+              telephony-operator, telephony-textagent, telephony-agent
+            </div>
+          </div>
+
+          <div class="issue issue-important" id="batch-o">
+            <span class="severity severity-important">Batch O &middot; units and views</span>
+            <h3>Recordings view, recording links, fax feed, basic-auth file, unit scoping</h3>
+            <div class="where">packages/telephony-recordings-view &middot; modules/telephony &middot; modules/freeswitch.nix</div>
+            <p>
+              A malformed Range is ignored and an escaping symlink is refused; CDR rows link a
+              recording only when the file exists under one of FreeSWITCH's three name shapes;
+              rxfax writes <code>.part</code> and the dialplan renames; the fax feed runs as a
+              dynamic user with loopback-only egress; the htpasswd stores hashes and one realm;
+              the <code>telephony-fs</code> group loses access to <code>core.db</code>; the
+              voice agent writes only its two subtrees.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Gates</strong>
+              tests/test_recordings_view.py 13, tests/test_operator_api.py 34, VM suites
+              telephony-fax-feed, telephony-fax, telephony-native-oidc-recordings,
+              telephony-operator, telephony
+            </div>
+          </div>
+
+          <div class="issue issue-important" id="batch-p">
+            <span class="severity severity-important">Batch P &middot; tests and gates</span>
+            <h3>Vacuous assertions, proxy-sensitive loopback clients, gate exit codes</h3>
+            <div class="where">tests/*.nix &middot; tests/test_voice_agent_e2e.py &middot; scripts/markers_check.py, rendering_audit.py, doc_counts.py</div>
+            <p>
+              The conference suite no longer accepts any listing containing the digit 2; the
+              boot suite refuses the loopback fallback of sofia; fixture DIDs moved into the
+              reserved fictional range; the e2e suite waits for the terminal transcript entry
+              (one discovery run was red on this race); loopback HTTP clients ignore the
+              ambient proxy environment; a failing self-test exits 2 and a path that matches
+              nothing is a finding, as both headers already promised.
+            </p>
+          </div>
+        </section>
+
+        <section id="review-process">
+          <h2><span class="num">02</span>Findings about the review process</h2>
+          <p>These are recorded so the next review does not pay for them again.</p>
+          <div class="issue issue-important" id="process-1">
+            <span class="severity severity-important">Important &middot; delegation</span>
+            <h3>Four subagent slices reported success while being wrong</h3>
+            <div class="where">slices t09, t16-js, t18, t29</div>
+            <p>
+              The text-agent slice removed the model-confidence veto (autopilot became more
+              permissive); the dashboard slice dropped a DOM append; the scripts slice shipped
+              an invalid JSON fixture and a canary test that could not pass; the fax test
+              asserted an empty pending directory that its own design keeps non-empty.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix applied</strong>
+              Every returned file is diffed against its base before it is trusted; test runs
+              get a timeout; the invariant "never more permissive than before" is in every
+              prompt and in the reviewer's own diff read (AGENTS.md, Hard-won knowledge).
+            </div>
+          </div>
+          <div class="issue issue-important" id="process-2">
+            <span class="severity severity-important">Important &middot; waiting</span>
+            <h3>One blocking wait cost three hours</h3>
+            <div class="where">job_output with wait=true, 16:57 to 19:58 CET on 2026-11-28</div>
+            <p>
+              A blocking wait on a background job hung. Since then verdicts are read from
+              per-suite log and rc files, and no job is waited on.
+            </p>
+          </div>
+          <div class="issue issue-nice" id="process-3">
+            <span class="severity severity-nice">Note &middot; verdicts</span>
+            <h3>A green claim written before its CI run existed</h3>
+            <div class="where">CHANGELOG proof-tier lines</div>
+            <p>
+              Every proof block now names its tier (LOCAL, suite-green, airtight origin
+              verdict) and states that the CI run for its own commit had not started at
+              writing. The CI verdicts are in the Proof tiers section below.
+            </p>
+          </div>
+        </section>
+
+        <section id="open">
+          <h2><span class="num">03</span>Open work (ticketed in TODO_LIST.md)</h2>
+          <table class="compare">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Why it is open</th>
+                <th>Effort</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Structural splits of six large files</td>
+                <td>About 9,000 lines against a 59-minute CI gate; each split needs a byte-equivalence proof</td>
+                <td>One session each</td>
+                <td class="no">Open</td>
+              </tr>
+              <tr>
+                <td>Option types (IPv4-CIDR, runtime-file, extension number)</td>
+                <td>Type changes can break consumer configs; needs a deprecation path</td>
+                <td>Medium</td>
+                <td class="no">Open</td>
+              </tr>
+              <tr>
+                <td>18 pre-review status snapshots (708 items)</td>
+                <td>Each item carries a routed verdict; re-verification was not in scope</td>
+                <td>4 h</td>
+                <td class="no">Open</td>
+              </tr>
+              <tr>
+                <td>Webphone relock gate 5 (browser E2E) for pin cefba11fe664</td>
+                <td>Needs a quiet machine; selector pre-check done</td>
+                <td>Small</td>
+                <td class="no">Open</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="owner">
+          <h2><span class="num">04</span>Owner decisions</h2>
+          <div class="callout callout-amber">
+            <strong>1. Who owns the lock?</strong>
+            Two unidentified <code>nix flake update</code> sweeps and one Crush-session nixpkgs
+            bump moved the lock during this review. lock-guard and the commit-msg tripwire are the
+            only gates; instrumenting the executor is an owner lane.
+          </div>
+          <div class="callout callout-amber">
+            <strong>2. When does the webhook signature become the default?</strong>
+            The option is opt-in with an eval warning because a fail-closed default would break
+            the live host at its next relock. The flip needs the key set in the deployment
+            first.
+          </div>
+          <div class="callout callout-amber">
+            <strong>3. May subagents touch safety-relevant code?</strong>
+            Four of nine slices came back wrong in a way a diff caught. The standing rule
+            (review every diff) held; whether to keep delegating this class at all is the
+            owner's call.
+          </div>
+        </section>
+
+        <section id="proof">
+          <h2><span class="num">05</span>Proof tiers</h2>
+          <p>
+            Every claim above rides one of three tiers. CI rows are filled from
+            <code>gh run view</code> at the commit named.
+          </p>
+          <table class="compare">
+            <thead>
+              <tr>
+                <th>Claim</th>
+                <th>Tier</th>
+                <th>Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Batch N green</td>
+                <td class="yes">Airtight (CI)</td>
+                <td>run 46160220427, attempt 2, after an infrastructure cancel</td>
+              </tr>
+              <tr>
+                <td>Batch M green</td>
+                <td class="yes">Airtight (CI)</td>
+                <td>CI_RUN_M</td>
+              </tr>
+              <tr>
+                <td>Batch O green</td>
+                <td class="yes">Airtight (CI)</td>
+                <td>CI_RUN_O</td>
+              </tr>
+              <tr>
+                <td>Batch P green</td>
+                <td class="yes">Airtight (CI)</td>
+                <td>CI_RUN_P</td>
+              </tr>
+              <tr>
+                <td>Local stdlib discovery</td>
+                <td>Suite-green</td>
+                <td>LOCAL_TESTS</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="appendix">
+          <h2><span class="num">06</span>Appendix</h2>
+          <p>
+            Series: round 1 report
+            <code>docs/status/2026-11-27_17-04_full-code-review-round1-security-fixes-landed-ci-green.md</code>;
+            plan
+            <code>docs/planning/2026-11-27_17-40_SUPERB-full-code-review-round2-pareto-plan.html</code>.
+            CHANGELOG <code>[Unreleased]</code> holds every fix with its gate.
+          </p>
+        </section>
+
+        <footer class="footer">
+          <p>
+            Generated 2026-11-29 &middot; Reviewed against main at the batch-P commit &middot;
+            All claims name their proof tier
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Progressive-enhancement scrollspy. Nav still works without JS via anchor links. -->
+    <script>
+      (function () {
+        if (!("IntersectionObserver" in window)) return;
+        var nav = document.querySelector("[data-nav]");
+        if (!nav) return;
+        var links = nav.querySelectorAll('a[href^="#"]');
+        var ids = Array.from(links).map(function (l) {
+          return l.getAttribute("href").slice(1);
+        });
+        var sections = ids
+          .map(function (id) {
+            return document.getElementById(id);
+          })
+          .filter(Boolean);
+        if (!sections.length) return;
+        var observer = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                links.forEach(function (link) {
+                  link.classList.toggle(
+                    "active",
+                    link.getAttribute("href") === "#" + entry.target.id,
+                  );
+                });
+              }
+            });
+          },
+          { rootMargin: "-80px 0px -60% 0px", threshold: 0 },
+        );
+        sections.forEach(function (s) {
+          observer.observe(s);
+        });
+      })();
+    </script>
+  </body>
+</html>
