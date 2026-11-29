@@ -187,15 +187,15 @@ has no assertion in _this_ repo.
    (f2):** the addendum landed with every claim re-verified at the pin
    and the three leads disproven at source; the full re-score stays the
    TODO row.
-6. **`pbx-lens`'s `go-nix-helpers` children deliberately left stale**
+6. **`pbx-lens`'s `go-nix-helpers` children deliberately left stale** → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    (`flake-parts_4` 3 commits behind, `treefmt-nix_2` 127 behind). Judged
    out of scope: a tracked input's build tooling, not this stack's
    evaluation. Documented in the runbook and CHANGELOG, but it is a
    unilateral call — flagged in f26 and §g.
-7. **aarch64 was not eval-proven locally.** Only x86_64
+7. **aarch64 was not eval-proven locally.** Only x86_64 → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    (`--all-systems` omitted, per the documented 60-min CI hazard). CI's
    per-system split covers it on push; locally it is a smoke answer.
-8. **BuildFlow was not run.** The repo is covered (`.buildflow.yml`,
+8. **BuildFlow was not run.** The repo is covered (`.buildflow.yml`, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `fast` default) and the global policy says quality enforcement
    belongs there; I used the flake gates (this repo's CI contract) plus
    the pre-commit battery. No `buildflow doctor`, no findings triage.
@@ -209,25 +209,25 @@ has no assertion in _this_ repo.
 
 ## c) NOT STARTED
 
-1. ASR/transcription facade (`webphone.asr.*`) — the audit's standing
+1. ASR/transcription facade (`webphone.asr.*`) — the audit's standing → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    finding 2, owner provider decision; upstream grew the surface
    (`whispercpp`, `asrLocality`, ASR health leg, 4-in-flight ceiling).
-2. `webphone.retentionDays` (TODO row 46, owner-gated; upstream now also
+2. `webphone.retentionDays` (TODO row 46, owner-gated; upstream now also → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    sweeps transcripts journal-side).
-3. Push transports (`settings.push.ntfy` / `fcm`) — the ringhook producer
+3. Push transports (`settings.push.ntfy` / `fcm`) — the ringhook producer → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    is wired but the consumer side is inert without them
    (`/hooks/ring` acks 202, `/api/push-devices` 404s).
-4. Per-DID named identities (boss line, dept line) — no `identities` map.
-5. Backup/restore drill rows for `system.db` (2.12.0's source of truth)
+4. Per-DID named identities (boss line, dept line) — no `identities` map. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+5. Backup/restore drill rows for `system.db` (2.12.0's source of truth) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    in the runbook's §Backups/§Restore and a canary in
    `tests/backup.nix`.
-6. Journal/projection health observation (`/startupz`, the go-health
+6. Journal/projection health observation (`/startupz`, the go-health → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `cqrs` leg); `monitoring.nix` probes `/healthz` only.
-7. `admin` on `webphoneAuthUserType` (read-only cross-line views).
-8. Through-vhost Range assertion (see b4).
-9. Provisioning `recording.serve` OIDC secrets on real hosts (the module
+7. `admin` on `webphoneAuthUserType` (read-only cross-line views). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+8. Through-vhost Range assertion (see b4). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+9. Provisioning `recording.serve` OIDC secrets on real hosts (the module → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    only wires when `authMode == "oidc"`).
-10. CI verdict for the new tip — no run exists for `dea4bef`.
+10. CI verdict for the new tip — no run exists for `dea4bef`. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
 
 ---
 
@@ -325,7 +325,7 @@ Bare rows (this report is fresh; markers get added at closeout).
    and cite f1 as the tracking item. **→ done 2026-11-10** — clause
    rewritten to carry the base-attribution verdict instead of the
    unproven "no path to transport loss" inference.
-4. f4 — Record three session lessons in `docs/lessons/operating.md`:
+4. f4 — Record three session lessons in `docs/lessons/operating.md`: → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    (a) `nix flake update` has no `--dry-run` on 2.34.9 — probe in a
    scratch git repo; (b) `<parent>/<child>` input paths DO work and are
    the only way to un-stick nested pins; (c) the daemon can sweep a lock
@@ -338,7 +338,7 @@ Bare rows (this report is fresh; markers get added at closeout).
    RIFF head + `416`; suite green (the first red taught the placement:
    the delete drill empties the mailbox before a late `audio_url`
    fetch).
-6. f6 — Add an `--only`/`--skip` selector to `scripts/relock-ladder.sh`
+6. f6 — Add an `--only`/`--skip` selector to `scripts/relock-ladder.sh` → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    so a re-run of one red gate does not rebuild the six that passed.
 7. f7 — Actually exercise the fixed ladder end to end once (a no-op
    relock or `--keep-going` run) so the code path is not first-executed
@@ -356,116 +356,116 @@ Bare rows (this report is fresh; markers get added at closeout).
    invisible. **→ done 2026-11-10** — `markers-history` CI job with
    `fetch-depth: 0` runs the live sweep against real history
    (actionlint-clean); sweep damage now lands as CI red.
-10. f10 — Add a standing check that every `nix build .#…` invocation
+10. f10 — Add a standing check that every `nix build .#…` invocation → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     printed in `scripts/` or AGENTS.md resolves to a real flake attr
     (the ladder's own under-coverage would have failed it).
-11. f11 — Wire ASR (`webphone.asr.*`): option surface in `options.nix`,
+11. f11 — Wire ASR (`webphone.asr.*`): option surface in `options.nix`, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     settings + `WEBPHONE_ASR__TOKEN` in `web.nix`'s env file, eval
     assertions mirroring upstream's validation, and a configjs arm.
 12. f12 — Wire push transports (`push.ntfy`, `push.fcm`) so the ringhook
     producer stops being inert; then prove `/hooks/ring` → device in a
     suite.
-13. f13 — `webphone.retentionDays` facade option (owner-gated, TODO 46);
+13. f13 — `webphone.retentionDays` facade option (owner-gated, TODO 46); → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     now materially better upstream thanks to the journal-side transcript
     sweep.
-14. f14 — Add `system.db` (and `files/`) to the runbook's §Backups and
+14. f14 — Add `system.db` (and `files/`) to the runbook's §Backups and → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     §Restore drill, and a `system.db` canary (`.backup` +
     `pragma integrity_check` + one `meta_planned_*` row) to
     `tests/backup.nix`.
-15. f15 — Rehearse the staged 2.10/2.11 upgrade on the demo VM before any
+15. f15 — Rehearse the staged 2.10/2.11 upgrade on the demo VM before any → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     real host hops: prove the import train runs and that a direct jump
     loses threads.
-16. f16 — Probe the journal/projection health seam (`/startupz`, the
+16. f16 — Probe the journal/projection health seam (`/startupz`, the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     go-health `cqrs` leg) from `monitoring.nix`; assert `userauth` +
     `projections` in the passkey suite.
-17. f17 — Surface `admin` on `webphoneAuthUserType` and emit it in the
+17. f17 — Surface `admin` on `webphoneAuthUserType` and emit it in the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     passkey/OAuth2 users maps; document the raw `settings.auth.users`
     escape as the interim.
-18. f18 — Add `crm.contact_url` / `crm.create_url` options (two lines in
+18. f18 — Add `crm.contact_url` / `crm.create_url` options (two lines in → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `crmSettings`).
-19. f19 — Add `reports.weekly_talk_budget` (one settings line).
-20. f20 — Document the flight recorder (`WEBPHONE_DEBUG_FLIGHTRECORDER`,
+19. f19 — Add `reports.weekly_talk_budget` (one settings line). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+20. f20 — Document the flight recorder (`WEBPHONE_DEBUG_FLIGHTRECORDER`, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `/internal/flightrecorder`) in the runbook.
-21. f21 — Consider `dial.cooldown` (dial-spam guard) — needs a
+21. f21 — Consider `dial.cooldown` (dial-spam guard) — needs a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `dialCooldownSeconds` configjs arm first.
-22. f22 — Consider per-DID named identities (`identities: {number,name}`)
+22. f22 — Consider per-DID named identities (`identities: {number,name}`) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     for boss/department lines; today `settings.identities` is a flat list.
-23. f23 — Consider `mailto:` handling in the login form (password-manager
+23. f23 — Consider `mailto:` handling in the login form (password-manager → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     prefills `email@ext`) — small UX fix upstream or in the login DOM.
-24. f24 — Add a static-location CSP `report-uri /csp-report` and alert on
+24. f24 — Add a static-location CSP `report-uri /csp-report` and alert on → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `csp_report` journal lines.
 25. f25 — Assert duplicate-inbound dedup: post the same webhook twice in
     `tests/messaging.nix`, expect one `system.db` row (the bridge retries
     once by design).
-26. f26 — Decide (owner) whether `pbx-lens`'s `go-nix-helpers` children
+26. f26 — Decide (owner) whether `pbx-lens`'s `go-nix-helpers` children → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     should also be refreshed locally, or whether the tracked input's own
     pins are authoritative — currently documented as "leave alone".
-27. f27 — Push the 4 commits and get a CI verdict (no run exists for
+27. f27 — Push the 4 commits and get a CI verdict (no run exists for → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `dea4bef`); confirm the aarch64 per-system eval lane is green.
-28. f28 — Run `buildflow doctor` inside `nix develop` and a
+28. f28 — Run `buildflow doctor` inside `nix develop` and a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `--build-mode fast` pass on this tip so the BuildFlow lane is not a
     blind spot for this tree.
-29. f29 — Make the audit template (research reports) carry a per-capability
+29. f29 — Make the audit template (research reports) carry a per-capability → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     "gated by which check?" column; the 2026-10-25 report scores
     leverage without it.
-30. f30 — Add a `scripts/audit-claims.py`-style helper that takes a
+30. f30 — Add a `scripts/audit-claims.py`-style helper that takes a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     report's option/metric names and greps the consumer tree, printing
     VERIFIED-AT-SOURCE / not-found — the subagent's failure mode,
     mechanized.
-31. f31 — Fold the "config.js strict key set" into a documented contract
+31. f31 — Fold the "config.js strict key set" into a documented contract → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     page (which keys are opt-in-absent) so enabling `metrics` /
     `dialCooldownSeconds` / `asrLocality` does not silently red the
     fixture.
-32. f32 — Add a `--no-eval-cache` note to the fast-gate rows of the
+32. f32 — Add a `--no-eval-cache` note to the fast-gate rows of the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     runbook (gate 3 currently says plain `nix flake check --no-build`).
-33. f33 — Consider a `relock: dry-run` mode that performs gate 0-3 only
+33. f33 — Consider a `relock: dry-run` mode that performs gate 0-3 only → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     and prints the CHANGELOG stanza, for candidate-rev surveying.
-34. f34 — Re-verify the "365 tests" claim inside a year of tree growth:
+34. f34 — Re-verify the "365 tests" claim inside a year of tree growth: → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     the discovery command now guarantees command==gate, but the NUMBER is
     still prose that `doc_counts` must keep honest.
-35. f35 — Add `state.sqliteDatabases` consumers to the demo/backup suites
+35. f35 — Add `state.sqliteDatabases` consumers to the demo/backup suites → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     so the "losing usermgmt.db bricks all passkeys" claim is asserted,
     not just documented.
-36. f36 — Evaluate whether `tests/webphone.nix` should assert the
+36. f36 — Evaluate whether `tests/webphone.nix` should assert the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     voicemail toast DOM (the new `.wp-*` affordance) so the new upstream
     behaviour has a stack-side pin.
-37. f37 — Re-check `docs/research/README.md` ordering after the
+37. f37 — Re-check `docs/research/README.md` ordering after the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     annotation edit (rows are not strictly date-sorted).
-38. f38 — Add the "version literal vs tag" lesson to
+38. f38 — Add the "version literal vs tag" lesson to → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     `docs/lessons/operating.md` — upstream tags trail the literal
     (`v2.12.0` tagged 2026-11-09, literal `2.12.0` at both pin revs).
-39. f39 — Sweep `FEATURES.md` for other rev-shaped claims (the convention
+39. f39 — Sweep `FEATURES.md` for other rev-shaped claims (the convention → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     is stable names; row 73 was the only one found this session).
-40. f40 — Add a `checks.daemon-sweep-attribution` tripwire that fails
+40. f40 — Add a `checks.daemon-sweep-attribution` tripwire that fails → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     when a heuristic commit's message is the only attribution for a
     lock move (lock-guard covers the CHANGELOG; nothing covers the
     message quality).
-41. f41 — Document in the runbook that a mid-ritual daemon sweep is
+41. f41 — Document in the runbook that a mid-ritual daemon sweep is → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     recoverable with `git reset --soft <pre-session-sha>` (I used it
     three times), including the "verify each commit is yours first" gate.
-42. f42 — Consider making `lock_move_hook.py` accept a `--reason` flag
+42. f42 — Consider making `lock_move_hook.py` accept a `--reason` flag → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     that writes the attribution stanza itself, so the marker word and the
     CHANGELOG text cannot disagree.
-43. f43 — Re-run `tests/operator.nix` with a 1000 (not 1001) session to
+43. f43 — Re-run `tests/operator.nix` with a 1000 (not 1001) session to → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     prepare f5's vhost assertion.
-44. f44 — Check whether nginx needs an explicit `proxy_set_header Range
+44. f44 — Check whether nginx needs an explicit `proxy_set_header Range → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     $http_range` in the vhost (defaults forward it, but pin it rather
     than rely on it).
-45. f45 — Add the `webphone-smoke` upstream script's checks to our
+45. f45 — Add the `webphone-smoke` upstream script's checks to our → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     runbook's post-relock quick pass (it exists upstream, unused here).
-46. f46 — Revisit the audit's 80/100 score arithmetic once the addendum
+46. f46 — Revisit the audit's 80/100 score arithmetic once the addendum → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     lands (row 22/25 closures and the push seam's Partial are worth
     +7 in the 27-row frame).
-47. f47 — Consider an owner-visible "capability debt" line in FEATURES
+47. f47 — Consider an owner-visible "capability debt" line in FEATURES → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     summarising the un-wired upstream surfaces (ASR, push, retention,
     admin).
-48. f48 — Add a `docs/status/` index or a one-line header in each report
+48. f48 — Add a `docs/status/` index or a one-line header in each report → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     naming the session's headline verdict, so sweepers can triage 20
     reports without reading all of them.
-49. f49 — Prune the two stale prunable worktrees from other sessions
+49. f49 — Prune the two stale prunable worktrees from other sessions → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (`/tmp/wt-046623d`, `/tmp/wt-agent-old`) after confirming nothing
     unique is dirty in them.
-50. f50 — Decide whether `docs/deploy.md`'s new hop recipe should be a
+50. f50 — Decide whether `docs/deploy.md`'s new hop recipe should be a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     checklist with commands (currently prose + `git log -p -- flake.lock`
     hint) once f15 has been rehearsed.
 
@@ -473,20 +473,20 @@ Bare rows (this report is fresh; markers get added at closeout).
 
 ## g) QUESTIONS I CANNOT ANSWER MYSELF
 
-1. **Gate-5 policy.** Should a RED browser E2E always be
+1. **Gate-5 policy.** Should a RED browser E2E always be → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    base-attributed (a ~6-minute base run from
    `git show <base>:flake.lock`) before it may be called environmental —
    or do you accept the narrow exception I used ("the delta cannot
    plausibly reach the failing seam, and it greens on retry")? The
    runbook currently mandates base attribution; I deviated and want the
    rule to be either enforced or written to match practice.
-2. **May the live host hop webphone releases now?** It has been at the
+2. **May the live host hop webphone releases now?** It has been at the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `pbx-prod` template stage with owner-gated deploy steps, and this
    session added a 2.10/2.11 staging constraint. Is the host currently
    older than 2.10.0 (so it MUST hop), or has it never run webphone
    persistence at all (so it needs nothing)? I cannot see the deployed
    generation from here.
-3. **Do you want the markers gate's git-history arms enforced in CI?**
+3. **Do you want the markers gate's git-history arms enforced in CI?** → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    Today they auto-skip in the store copy, which is why a hereditary
    7-finding red has been invisible. Enforcing them means main goes red
    until the archived snapshots get count-recovery appends; keeping them

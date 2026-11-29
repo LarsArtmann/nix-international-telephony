@@ -631,7 +631,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   browser E2E green at the markup-delta pin, 366 stdlib tests, ruff
   clean under the frozen repo config, docs-gates ratchet 43, branch
   protection live). Owner packet + per-task verdict table:
-  `docs/status/2026-11-14_13-28_SUPERB-backlog-executed-owner-packet.md`.
+  `docs/status/archived/2026-11-14_13-28_SUPERB-backlog-executed-owner-packet.md`.
 
 ### Changed (2026-11-14 — SUPERB backlog execution, batch 6: branch protection LIVE, upstream drafts, G4 packet)
 

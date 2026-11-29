@@ -149,25 +149,25 @@ the VM-test phase — the infra-kill class, not an eval red), and
 
 ## c) NOT STARTED
 
-1. **M18 passkey ceremony lane** (CDP virtual-authenticator harness,
+1. **M18 passkey ceremony lane** (CDP virtual-authenticator harness, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    ceremony E2E, enroll wrapper unit, secrets.md note, theme-only
    variant, pbx-prod CHANGEME prep) — untouched, est. 100 min.
-2. **M19 ops-singles lane** (mailbox quotas, MWI check, greeting
+2. **M19 ops-singles lane** (mailbox quotas, MWI check, greeting → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    surface, status-answer helper, pipefail guidance — partially
    absorbed into M08's vm-testing batch — buildflow doctor follow-up,
    attribution store-sharing note (landed in operating.md via M09),
    post-deploy smoke recipe) — mostly untouched.
-3. **M20 messaging depth** (WhatsApp media in-VM arm, `.chan-mms` badge
+3. **M20 messaging depth** (WhatsApp media in-VM arm, `.chan-mms` badge → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    CSS, portal 40008 wording pin) — untouched.
-4. **M21 CI topology** (`--system` sentinel guard, cross-arch job split,
+4. **M21 CI topology** (`--system` sentinel guard, cross-arch job split, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    weekly red-gate canary, per-arch timings, aarch64 webphone build
    proof, E2E runner user unit) — untouched.
-5. **M17 steps 93–95** (browser-render both deep-dive HTMLs; demo-VM
+5. **M17 steps 93–95** (browser-render both deep-dive HTMLs; demo-VM → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    Berlin wall-clock smoke) — untouched; both need a visual/interactive
    surface an agent can only partially drive.
-6. **M14 step 77** (webphone FEATURES row — see §b4).
-7. **didlogic + remaining provider re-verifications** (M17 part 2).
-8. **The TODO_LIST row closures for M13/M17 deliveries** (the textagent
+6. **M14 step 77** (webphone FEATURES row — see §b4). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+7. **didlogic + remaining provider re-verifications** (M17 part 2). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+8. **The TODO_LIST row closures for M13/M17 deliveries** (the textagent → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    row stays open until its suite greens; the providers row stays until
    part 2) — partial bookkeeping deferred to the next session.
 
@@ -263,93 +263,93 @@ the VM-test phase — the infra-kill class, not an eval red), and
 
 Ranked: impact/effort, execution-order. Agent-executable unless marked.
 
-1. Apply the telnyx.md re-verification block (the data is in this
+1. Apply the telnyx.md re-verification block (the data is in this → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    report's context; five minutes, then commit).
-2. Move the textagent 503 arm to the suite end; rerun the suite to
+2. Move the textagent 503 arm to the suite end; rerun the suite to → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    green.
-3. Push-or-wait one CI completion over the fully-fixed head; if the
+3. Push-or-wait one CI completion over the fully-fixed head; if the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    1h twin-death repeats, triage the VM-test phase (step-log
    timestamps) before anything else.
-4. Close the pbx-lens CI TODO row (upstream `42409402619` green).
-5. Refresh webphone's "Browser E2E" FEATURES row with the solo-green
+4. Close the pbx-lens CI TODO row (upstream `42409402619` green). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+5. Refresh webphone's "Browser E2E" FEATURES row with the solo-green → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    evidence (the sibling's lane there has been quiet for hours).
-6. M18a: CDP virtual-authenticator harness spike in browser-e2e.py.
-7. M18b: passkey ceremony E2E (create + login through the harness).
-8. M18c: enroll wrapper unit test (stdlib lane).
-9. M18d: secrets.md passkey note.
-10. M18e: theme-only E2E variant (the fast relock ritual lane).
-11. M18f: pbx-prod passkey CHANGEME block prep (commented fill-in).
-12. M18g: passkey suites + gates + commit.
-13. M19a: mailbox quota options beside recordings retention.
-14. M19b: MWI provisioning check.
-15. M19c: voicemail greeting surface.
-16. M19d: status-answer helper script.
-17. M19e: post-deploy browser smoke recipe.
-18. M20a: WhatsApp media in-VM arm.
-19. M20b: `.chan-mms` badge CSS.
-20. M20c: portal 40008 wording pin.
-21. M21a: `--system` sentinel guard for the eval job.
-22. M21b: weekly red-gate canary schedule.
-23. M21c: per-arch eval timing capture.
-24. M21d: aarch64 webphone build proof.
-25. M21e: E2E runner user unit.
-26. M21f: split the VM-test phase into per-check timeout budgets (the
+6. M18a: CDP virtual-authenticator harness spike in browser-e2e.py. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+7. M18b: passkey ceremony E2E (create + login through the harness). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+8. M18c: enroll wrapper unit test (stdlib lane). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+9. M18d: secrets.md passkey note. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+10. M18e: theme-only E2E variant (the fast relock ritual lane). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+11. M18f: pbx-prod passkey CHANGEME block prep (commented fill-in). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+12. M18g: passkey suites + gates + commit. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+13. M19a: mailbox quota options beside recordings retention. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+14. M19b: MWI provisioning check. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+15. M19c: voicemail greeting surface. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+16. M19d: status-answer helper script. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+17. M19e: post-deploy browser smoke recipe. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+18. M20a: WhatsApp media in-VM arm. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+19. M20b: `.chan-mms` badge CSS. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+20. M20c: portal 40008 wording pin. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+21. M21a: `--system` sentinel guard for the eval job. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+22. M21b: weekly red-gate canary schedule. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+23. M21c: per-arch eval timing capture. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+24. M21d: aarch64 webphone build proof. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+25. M21e: E2E runner user unit. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+26. M21f: split the VM-test phase into per-check timeout budgets (the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     1h-twin-death countermeasure — pulls M21's serialized-VM idea
     forward if the deaths repeat).
-27. M17: didlogic re-verification (live fetch + date stamp).
-28. M17: commpeak + didww re-verification.
-29. M17: twilio + bandwidth re-verification.
-30. M17: others.md + README index stamps.
-31. M17: demo-VM Berlin wall-clock smoke (`nix run .#vm`).
-32. M17: the two deep-dive HTML browser renders (owner-visual after).
-33. Close the M13/M17 TODO rows whose deliveries are now proven.
-34. Fold the M16 forensics verdict into the sweep-instrumentation owner
+27. M17: didlogic re-verification (live fetch + date stamp). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+28. M17: commpeak + didww re-verification. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+29. M17: twilio + bandwidth re-verification. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+30. M17: others.md + README index stamps. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+31. M17: demo-VM Berlin wall-clock smoke (`nix run .#vm`). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+32. M17: the two deep-dive HTML browser renders (owner-visual after). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+33. Close the M13/M17 TODO rows whose deliveries are now proven. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+34. Fold the M16 forensics verdict into the sweep-instrumentation owner → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     row (auditd proposal with the concrete rule text).
-35. scripts/ ruff sweep + the buildflow step-name resolution tail (the
+35. scripts/ ruff sweep + the buildflow step-name resolution tail (the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     standing Low row).
-36. Runbook BuildFlow invariants row (`--max-time` cap note + README
+36. Runbook BuildFlow invariants row (`--max-time` cap note + README → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     pointer — the remaining M09/M07 batch tail).
-37. lock-doctor: wire the `--target-rev` mode into the runbook's
+37. lock-doctor: wire the `--target-rev` mode into the runbook's → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     pre-flight step text (the flag exists; the ritual text doesn't
     reference it yet).
-38. Probe: is `/startupz` 200 DURING the webphone shutdown drain? (The
+38. Probe: is `/startupz` 200 DURING the webphone shutdown drain? (The → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     graceful-shutdown class would then have a cheap VM assert.)
-39. Add a suite-side port-poll helper to tests/common.nix so the
+39. Add a suite-side port-poll helper to tests/common.nix so the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     wait-for-8080 workaround lives in ONE place (the #238 workaround
     dedup).
-40. Consider `retry` semantics doc for the bridge's 503 responses in
+40. Consider `retry` semantics doc for the bridge's 503 responses in → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     the ops-runbook messaging section (Telnyx retries; operators
     should know the window).
-41. The voice-agent lane (sibling's +22-line test additions today):
+41. The voice-agent lane (sibling's +22-line test additions today): → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     re-run doc_counts and bump claims if the sibling's tests moved the
     count again.
-42. Evaluate promoting the browser E2E to a scheduled (weekly) CI lane
+42. Evaluate promoting the browser E2E to a scheduled (weekly) CI lane → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     — solo-green evidence exists; the promotion gate stays owner-side.
-43. File the eval-store/parallel-eval race upstream (NixOS/nix) — the
+43. File the eval-store/parallel-eval race upstream (NixOS/nix) — the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     non-flake-import + inputSrc race is now well-evidenced
     (verify-before-filing gates: reproduced twice on CI, mechanism
     reads consistent).
-44. AGENTS.md: add the "gates before push" rule to the process-rules
+44. AGENTS.md: add the "gates before push" rule to the process-rules → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     clusters (§e1 of this report).
-45. AGENTS.md: add "suite probes go at the end" to the harness-
+45. AGENTS.md: add "suite probes go at the end" to the harness- → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     discipline cluster.
-46. Check whether `checks.doc-counts` should also pin the ARCHIVED
+46. Check whether `checks.doc-counts` should also pin the ARCHIVED → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     counts (69/10) — it currently only pins checks + stdlib tests.
-47. The sweep-instrumentation canary: a cheap user-level `inotify`
+47. The sweep-instrumentation canary: a cheap user-level `inotify` → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     watcher on flake.lock logging the touching pid (a stopgap until
     the owner auditd lane) — evaluate feasibility agent-side.
-48. Doc: the relock-ladder script needs its first REAL-LADDER run
+48. Doc: the relock-ladder script needs its first REAL-LADDER run → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     recorded (the pbx-lens relock did its gates manually; next webphone
     relock should drive the script end-to-end and cite the table).
-49. README.md: the module example already says `gateways.main`; verify
+49. README.md: the module example already says `gateways.main`; verify → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     no other stale singular `gateway` mentions survived the modernize.
-50. Owner lane reminder batch: Sanctum PAT revocation, Telnyx key
+50. Owner lane reminder batch: Sanctum PAT revocation, Telnyx key → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     rotation, Warsaw DID/KYC, the flake-update bot Actions toggle —
     all still BLOCKED, all still real.
 
 ## g) Questions I cannot answer myself
 
-1. **The two ~1h CI deaths (`42408682023`, `42409757572`): is there an
+1. **The two ~1h CI deaths (`42408682023`, `42409757572`): is there an → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    Actions-side budget or runner-class change I cannot see?** Both died
    mid-step in the VM-test phase at almost the same wall-clock length
    with blank step states — GitHub-side job telemetry (runner logs,
@@ -358,7 +358,7 @@ Ranked: impact/effort, execution-order. Agent-executable unless marked.
    you can see the Actions usage/runner diagnostics, that decides
    whether M21's split/serialize work happens THIS week or waits.
 
-2. **Should the doc-counts gate keep forcing doc bumps on every test
+2. **Should the doc-counts gate keep forcing doc bumps on every test → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    addition (current design — it reddened CI four times today), or
    switch to auto-deriving the stdlib count in the DOC (rendered
    number, no literal)?** The literal-bump design keeps the numbers
@@ -367,7 +367,7 @@ Ranked: impact/effort, execution-order. Agent-executable unless marked.
    weakens "the doc says what the tree proves" to "the doc renders
    what the tree proves." Your call on the friction budget.
 
-3. **M18's passkey ceremony harness will drive WebAuthn through a CDP
+3. **M18's passkey ceremony harness will drive WebAuthn through a CDP → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    virtual authenticator inside the VM's chromium — do you want that
    as part of `checks` (every `nix flake check`, ~+10 min) or as the
    second on-demand lane like the browser E2E?** The solo-green today

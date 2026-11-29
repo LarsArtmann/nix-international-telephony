@@ -44,10 +44,10 @@ messages carry them verbatim). NOT verified, and why:
 
 | Item                                            | What exists                                                                                                                       | What is missing                                                                                                                                                                                                                       |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local proof of the 7 moved self-embedding gates | Substance of 5 ran green directly (drift_alarm, markers_check + regression suite, rendering_audit, changelog_headings, `nix fmt`) | `nix build` of `checks.format` and `checks.pre-commit` post-refactor not run; the derivations moved (new source hash) and were only eval'd (`--no-build`)                                                                             |
-| CI reaction to the train                        | Push landed clean (`2632526..5dfc0ef`)                                                                                            | No `gh run view` on the new head; the gate was red pre-train (standing rows) — verdict unknown, could be red for OLD reasons, NEW reasons (the two new checks realize fine locally), or infra-kill                                    |
-| dialplan-sim fixture fidelity                   | Fixture spells out every gateway/IVR/conference field AT the option defaults' values (comment says so)                            | Nothing ENFORCES the mirror: if an option default drifts (e.g. `register` default flips), the fixture silently diverges from what hosts render; no negative/malformed-input lane, no multi-gateway LCR-order lane, no fax/agent lanes |
-| The plan snapshot's own errata discipline       | Two deviations recorded on the M-rows (drvPath constraint wrong; M09+M10 collapsed)                                               | The plan's Step-3 fine rows (F01–F42) went unmarked by convention — their mapping to the M-verdicts is implicit only                                                                                                                  |
+| Local proof of the 7 moved self-embedding gates | Substance of 5 ran green directly (drift_alarm, markers_check + regression suite, rendering_audit, changelog_headings, `nix fmt`) | `nix build` of `checks.format` and `checks.pre-commit` post-refactor not run; the derivations moved (new source hash) and were only eval'd (`--no-build`) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
+| CI reaction to the train                        | Push landed clean (`2632526..5dfc0ef`)                                                                                            | No `gh run view` on the new head; the gate was red pre-train (standing rows) — verdict unknown, could be red for OLD reasons, NEW reasons (the two new checks realize fine locally), or infra-kill → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
+| dialplan-sim fixture fidelity                   | Fixture spells out every gateway/IVR/conference field AT the option defaults' values (comment says so)                            | Nothing ENFORCES the mirror: if an option default drifts (e.g. `register` default flips), the fixture silently diverges from what hosts render; no negative/malformed-input lane, no multi-gateway LCR-order lane, no fax/agent lanes → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
+| The plan snapshot's own errata discipline       | Two deviations recorded on the M-rows (drvPath constraint wrong; M09+M10 collapsed)                                               | The plan's Step-3 fine rows (F01–F42) went unmarked by convention — their mapping to the M-verdicts is implicit only → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
 
 ## c) NOT STARTED (deliberate non-goals of the train, verified as such)
 
@@ -133,73 +133,73 @@ messages carry them verbatim). NOT verified, and why:
 
 ## f) Next things (session-derived, harvest-ready; ranked)
 
-1. Check the CI verdict on `5dfc0ef` (`gh run view <id> --json ...`,
+1. Check the CI verdict on `5dfc0ef` (`gh run view <id> --json ...`, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    step timestamps; a cancel is not a verdict) — the train added two
    checks to a red gate.
-2. Build the moved gates: `nix build -L .#checks.x86_64-linux.format`
+2. Build the moved gates: `nix build -L .#checks.x86_64-linux.format` → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    and `.#checks.x86_64-linux.pre-commit` (closes the (b) gap).
-3. CI main-gate heal lane (standing Critical row: textagent 503 assert
+3. CI main-gate heal lane (standing Critical row: textagent 503 assert → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    fix identified-not-applied, infra-kill class re-check).
-4. Full `nix flake check` airtight green on a current head (standing
+4. Full `nix flake check` airtight green on a current head (standing → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    High row) — first fresh full proof since round-11 era.
 5. dialplan-sim: negative lane (malformed/no-XML dir → exit 2 error
    path).
-6. dialplan-sim: multi-gateway LCR ordering lane (two gateways, priority
+6. dialplan-sim: multi-gateway LCR ordering lane (two gateways, priority → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    asc asserted in the bridge string).
 7. dialplan-sim: fax lane (faxDid → public_fax transfer → rxfax).
-8. dialplan-sim: agent-DID interception lane (answerDids ahead of
+8. dialplan-sim: agent-DID interception lane (answerDids ahead of → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    didDestination).
-9. Harden the sim fixture against option-default drift (eval-lane
+9. Harden the sim fixture against option-default drift (eval-lane → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    asserting fixture == default-merged shape, or derive from a
    nixosSystem).
-10. Registry symmetry: give the operator streamToken pair its own named
+10. Registry symmetry: give the operator streamToken pair its own named → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     predicate (`atMostOneSecret`) in shared.nix next to
     exactlyOneSecret (different semantics, same one-home treatment).
-11. Sweep the other `PLACEHOLDER*` token homes (messaging bridge) for
+11. Sweep the other `PLACEHOLDER*` token homes (messaging bridge) for → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     the same five-homes duplication the FS side had — registry
     candidate if the pattern repeats.
-12. One lazy-eval lesson row in AGENTS.md covering the three probe
+12. One lazy-eval lesson row in AGENTS.md covering the three probe → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     gotchas not yet recorded (eager toJSON forcing, shallow //
     config overrides, null-interpolated lazy assertion messages).
-13. Fresh-run one more untouched VM suite from the table (e.g.
+13. Fresh-run one more untouched VM suite from the table (e.g. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     telephony-ivr) to convert a drvPath-equality proof into a fresh
     green — cheap confidence for the M05 refactor.
-14. The stale `--ivr-entry` comment in dialplan_sim.py's ivr branch
+14. The stale `--ivr-entry` comment in dialplan_sim.py's ivr branch → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (references a CLI flag that does not exist) — one-line docstring
     fix in the operator package.
-15. Consider a `checks.dialplan-sim` lane for the directory-binding
+15. Consider a `checks.dialplan-sim` lane for the directory-binding → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     token surface (xml_curl.conf.xml) — currently proven only via
     eval.nix needles + the M08 probe.
-16. Wire the drvPath A/B capture (attrNames + drvPaths JSON) as a
+16. Wire the drvPath A/B capture (attrNames + drvPaths JSON) as a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     one-command script under scripts/ for the next suite-table change.
-17. Re-point the 2026-11-07 CI-truth plan's remaining rows (M18–M20)
+17. Re-point the 2026-11-07 CI-truth plan's remaining rows (M18–M20) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     once the main gate is green — that plan is still live/unarchived
     with 152 marker findings by design.
-18. TODO row "textagent ESL presence-coverage gap" (pre-existing,
+18. TODO row "textagent ESL presence-coverage gap" (pre-existing, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     adjacent to this train's sim work — the sim could cover the ESL
     surface hermetically next).
-19. TODO row "CDR rows for CANCELLED-while-ringing calls" (pre-existing
+19. TODO row "CDR rows for CANCELLED-while-ringing calls" (pre-existing → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     live-host lane; untouched).
-20. After CI heals: tag/release decision for the train's user-visible
+20. After CI heals: tag/release decision for the train's user-visible → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     additions (flake.lib is a public-output change — minor version).
-21. ROADMAP candidate: `flake.lib` as the seed for an offline
+21. ROADMAP candidate: `flake.lib` as the seed for an offline → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     "what-would-my-dialplan-look-like" preview command in the operator
     tooling.
-22. ROADMAP candidate: table-drive the two remaining special suites
+22. ROADMAP candidate: table-drive the two remaining special suites → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (ssh/prod-boot share the sshServerModule arg — a `withSsh` row
     helper would collapse them).
 
 ## g) Questions (cannot figure out myself)
 
-1. **CI lane priority**: the train just pushed 14 commits onto a red
+1. **CI lane priority**: the train just pushed 14 commits onto a red → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    main gate. Should the NEXT session pivot to the CI heal (the
    standing Critical row), or is another lane already on it — I cannot
    tell from this session whether a sibling session owns that row.
-2. **Fixture hardening appetite**: for `checks.dialplan-sim`, is the
+2. **Fixture hardening appetite**: for `checks.dialplan-sim`, is the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    hand-mirrored-defaults fixture acceptable drift risk (documented),
    or do you want the heavier derivation from a real nixosSystem eval
    (~1-2 min eval per check run) — a tradeoff only you can weigh?
-3. **Release posture**: `flake.lib.telephony.mkFreeSwitchConfig` is a
+3. **Release posture**: `flake.lib.telephony.mkFreeSwitchConfig` is a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    new public flake output. Tag a minor release after CI goes green,
    or hold releases until the deployment-close-out row (M01 owner lane
    of the round-11 plan) lands?

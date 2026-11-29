@@ -149,7 +149,7 @@ CI red the train created itself (§d1 — read before anything else).
      Fix shape is known and small (mkForce in secrets.nix; file-form in
      fax-feed) — NOT yet executed. The next push must ride a FULL-eval
      local gate (see §e1).
-2. **N7 (M19 voicemail family) — recon only.** No MWI-specific wiring
+2. **N7 (M19 voicemail family) — recon only.** No MWI-specific wiring → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    exists anywhere in the tree (mod_voicemail defaults carry it); the
    driverInteractive fsapi probe (the real count/msgcount command
    shape), the dialplan MWI assert, and the greeting runbook recipe are
@@ -158,10 +158,10 @@ CI red the train created itself (§d1 — read before anything else).
    (/var/lib/freeswitch storage — greetings + deposited messages) —
    the backup surface for greetings is an open question the recipe
    must answer.
-3. **N13 (harvest + plan annotation + the final airtight verdict)** —
+3. **N13 (harvest + plan annotation + the final airtight verdict)** — → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    not started; it waits on the red fix (§b1) so the annotation can
    cite a green head.
-4. **Daemon-merge hygiene partially lost**: the soft-reset re-author
+4. **Daemon-merge hygiene partially lost**: the soft-reset re-author → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    of `70ab538` folded the M20 messaging code (operator.css +
    messaging.nix) into the alias-fix commit — lanes mixed in one
    authored commit; `4e8e5bb`/`15799f4` carry more singles content
@@ -170,16 +170,16 @@ CI red the train created itself (§d1 — read before anything else).
 
 ## c) NOT STARTED
 
-1. The two CI-red fixes (§b1) + the healed-head push + airtight verdict.
-2. M19's MWI probe/assert + greeting recipe + the dialplan suite run.
-3. N13 harvest, plan annotation, archive-when-annotated.
-4. CHANGELOG verdicts for M18 (theme green + passkey upstream-blocked),
+1. The two CI-red fixes (§b1) + the healed-head push + airtight verdict. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+2. M19's MWI probe/assert + greeting recipe + the dialplan suite run. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+3. N13 harvest, plan annotation, archive-when-annotated. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+4. CHANGELOG verdicts for M18 (theme green + passkey upstream-blocked), → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    M20 (media roundtrip green), N12 (2-site alias fix).
-5. Quota VM-level proof (row 58, time-boxed: maxMessages=2, fill the
+5. Quota VM-level proof (row 58, time-boxed: maxMessages=2, fill the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    box, full-prompt evidence).
-6. startupz drain probe (driverInteractive during a webphone restart).
-7. doc-counts archived-pin verdict (row 46, one paragraph).
-8. Executing the stash drop (subset-proven; owner call recorded).
+6. startupz drain probe (driverInteractive during a webphone restart). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+7. doc-counts archived-pin verdict (row 46, one paragraph). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+8. Executing the stash drop (subset-proven; owner call recorded). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
 9. Upstream follow-through on go-cqrs-lite#120 (watch → relock → the
    passkey suite's enroll leg goes green when the wire contract lands).
 
@@ -233,91 +233,91 @@ CI red the train created itself (§d1 — read before anything else).
 
 ## f) Up to 50 things next (impact-sorted; 1–13 are this train's tails)
 
-1. Fix `tests/secrets.nix:73` — mkForce the suite's own turn-secret
+1. Fix `tests/secrets.nix:73` — mkForce the suite's own turn-secret → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    file path (unblocks the CI eval step).
 2. Fix `tests/fax-feed.nix:53` — inline `gateway.webhook_secret` → the
    file form (gatewaySecretFile wiring, the messaging-suite precedent).
 3. Full-eval local gate (`nix flake check --no-build`) → push →
    airtight CI verdict over the healed head (cancel ≠ red protocol).
-4. M19 MWI probe: driverInteractive on the dialplan fixture; deposit a
+4. M19 MWI probe: driverInteractive on the dialplan fixture; deposit a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    message; discover the REAL voicemail fsapi count/msgcount shape.
-5. M19 MWI assert pinned in dialplan.nix after the voicemail-fallback
+5. M19 MWI assert pinned in dialplan.nix after the voicemail-fallback → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    leg (what an MWI endpoint reads).
-6. M19 greeting recipe: runbook subsection (*97, the storage path,
+6. M19 greeting recipe: runbook subsection (*97, the storage path, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    backups) + the state.paths coverage verdict for the greeting dir.
-7. Dialplan suite run carrying the MWI assert; M19 lane commit.
-8. N13 harvest: fold this report's §c items into TODO_LIST.
-9. N13: annotate the 08:53 plan's rows as landed; archive when every
+7. Dialplan suite run carrying the MWI assert; M19 lane commit. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+8. N13 harvest: fold this report's §c items into TODO_LIST. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+9. N13: annotate the 08:53 plan's rows as landed; archive when every → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    row carries a verdict.
-10. CHANGELOG verdict batch 2: M18 (theme green, passkey upstream-
+10. CHANGELOG verdict batch 2: M18 (theme green, passkey upstream- → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     blocked + #120), M20 (media roundtrip), N12 (2-site alias).
-11. Quota VM-level proof (time-boxed; ONE suite attempt then stop).
-12. startupz drain probe via driverInteractive during a webphone
+11. Quota VM-level proof (time-boxed; ONE suite attempt then stop). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+12. startupz drain probe via driverInteractive during a webphone → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     restart.
-13. doc-counts archived-pin verdict (pin or reject, one paragraph).
-14. Drop the reconciled stash (subset-proven; §d-verdict recorded).
-15. Watch go-cqrs-lite#120: when the wire fix lands upstream, relock
+13. doc-counts archived-pin verdict (pin or reject, one paragraph). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+14. Drop the reconciled stash (subset-proven; §d-verdict recorded). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+15. Watch go-cqrs-lite#120: when the wire fix lands upstream, relock → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (ritual-gated) and rerun the passkey suite — the enroll leg greens.
-16. Verify-live.sh livez gates (the ops-depth row remainder).
-17. Operator `/version` consumption (ops-depth row).
-18. Dashboard/paperless eval arms (ops-depth row; only on verdict flip).
-19. Post-deploy browser smoke (ops-depth row).
-20. Missed-call ring shape assert (ops-depth row).
-21. cdr-visibility row-shape assert (ops-depth row).
-22. Synthetic-DID convention doc (ops-depth row).
-23. verify-live.sh livez/startupz probe gates (report-1 item 38 tail).
-24. ESL presence-coverage gap in the textagent fixture (TODO row 45).
-25. CDR cancelled-leg live-host track (TODO row 46; owner-side host).
-26. docs-batch: the hook-strip + go-git long-form into
+16. Verify-live.sh livez gates (the ops-depth row remainder). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+17. Operator `/version` consumption (ops-depth row). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+18. Dashboard/paperless eval arms (ops-depth row; only on verdict flip). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+19. Post-deploy browser smoke (ops-depth row). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+20. Missed-call ring shape assert (ops-depth row). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+21. cdr-visibility row-shape assert (ops-depth row). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+22. Synthetic-DID convention doc (ops-depth row). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+23. verify-live.sh livez/startupz probe gates (report-1 item 38 tail). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+24. ESL presence-coverage gap in the textagent fixture (TODO row 45). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+25. CDR cancelled-leg live-host track (TODO row 46; owner-side host). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+26. docs-batch: the hook-strip + go-git long-form into → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     docs/lessons/operating.md (TODO row 52 remainder).
-27. Cross-arch eval-thrash narrative into operating.md (row 52).
-28. README BuildFlow pointer (row 52).
-29. CHANGELOG backfill entries for the hook self-heal + test-infra
+27. Cross-arch eval-thrash narrative into operating.md (row 52). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+28. README BuildFlow pointer (row 52). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+29. CHANGELOG backfill entries for the hook self-heal + test-infra → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     waves (row 52).
-30. (repo: pma) go-commit hook gating + the flake.lock exclude_pathspecs
+30. (repo: pma) go-commit hook gating + the flake.lock exclude_pathspecs → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     lever + fleet exposure sweep (TODO row 54).
-31. (repo: crush-config) the round-11 sweep lessons into the lessons
+31. (repo: crush-config) the round-11 sweep lessons into the lessons → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     file, by commit (TODO row 55).
-32. DOMAIN_LANGUAGE ritual vocabulary (row 67 — verified NOT landed).
-33. Sweep executor hunt: instrument the mystery `nix flake update`
+32. DOMAIN_LANGUAGE ritual vocabulary (row 67 — verified NOT landed). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+33. Sweep executor hunt: instrument the mystery `nix flake update` → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     executions (row 69 — verified NOT landed).
-34. Refresh the lagging inputs: flake-parts_2 (2026-09-03) +
+34. Refresh the lagging inputs: flake-parts_2 (2026-09-03) + → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     home-manager (2026-09-18) once the bot toggle flips (row 68 —
     verified NOT landed).
-35. Browser-render screenshots placement decision (owner-visual lane).
-36. E2E CI promotion gate (owner-gated; the canary run proves the
+35. Browser-render screenshots placement decision (owner-visual lane). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+36. E2E CI promotion gate (owner-gated; the canary run proves the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     dispatch path now).
-37. Branch protection + required checks (owner-gated; the red streaks
+37. Branch protection + required checks (owner-gated; the red streaks → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     keep arguing for it).
-38. ALERT_WEBHOOK secret fire-drill with a REAL secret (the canary
+38. ALERT_WEBHOOK secret fire-drill with a REAL secret (the canary → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     proves the wiring; the secret path still needs one live shot).
-39. sops-nix example host (owner-gated).
-40. /metrics consumer card (owner-gated).
-41. retentionDays facade policy option (owner-gated).
-42. Push seam scope decision + ASR provider decision (owner-gated;
+39. sops-nix example host (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+40. /metrics consumer card (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+41. retentionDays facade policy option (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+42. Push seam scope decision + ASR provider decision (owner-gated; → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     audit refresh triggers).
-43. a0c78ca history surgery (owner-gated).
-44. Stale chore/flake-update-2026-09 branch cleanup (owner-gated).
-45. flake-update bot Actions toggle (owner-gated).
-46. (repo: pma) the daemon's hook gating, fleet-wide (owner-gated).
-47. First-deployment close-out hands-on steps (owner-gated).
-48. fspbx sign-off + Sanctum PAT revocation (owner-gated).
-49. Warsaw DID + KYC window (owner-gated).
-50. Telnyx key rotation + scrub-pattern update in one action
+43. a0c78ca history surgery (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+44. Stale chore/flake-update-2026-09 branch cleanup (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+45. flake-update bot Actions toggle (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+46. (repo: pma) the daemon's hook gating, fleet-wide (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+47. First-deployment close-out hands-on steps (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+48. fspbx sign-off + Sanctum PAT revocation (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+49. Warsaw DID + KYC window (owner-gated). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+50. Telnyx key rotation + scrub-pattern update in one action → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (owner-gated).
 
 ## g) Questions for the owner
 
-1. **The CI red on the train's heads** (§d1): fix-forward NOW in this
+1. **The CI red on the train's heads** (§d1): fix-forward NOW in this → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    lane (two small fixes + the full-eval gate + push), or route to the
    sibling session (their nix-native lane is quiet ~4h; the fixes are
    in MY changed files' blast radius, so my default is fix-forward)?
-2. **The fax-feed inline secret** (§b1): move it to the
+2. **The fax-feed inline secret** (§b1): move it to the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `gatewaySecretFile` module wiring (the messaging-suite precedent,
    one more *File surface), or keep a suite-local `/etc` file read by
    the existing environment-file seam (smaller diff)? My default: the
    suite-local file — smaller, and the module wiring is unchanged.
-3. **The reconciled stash** (§c8): `stash@{0}` is proven a subset of
+3. **The reconciled stash** (§c8): `stash@{0}` is proven a subset of → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    landed d66fc3b (eval.nix line-count identical) — drop it now, or
    keep it until you eyeball `git stash show -p` yourself?
 

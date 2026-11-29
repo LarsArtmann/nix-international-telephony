@@ -172,30 +172,30 @@
     saw TWO more sweeps land unattributed (`641ccbe` pre-session,
     `88a6157` mid-ritual) — the per-process audit instrumentation
     (auditd/nix wrapper) remains the only durable fix. → open
-16. Brainstorm tier: pre-commit the CHANGELOG draft entry as a repo
+16. Brainstorm tier: pre-commit the CHANGELOG draft entry as a repo → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     convention artifact (a template block) so daemon sweeps carry
     attribution payload by default.
-17. Brainstorm tier: `nix flake update` wrapper in the devShell that
+17. Brainstorm tier: `nix flake update` wrapper in the devShell that → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     refuses tracked-input moves without a marker file present.
-18. Brainstorm tier: teach lock-doctor to emit the CHANGELOG entry
+18. Brainstorm tier: teach lock-doctor to emit the CHANGELOG entry → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     skeleton for a candidate rev pair automatically.
-19. Brainstorm tier: gate-5 clause could name the exact retry protocol
+19. Brainstorm tier: gate-5 clause could name the exact retry protocol → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (defer window, max retries) instead of prose "after load subsides".
-20. Brainstorm tier: a `checks.browser-e2e-flake-baseline` documenting
+20. Brainstorm tier: a `checks.browser-e2e-flake-baseline` documenting → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     the two recurrence data points so a third recurrence triggers a
     hardening decision instead of another exoneration.
 
 ## g) QUESTIONS (cannot be answered from this repo)
 
-1. **Deployed hosts**: does any production host still pin a
+1. **Deployed hosts**: does any production host still pin a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    pre-v2.14.0 webphone rev? If yes, it needs the Day-2 hop recipe
    before pulling this relock — deployment state is invisible from
    this tree.
-2. **Daemon policy**: is the heal pattern (heuristic commit carries the
+2. **Daemon policy**: is the heal pattern (heuristic commit carries the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    lock move, hand-authored follow-up completes attribution) the
    accepted permanent shape, or should the pma/go-commit guard work
    move up the owner queue? Three recurrences now.
-3. **Prioritization**: harden the browser theme leg now (in-suite
+3. **Prioritization**: harden the browser theme leg now (in-suite → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    retry/load-defer — suite runtime cost) versus keeping the documented
    flake-signature clause as the only defense (zero cost, occasional
    expensive exoneration)? Both defensible; it is your call.

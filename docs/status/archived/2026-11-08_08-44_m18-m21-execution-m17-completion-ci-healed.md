@@ -147,12 +147,12 @@ is one experiment from green with the root cause fully diagnosed.
    helper is DONE (see pbx-status.sh — same item), attribution
    store-sharing note verified ALREADY in operating.md (§e item closed
    as pre-existing).
-3. **M18 theme-only E2E variant — code complete, suite NOT yet run.**
+3. **M18 theme-only E2E variant — code complete, suite NOT yet run.** → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `tests/theme-e2e.nix` + a THEME_ONLY=1 gate in browser-e2e.py's
    `__main__`; wired as `legacyPackages.telephony-theme`. Eval green;
    first runtime run deliberately not launched yet (browser suites
    run SOLO and the passkey lane owns the solo window this session).
-4. **The M17/M19/M20 TODO row bookkeeping lags the deliveries** — the
+4. **The M17/M19/M20 TODO row bookkeeping lags the deliveries** — the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    sibling consolidated the swept rows into two batch rows (70 "CI
    topology batch", 71 "Passkey/test depth batch"); row 70 is now
    FULLY delivered by my M21 lane but the row is still open, and row
@@ -162,21 +162,21 @@ is one experiment from green with the root cause fully diagnosed.
 
 ## c) NOT STARTED
 
-1. **M20 messaging depth batch** (WhatsApp media in-VM arm, `.chan-mms`
+1. **M20 messaging depth batch** (WhatsApp media in-VM arm, `.chan-mms` → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    badge CSS, portal 40008 wording pin) — untouched, est. 45 min.
-2. **M19 MWI provisioning check + voicemail greeting recipe** — the
+2. **M19 MWI provisioning check + voicemail greeting recipe** — the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    remaining voicemail-family singles.
-3. **The passkey ceremony upstream issue** — the begin-vs-projection
+3. **The passkey ceremony upstream issue** — the begin-vs-projection → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    race (and/or the separate-engines design) is now WELL-evidenced for
    a verify-before-filing upstream report to webphone (journal lines,
    users_view probes, the verify-200/begin-503 pair). Not filed.
-4. **M21 canary.yml first live firing** — the workflow is pushed but
+4. **M21 canary.yml first live firing** — the workflow is pushed but → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    only Monday 04:17 UTC (or a manual dispatch) proves the plumbing.
-5. **Row 70/71 TODO bookkeeping + CHANGELOG verdict entries** for this
+5. **Row 70/71 TODO bookkeeping + CHANGELOG verdict entries** for this → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    session's deliveries.
-6. **The theme-only and passkey suites' first GREEN runs** (code
+6. **The theme-only and passkey suites' first GREEN runs** (code → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    complete, runtime proof pending).
-7. **`checks.doc-counts` archived-counts pin** (report-1 item 46,
+7. **`checks.doc-counts` archived-counts pin** (report-1 item 46, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    still unevaluated).
 
 ## d) TOTALLY FUCKED UP
@@ -260,124 +260,124 @@ is one experiment from green with the root cause fully diagnosed.
 
 Ranked: impact/effort, execution-order. Agent-executable unless marked.
 
-1. Passkey suite run 7: add the post-mint `webphone.service` restart
+1. Passkey suite run 7: add the post-mint `webphone.service` restart → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    (+ healthz wait) before the browser phase; expect begin to find the
    user after boot replay. This closes M18's E2E.
-2. If run 7 greens: commit + push the passkey lane (held behind the
+2. If run 7 greens: commit + push the passkey lane (held behind the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    eval red — see 4).
-3. If run 7 stays red: capture the journal again; if begin STILL
+3. If run 7 stays red: capture the journal again; if begin STILL → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    user_not_found after a full boot replay, file the upstream issue
    (webphone: enroll begin cannot see CLI-registered users across
    engine restarts) with the full evidence chain.
-4. Coordinate the eval-red handoff: the sibling's refactor lane owns
+4. Coordinate the eval-red handoff: the sibling's refactor lane owns → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    the `ringGroupDidToplevel` fix; when their fix lands and
    telephony-eval greens, push `d66fc3b` and watch CI.
-5. Run the theme-only suite solo (`legacyPackages.telephony-theme`) —
+5. Run the theme-only suite solo (`legacyPackages.telephony-theme`) — → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    code complete, needs its one green.
-6. M20a: WhatsApp media in-VM arm (tests/messaging.nix) — the media
+6. M20a: WhatsApp media in-VM arm (tests/messaging.nix) — the media → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    download path asserted in-VM.
-7. M20b: `.chan-mms` badge CSS in operator.css (visual + suite).
-8. M20c: portal 40008 wording pin (replace the catch-all self-
+7. M20b: `.chan-mms` badge CSS in operator.css (visual + suite). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+8. M20c: portal 40008 wording pin (replace the catch-all self- → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    description assert in the stdlib suite).
-9. M20 suite + gates + one hand-authored commit.
-10. M19b: MWI provisioning check — probe the real fsapi command in a
+9. M20 suite + gates + one hand-authored commit. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+10. M19b: MWI provisioning check — probe the real fsapi command in a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     driverInteractive session (voicemail count/msgcount shape), then
     assert it in dialplan.nix after the voicemail fallback.
-11. M19c: voicemail greeting recipe — runbook subsection: *97 records
+11. M19c: voicemail greeting recipe — runbook subsection: *97 records → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     greetings per box, where the files land (storage dir), which
     state.paths entry backs them; verify the path exists in a VM probe.
 12. Rewrite TODO row 70 (CI topology) as DELIVERED → delete the row
     (done work is deleted, never struck).
-13. Rewrite TODO row 71: remove the delivered sub-items (theme-only
+13. Rewrite TODO row 71: remove the delivered sub-items (theme-only → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     E2E, passkey ceremony E2E, secrets.md note, CHANGEME prep verified
     existing, enroll wrapper verified upstream, store-sharing note
     verified pre-existing, quota option landed) — leave MWI + greeting
     - whatever remains as bounded rows.
-14. CHANGELOG: Fixed/Added entries for the CI serialization fix (with
+14. CHANGELOG: Fixed/Added entries for the CI serialization fix (with → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     the runner-starvation root cause), the demo-wallclock smoke, the
     M21 batch, the provider stamps, the quota option.
-15. CHANGELOG: the airtight-green verdicts (five runs, heads named)
+15. CHANGELOG: the airtight-green verdicts (five runs, heads named) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     close the M01/M04 CI verdict claims.
-16. AGENTS.md: the ExecStart property-object lesson (`systemctl show
+16. AGENTS.md: the ExecStart property-object lesson (`systemctl show → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     -p ExecStart --value` prints `{ path=… ; argv[]=… }` — cut field
     1 and you exec `{`) — one line in the process/hard-won section.
-17. AGENTS.md: the pipes-mask-rc rule is in vm-testing.md — add the
+17. AGENTS.md: the pipes-mask-rc rule is in vm-testing.md — add the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     AGENTS one-liner pointing at it (one home, pointer only).
-18. AGENTS.md: the RTC-as-UTC lesson (guest reads RTC base as UTC;
+18. AGENTS.md: the RTC-as-UTC lesson (guest reads RTC base as UTC; → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     Berlin = UTC+1) — one line in the vm-testing pointer cluster.
-19. runbook: the passkey enrollment recipe gains the restart/projection
+19. runbook: the passkey enrollment recipe gains the restart/projection → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     note (whatever run 7 proves) beside the path= extraction fix.
-20. runbook: the E2E runner user unit section gains the theme-only and
+20. runbook: the E2E runner user unit section gains the theme-only and → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     passkey lane names (already listed — verify the names match the
     final flake attrs).
-21. File the webphone upstream issue for the begin/projection (or
+21. File the webphone upstream issue for the begin/projection (or → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     cross-engine) enrollment race — verify-before-filing: reproduce
     minimally, cite journal + users_view evidence (blocked on run
     7's classification).
-22. Re-run `checks.doc-counts` after the sibling's test-count drift
+22. Re-run `checks.doc-counts` after the sibling's test-count drift → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (their 54-file sweep touched tests/) — run doc_counts, bump the
     AGENTS/FEATURES claims if moved.
-23. Scrub-check the session's new files (`scripts/pbx-status.sh`,
+23. Scrub-check the session's new files (`scripts/pbx-status.sh`, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     tests/passkey-e2e.py) against the scrub patterns — gitleaks
     passed at commit time, but the daemon swept intermediates.
-24. Evaluate: does `checks.doc-counts` need the archived-counts pin
+24. Evaluate: does `checks.doc-counts` need the archived-counts pin → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (69/10)? (carried from report-1; still unevaluated).
-25. Canary first firing: `gh workflow run canary.yml` (workflow_
+25. Canary first firing: `gh workflow run canary.yml` (workflow_ → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     dispatch) to prove the plumbing before Monday's schedule.
-26. After the sibling's eval fix: full `nix flake check` locally once
+26. After the sibling's eval fix: full `nix flake check` locally once → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (the serialization lesson applies locally too — consider
     `nix run .#check-vm` for the VM phase).
-27. Attribution store-sharing note: already in operating.md — close
+27. Attribution store-sharing note: already in operating.md — close → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     any TODO fragment pointing at it (grep for stale pointers).
-28. The deep-dive render screenshots (in /tmp/render/) — if the
+28. The deep-dive render screenshots (in /tmp/render/) — if the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     owner wants durable evidence, copy into docs/research/ renders/
     (owner-visual lane; the inspection verdict is recorded here).
-29. M19: post-deploy smoke recipe cites `scripts/pbx-status.sh` —
+29. M19: post-deploy smoke recipe cites `scripts/pbx-status.sh` — → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     smoke-test the script against a running VM once (it degrades to
     dashes offline by design; verify the degradation path).
-30. The `env: '{'` bug class generalizes: grep the repo's docs for
+30. The `env: '{'` bug class generalizes: grep the repo's docs for → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     other `systemctl show -p ExecStart` extraction recipes and fix
     them all the same way (deploy.md? monitoring?).
-31. Consider upstreaming the `path=` extraction fix to the webphone
+31. Consider upstreaming the `path=` extraction fix to the webphone → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     runbook (their AGENTS/docs carry the CLI recipe too).
-32. Voice-agent lane (sibling's): re-run doc_counts and bump claims
+32. Voice-agent lane (sibling's): re-run doc_counts and bump claims → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     if their test additions moved the count (report-1 item 41,
     still open).
-33. README.md stale-singular-gateway grep (report-1 item 49, still
+33. README.md stale-singular-gateway grep (report-1 item 49, still → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     open): `grep -rn "gateway\." README.md` and fix leftovers.
-34. scripts/ ruff sweep (standing Low row, report-1 item 35).
-35. buildflow doctor note: record the PATH-dependence finding in the
+34. scripts/ ruff sweep (standing Low row, report-1 item 35). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+35. buildflow doctor note: record the PATH-dependence finding in the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     AGENTS BuildFlow paragraph (one clause; the finding is in this
     report's context).
-36. Probe `/startupz` during the webphone shutdown drain (report-1
+36. Probe `/startupz` during the webphone shutdown drain (report-1 → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     item 38) — cheap VM probe via driverInteractive.
-37. Suite-side port-poll helper dedup (report-1 item 39): wait-for-8080
+37. Suite-side port-poll helper dedup (report-1 item 39): wait-for-8080 → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     into tests/common.nix.
-38. Bridge 503 retry-semantics doc in the ops-runbook messaging
+38. Bridge 503 retry-semantics doc in the ops-runbook messaging → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     section (report-1 item 40).
-39. lock-doctor `--target-rev` runbook wiring (report-1 item 37).
-40. Runbook BuildFlow invariants row (`--max-time` cap note; report-1
+39. lock-doctor `--target-rev` runbook wiring (report-1 item 37). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+40. Runbook BuildFlow invariants row (`--max-time` cap note; report-1 → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     item 36).
-41. Render-inventory: the webphone-audit refresh trigger (report-1
+41. Render-inventory: the webphone-audit refresh trigger (report-1 → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     item 42's owner gate) — the audit doc says refresh on next
     webphone release tag; `36f0c6f4` may qualify (owner call).
-42. The M21 `--system` sentinel could ALSO assert x86 (currently only
+42. The M21 `--system` sentinel could ALSO assert x86 (currently only → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     aarch64 is sentinel'd) — symmetric guard, one line.
-43. ci.yml: the notify-failure job could carry a run-url to the
+43. ci.yml: the notify-failure job could carry a run-url to the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     canary's notification for diffability (minor).
-44. tests/passkey.nix: the driverInteractive probes created several
+44. tests/passkey.nix: the driverInteractive probes created several → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     /tmp/probe-*.py files — if any is worth keeping as a harness,
     salvage per the keep-diagnostic-harnesses-in-repo rule (else
     they die in /tmp as the lesson warns).
-45. Demo-wallclock: the FS-log timestamp format assert (a Berlin
+45. Demo-wallclock: the FS-log timestamp format assert (a Berlin → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     rendered-timestamp grep in freeswitch.log) would pin the FS-side
     RENDERING, not just the zone query — one more assert if wanted.
-46. The quota option: VM-level proof (set maxMessages=2 in a suite,
+46. The quota option: VM-level proof (set maxMessages=2 in a suite, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     fill the box, hear the full prompt) — the eval arm proves the
     render, not the runtime behavior (time-boxed: one suite).
-47. M18's enroll-wrapper unit: verified upstream (5 island tests) —
+47. M18's enroll-wrapper unit: verified upstream (5 island tests) — → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     record the verification in the row rewrite (13), no new test.
-48. Owner-lane reminders batch (unchanged): Sanctum PAT revocation,
+48. Owner-lane reminders batch (unchanged): Sanctum PAT revocation, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     Telnyx key rotation, Warsaw DID/KYC, flake-update bot Actions
     toggle, ALERT_WEBHOOK secret for the canary to actually post.
 49. The foreign stash entry (`stash@{0}` WIP on 41ec5c5, popped copy
@@ -389,21 +389,21 @@ Ranked: impact/effort, execution-order. Agent-executable unless marked.
 
 ## g) Questions I cannot answer myself
 
-1. **The sibling's eval-red (`ringGroupDidToplevel` on their nix-native
+1. **The sibling's eval-red (`ringGroupDidToplevel` on their nix-native → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    refactor head): is their lane actively fixing it right now, and do
    you want me to fix it myself if their session went quiet?** My
    clean-tree attribution proves the red is theirs (my quota arm is
    additive), but two sessions owning one red is how yesterday's
    clobber wars started. A one-line "theirs" or "yours" decision
    unblocks my pushes (currently held at `d66fc3b`).
-2. **Passkey begin-after-restart (run 7's design): if the boot replay
+2. **Passkey begin-after-restart (run 7's design): if the boot replay → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    ALSO answers user_not_found, do you want the upstream issue filed
    with the full evidence chain (journal + users_view probes + the
    verify-200/begin-503 pair), or is the CLI-mint flow considered
    owner-only enough that a runbook workaround suffices?** Filing
    upstream follows the verify-before-filing gates; I have the
    evidence, I don't have the appetite decision.
-3. **The demo-wallclock + passkey suites are on-demand lanes (matching
+3. **The demo-wallclock + passkey suites are on-demand lanes (matching → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    the browser E2E precedent) — do you want a weekly scheduled CI
    dispatch that runs BOTH (plus the theme lane) as a "browser/VM
    extras" workflow, accepting the ~40–60 min of runner minutes per

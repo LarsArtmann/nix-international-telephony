@@ -114,43 +114,43 @@ session's only honest deficiency, and it was self-caught in this review.
 
 ## f) NEXT (session-scoped, honestly bounded — not padded to 50)
 
-1. Run `nix build -L .#telephony-passkey` at the new pin — close the
+1. Run `nix build -L .#telephony-passkey` at the new pin — close the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    §b gap with a real verdict (chromium closure, runs solo).
-2. Add a `--passkey-e2e` flag to `scripts/relock-ladder.sh` + a
+2. Add a `--passkey-e2e` flag to `scripts/relock-ladder.sh` + a → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    gate-4/gate-5 row naming `telephony-passkey` in the runbook.
-3. Encode the selector old↔new comparison rule (all three file types)
+3. Encode the selector old↔new comparison rule (all three file types) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    into the gate-5 clause step 3.
-4. pbx-lens relock ritual (+3 commits) with its own gate-0/ladder.
-5. go-nix-helpers sibling-input refresh (118 behind).
-6. Push `1403650` (owner or daemon lane — see §g Q1).
-7. On the next webphone release tag: refresh
+4. pbx-lens relock ritual (+3 commits) with its own gate-0/ladder. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+5. go-nix-helpers sibling-input refresh (118 behind). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+6. Push `1403650` (owner or daemon lane — see §g Q1). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
+7. On the next webphone release tag: refresh → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `docs/research/2026-11-14_webphone-deep-dive.html` (78/100-era
    rules; check whether the stale-agent fix and audio unlock change any
    capability rows).
-8. Triage upstream's new `scripts/check-catalog-contract.py` (164
+8. Triage upstream's new `scripts/check-catalog-contract.py` (164 → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    lines, CI wiring commit `2a46a9c6`): does OUR catalog exporter need
    the same frontmatter-contract validation to stay hub-clean?
-9. Check whether upstream `internal/server/platform/metrics.go` (+16)
+9. Check whether upstream `internal/server/platform/metrics.go` (+16) → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    grew metric keys this stack's `webphone.metrics.islandBeacon` /
    scrape arm should consume.
-10. Verify the login-page CSP `report-uri`/`report-to` tail does not
+10. Verify the login-page CSP `report-uri`/`report-to` tail does not → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     affect the theme FOUC slice on the NEXT markup delta (add to the
     gate-5 mental list; the full browser E2E this session was green).
-11. Owner decision replay (from the standing audit, unchanged this
+11. Owner decision replay (from the standing audit, unchanged this → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     session): ASR "local or none", Kith machine token, G1 whispercpp
     flip.
 
 ## g) QUESTIONS FOR THE OWNER (cannot be answered from this tree)
 
-1. **Push authority:** should I push `1403650` to origin now, or leave
+1. **Push authority:** should I push `1403650` to origin now, or leave → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    the push to the daemon's next pass? (I never push unprompted; but
    until it lands, Forgejo-mirror consumers — including the catalog
    hub — cannot see the new pin.)
-2. **The webphone repo's uncommitted lane** (`M CHANGELOG.md`,
+2. **The webphone repo's uncommitted lane** (`M CHANGELOG.md`, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `TODO_LIST.md`, `nix/checks.nix` at `3c775147`): an active sibling
    session's WIP or abandoned? This decides whether that checkout may
    be fast-forwarded to `b0f53e53` or must be left alone.
-3. **Passkey suite as standing ritual cost:** adding
+3. **Passkey suite as standing ritual cost:** adding → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `telephony-passkey` to every relock ladder means a chromium-closure
    build per ritual — pay it on every auth-adjacent relock (my
    recommendation), or only when the clause's seam scan hits?

@@ -168,10 +168,10 @@ access-render eval arms) are routed in TODO_LIST.
 
 | Item                                  | What remains                                                                                                                                                                                                                                                                 |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pin verification of the morning sweep | Complete on the local tier (builds, contracts, full suite). NOT done: upstream CI verdicts (`gh run view` tier), and the browser E2E lane for the 2.14.0 markup delta (static selector pre-check passed instead). The runbook's gate-5 browser lane is the honest remainder. |
-| webphone audit finding evidence       | Finding 1 (oauth2 twin) graded but the option-by-option parity diff is routed, not done. Finding 4 (CRM) rests on the live repo's reachability monitor + comments; the CRM's actual API surface vs webphone's crm lane expectations is unverified.                           |
-| Session-start ritual                  | git status + nix lanes done; `git stash list` skipped (rule requires it when attribution runs were planned).                                                                                                                                                                 |
-| Memory swap                           | AGENTS.md webphone-audit paragraph replaced; two historical facts from the old paragraph dropped without an explicit obsolete-declaration.                                                                                                                                   |
+| Pin verification of the morning sweep | Complete on the local tier (builds, contracts, full suite). NOT done: upstream CI verdicts (`gh run view` tier), and the browser E2E lane for the 2.14.0 markup delta (static selector pre-check passed instead). The runbook's gate-5 browser lane is the honest remainder. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
+| webphone audit finding evidence       | Finding 1 (oauth2 twin) graded but the option-by-option parity diff is routed, not done. Finding 4 (CRM) rests on the live repo's reachability monitor + comments; the CRM's actual API surface vs webphone's crm lane expectations is unverified. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
+| Session-start ritual                  | git status + nix lanes done; `git stash list` skipped (rule requires it when attribution runs were planned). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
+| Memory swap                           | AGENTS.md webphone-audit paragraph replaced; two historical facts from the old paragraph dropped without an explicit obsolete-declaration. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close" |
 
 ## c) NOT STARTED (noticed this session, deliberately not touched)
 
@@ -216,17 +216,17 @@ access-render eval arms) are routed in TODO_LIST.
 
 Already routed to TODO_LIST this session (rows exist):
 
-1. [routed] pbx-lens source-access render beyond `cdrFile` (webhook ro-bind,
+1. [routed] pbx-lens source-access render beyond `cdrFile` (webhook ro-bind, → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    recordings group) — live host hand-wires them today.
-2. [routed] pbx-lens freshness/alert arm over `/api/ops`
+2. [routed] pbx-lens freshness/alert arm over `/api/ops` → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `last_pass_age_seconds` + enable `monitoring.scrape.enable` somewhere.
-3. [routed] webphone oauth2 facade parity diff — consolidate or document
+3. [routed] webphone oauth2 facade parity diff — consolidate or document → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    the deliberate fork.
-4. [routed] flight recorder on demo host + prod comment + runbook fetch
+4. [routed] flight recorder on demo host + prod comment + runbook fetch → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    recipe (`debug.flightrecorder.enable`).
-5. [routed] pbx-lens `refresh` backfill runbook recipe + purge
+5. [routed] pbx-lens `refresh` backfill runbook recipe + purge → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    `retention.dryRun` passthrough.
-6. [routed] ringhook shim contract lock against upstream wire fixtures.
+6. [routed] ringhook shim contract lock against upstream wire fixtures. → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
 
 Unrouted this session (found/forgotten/deferred — harvest candidates):
 
@@ -245,26 +245,26 @@ Unrouted this session (found/forgotten/deferred — harvest candidates):
 12. [unrouted→TODO] Fix the two AGENTS.md memory-swap drops (ssoerror E2E
     closeout note, OIDC runbook recipe pointer) — or declare them
     obsolete via the superseded report.
-13. [unrouted, owner] ASR decision: whispercpp local vs none (the
+13. [unrouted, owner] ASR decision: whispercpp local vs none (the → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     2026-10-01-era gate; whispercpp changes the question).
-14. [unrouted, owner] CRM decision: does Kith expose what webphone's crm
+14. [unrouted, owner] CRM decision: does Kith expose what webphone's crm → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     lane expects? If yes, facade sketch exists in FEATURES.md.
-15. [unrouted, owner] Push the 7 ahead commits (or let the daemon lane
+15. [unrouted, owner] Push the 7 ahead commits (or let the daemon lane → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     decide) — origin is 7 behind local main.
-16. [unrouted, process] Make the un-piped-exit-capture habit structural
+16. [unrouted, process] Make the un-piped-exit-capture habit structural → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     (wrapper or rc-convention) — see e#1.
-17. [unrouted, process] Add "tier-name the verdict" to the runbook's
+17. [unrouted, process] Add "tier-name the verdict" to the runbook's → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     verdict-writing rule (suite-green vs origin).
-18. [unrouted, watch] The sweep-eat recurrence: 85e0403 re-ate a HEALED
+18. [unrouted, watch] The sweep-eat recurrence: 85e0403 re-ate a HEALED → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     marker correction — the executor hunt (standing TODO) just got a
     fresh data point; include it in the incident note when that row is
     worked.
-19. [ROADMAP fuel] Webphone admin surface / line switcher / reports
+19. [ROADMAP fuel] Webphone admin surface / line switcher / reports → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     budget: all N/A today; revisit triggers live in the audit matrix.
-20. [ROADMAP fuel] Upstream `apps.ui-track` (prod UI-capture loop) could
+20. [ROADMAP fuel] Upstream `apps.ui-track` (prod UI-capture loop) could → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     cheapen this repo's manual browser-E2E lane — worth one experiment
     when the browser lane is next touched.
-21. [ROADMAP fuel] Lens `smoke` verb as a VM-suite boot canary (audit
+21. [ROADMAP fuel] Lens `smoke` verb as a VM-suite boot canary (audit → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     finding 4's second half).
 
 (21 items, not 50: everything else I noticed is already in the routed
@@ -273,16 +273,16 @@ two reports.)
 
 ## g) Questions I cannot figure out myself
 
-1. **ASR:** is caller-audio transcription wanted at all — and if yes, is
+1. **ASR:** is caller-audio transcription wanted at all — and if yes, is → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    LOCAL (whispercpp, no audio egress, no per-minute cost) acceptable, or
    is cloud quality required? This gates the longest-open audit finding
    (since 2026-10-01) and now has a genuinely new option shape.
-2. **oauth2 twin:** when the parity diff runs, is the preferred end-state
+2. **oauth2 twin:** when the parity diff runs, is the preferred end-state → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    CONSOLIDATION onto upstream's typed seam (retiring this stack's
    facade) — or keeping the local facade as the deliberate richer
    surface (users-map + passwordFiles lifeline) and documenting the fork?
    That is an architecture-ownership call, not a diff output.
-3. **Sweep executor:** this morning's sweep re-ate a previously healed
+3. **Sweep executor:** this morning's sweep re-ate a previously healed → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    archive marker (recurrence of the 2026-11-10 class) and relocked both
    tracked inputs unattributed. Instrumentation (auditd or a nix wrapper)
    is an owner-lane decision — do you want it now, ahead of the next

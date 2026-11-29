@@ -94,21 +94,21 @@ count was re-verified against HEAD. §g has three owner-only questions.
 
 ## c) NOT STARTED
 
-1. **Upstream nixpkgs freeswitch lane** (CPUSchedulingPolicy as
+1. **Upstream nixpkgs freeswitch lane** (CPUSchedulingPolicy as → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    mkDefault/option + a config-dir knob to retire our ExecStart
    mirror): owner-gated TODO row exists with the verify-before-filing
    gate named; zero work done.
-2. **Inert-pattern sweep over the OTHER suites** — one grep
+2. **Inert-pattern sweep over the OTHER suites** — one grep → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    (`fileSystems`/`grub` overrides in `tests/` beyond the six audited
    files) never ran; if another suite carries a framework-priority-10
    override it is silently inert the same way.
-3. **The precedence probe as a checked-in repo tool** (scripts/ +
+3. **The precedence probe as a checked-in repo tool** (scripts/ + → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    self-test, the markers_check pattern): currently the recipe lives as
    prose in the audit doc and a /tmp file.
 4. **Annotation of the 15:45 report's resolved items** (its §b1
    secrets.nix fix and §f1/f2 fax-feed items landed earlier today) with
    routed resolution markers — prior train's tail, untouched here.
-5. **A grep-gate for the decorative-force smell** (new `mkForce` without
+5. **A grep-gate for the decorative-force smell** (new `mkForce` without → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    an adjacent why-comment) — considered, judged likely
    over-engineering, not built; recorded as WORTH CONSIDERING in §f.
 
@@ -245,19 +245,19 @@ count was re-verified against HEAD. §g has three owner-only questions.
 29. Keep the audit doc's "standing rule" paragraph in sync with AGENTS
     (one home per fact; AGENTS carries the rule, the audit carries the
     narrative — verify no drift next docs pass) → open
-30. Everything else observed this session was gate-clean; no further
+30. Everything else observed this session was gate-clean; no further → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
     tails. (Honest cap below 50 — padding a next-list is how stale
     rows are born.)
 
 ## g) Questions for the owner (owner-only, ≤3)
 
-1. **Upstream filing:** proceed with the nixpkgs freeswitch issue/PR
+1. **Upstream filing:** proceed with the nixpkgs freeswitch issue/PR → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    (CPUSchedulingPolicy as mkDefault or an option; a config-dir knob to
    retire our ExecStart mirror) after verify-before-filing — or keep it
    documented-only?
-2. **History:** the audit rides 9 daemon heuristic commits (unpushed).
+2. **History:** the audit rides 9 daemon heuristic commits (unpushed). → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    Re-author into one hand-authored commit (`git reset --soft`, race
    per the 2026-10-05 lesson) — or let heuristic history stand?
-3. **Stash@{0}** (`WIP on main: 41ec5c5`, daemon-era "3 changed
+3. **Stash@{0}** (`WIP on main: 41ec5c5`, daemon-era "3 changed → routed 2026-11-29 — pre-review snapshot, not re-verified by the round-2 code review; owned by TODO_LIST row "Pre-review status snapshots: re-verify, then close"
    file(s)", predates this session): run the subset-of-landed proof and
    drop it, or keep it for your own review?

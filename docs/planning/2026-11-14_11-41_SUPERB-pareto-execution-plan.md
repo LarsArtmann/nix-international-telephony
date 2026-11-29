@@ -6,7 +6,7 @@
 > (M20/M30, owner applies), 2 half-done with the halves only hands can
 > do (M02 secret+drill, M08 probe-call), M17 probe-done/token-owner,
 > M16 facade-dark/G1-owner. The owner packet:
-> `docs/status/2026-11-14_13-28_SUPERB-backlog-executed-owner-packet.md`.
+> `docs/status/archived/2026-11-14_13-28_SUPERB-backlog-executed-owner-packet.md`.
 > TODO_LIST.md is the living remainder (owner-gated rows only).
 
 **Trigger:** owner directive (2026-11-14): rank the ENTIRE open backlog by
