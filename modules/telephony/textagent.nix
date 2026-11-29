@@ -133,9 +133,6 @@ in
         TEXTAGENT_WEBHOOK_LOG = "${messagingRoDir}/inbound.jsonl";
         TEXTAGENT_BRIDGE_URL = "http://127.0.0.1:${toString cfg.messaging.port}";
         TEXTAGENT_OWN_DID = if cfg.messaging.did != null then cfg.messaging.did else "";
-        ESL_HOST = "127.0.0.1";
-        ESL_PORT = "8021";
-        ESL_PASSWORD = lib.mkIf (cfg.eventSocketPasswordFile == null) cfg.eventSocketPassword;
       }
       // (lib.optionalAttrs transcriptsAvailable {
         TEXTAGENT_TRANSCRIPTS_DIR = transcriptsDir;

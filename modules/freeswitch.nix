@@ -23,9 +23,10 @@
   #   <number> = { members = [ "1000" ... ]; timeoutSec; voicemailMember; }
   ringGroups ? { },
   # ITSP trunks keyed by gateway name:
-  #   itsp = { proxy, realm, username, password, register, priority,
-  #            allowedCidrs, callerIdNumber, did, didDestination,
-  #            dialPrefix, fromUser, fromDomain }
+  #   itsp = { proxy, realm, username, password, register, retrySeconds,
+  #            priority, allowedCidrs, callerIdNumber, dialPrefix, did,
+  #            didDestination, fromUser, fromDomain, gwAuthAcl,
+  #            inviteIdentityHeader, extraInviteHeaders, faxDid }
   # Outbound calls try gateways in ascending priority (least-cost routing).
   gateways ? { },
   # Port of a dedicated outbound sofia profile ("trunk") hosting every
@@ -397,7 +398,7 @@ let
       </extension>
     '';
 
-  # Menu definitions for the `menu` application (see ivrEntry). Keys are
+  # Menu definitions for the `ivr` application (see ivrEntry). Keys are
   # plain digits (plus `*`); multi-digit keys end on # or the
   # inter-digit timeout, matching the documented option semantics.
   ivrConfXml = concatStrings (

@@ -10,6 +10,10 @@
 let
   cfg = config.services.telephony;
 
+  # Derived values with one home (the webphone listener follows
+  # services.webphone.settings.addr); option defaults read them from here.
+  shared = import ./shared.nix { inherit config lib; };
+
   soundsPkg = pkgs.callPackage ../../packages/sounds.nix { };
 
   digitString = lib.types.strMatching "^[0-9]+$";
@@ -634,7 +638,8 @@ in
 
     directory.bridge.webphoneUrl = lib.mkOption {
       type = lib.types.str;
-      default = "http://127.0.0.1:8080";
+      default = shared.webphoneUpstream;
+      defaultText = lib.literalExpression "http://127.0.0.1:<port from services.webphone.settings.addr>";
       example = "http://127.0.0.1:8080";
       description = ''
         Base URL of the webphone instance the bridge queries (its
@@ -1402,7 +1407,7 @@ in
 
       lensUrl = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
-        default = "http://127.0.0.1:8300";
+        default = "http://${cfg.pbx-lens.address}";
         description = ''
           Loopback pbx-lens base URL for call-history context in the
           draft prompt (the contact's recent calls). null disables
@@ -1506,7 +1511,7 @@ in
 
     fax.feed.webphoneUrl = lib.mkOption {
       type = lib.types.str;
-      default = "http://127.0.0.1:8080";
+      default = shared.webphoneUpstream;
       description = "Base URL of the webphone service receiving the hooks.";
     };
 
@@ -1721,7 +1726,7 @@ in
 
     messaging.webphoneUrl = lib.mkOption {
       type = lib.types.str;
-      default = "http://127.0.0.1:8080";
+      default = shared.webphoneUpstream;
       description = "Base URL of the webphone service receiving forwarded messages.";
     };
 
@@ -1862,7 +1867,7 @@ in
 
     ringhook.webphoneUrl = lib.mkOption {
       type = lib.types.str;
-      default = "http://127.0.0.1:8080";
+      default = shared.webphoneUpstream;
       description = "Base URL of the webphone service receiving the forwarded ring facts (/hooks/ring).";
     };
 

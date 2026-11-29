@@ -78,10 +78,7 @@ in
       ++ lib.optionals cfg.recording.enable [ "telephony-recordings-dir.service" ];
       wants = [ "network-online.target" ];
       wantedBy = [ "multi-user.target" ];
-      environment = {
-        ESL_HOST = "127.0.0.1";
-        ESL_PORT = "8021";
-        ESL_PASSWORD = lib.mkIf (cfg.eventSocketPasswordFile == null) cfg.eventSocketPassword;
+      environment = shared.eslEnv // {
         GEMINI_API_BASE = cfg.agent.geminiApiBase;
         GEMINI_LLM_MODEL = cfg.agent.llmModel;
         GEMINI_TTS_MODEL = cfg.agent.ttsModel;

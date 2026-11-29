@@ -561,7 +561,7 @@ in
         [
           {
             job_name = "webphone";
-            targets = [ (config.services.webphone.settings.addr or "127.0.0.1:8080") ];
+            targets = [ shared.webphoneAddress ];
             metrics_path = "/metrics";
           }
         ];

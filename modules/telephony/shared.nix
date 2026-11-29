@@ -211,10 +211,20 @@ let
     else
       lib.escapeShellArg cfg.eventSocketPassword;
 
+  # The event-socket listener as the voice agent and the text agent see
+  # it: host, port and the inline password (the *File variant rides the
+  # unit's LoadCredential instead). Both units used to spell this trio.
+  eslEnv = {
+    ESL_HOST = "127.0.0.1";
+    ESL_PORT = "8021";
+    ESL_PASSWORD = lib.mkIf (cfg.eventSocketPasswordFile == null) cfg.eventSocketPassword;
+  };
+
   # The webphone listener as nginx, the health check and the metrics
   # scrape see it: the port follows services.webphone.settings.addr, so an
   # operator override keeps working everywhere at once.
-  webphonePort = lib.last (lib.splitString ":" config.services.webphone.settings.addr);
+  webphoneAddress = config.services.webphone.settings.addr;
+  webphonePort = lib.last (lib.splitString ":" webphoneAddress);
   webphoneUpstream = "http://127.0.0.1:${webphonePort}";
 
   # sofia's Secure-WebSocket listener for the browser: the generator
@@ -250,8 +260,11 @@ in
     webphoneIdentityOn
     webphoneRelyingParty
     # One home each for the facts several wiring parts consume: the ESL
-    # password shell word, the webphone upstream and the sofia wss pair.
+    # password shell word, the webphone upstream, the sofia wss pair and
+    # the event-socket environment.
     eventSocketPasswordShellArg
+    eslEnv
+    webphoneAddress
     webphonePort
     webphoneUpstream
     wssBindAddress
