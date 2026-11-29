@@ -20,6 +20,7 @@ let
     oneshotHardening
     operatorPort
     nginxScannerLog
+    turnPlainPort
     webphoneOAuth2
     webphonePasskey
     webphoneIdentityOn
@@ -57,7 +58,7 @@ let
   tlsCert = if cfg.tls.mode == "manual" then cfg.tls.certificate else "${tlsDir}/cert.pem";
   tlsKey = if cfg.tls.mode == "manual" then cfg.tls.key else "${tlsDir}/key.pem";
 
-  turnServer = "${cfg.domain}:3478";
+  turnServer = "${cfg.domain}:${toString turnPlainPort}";
 
   # The go-health dashboard location body (mounted at BOTH "= /health" and
   # "/health/" — the exact match is required because the prefix pattern
@@ -143,37 +144,43 @@ let
   # The env file carries content only when at least one file-sourced
   # secret exists — an empty EnvironmentFile is pointless (and would
   # fail the render's umask dance for nothing).
-  webphoneEnvNeeded =
-    (cfg.turn.enable && cfg.turn.authSecretFile != null)
-    || (cfg.webphone.crm.enable && cfg.webphone.crm.tokenFile != null)
-    || (cfg.webphone.push.ntfy.tokenFile != null)
-    || (cfg.webphone.asr.tokenFile != null);
+  # Every file-sourced secret as ONE row: the same table decides
+  # whether the env file is rendered and what it contains, so a secret
+  # added here can never be missing from the render (or the reverse).
+  webphoneEnvRows = lib.filter (row: row.condition && row.file != null) [
+    {
+      condition = cfg.turn.enable;
+      variable = "WEBPHONE_TURN_REST__SECRET";
+      file = cfg.turn.authSecretFile;
+    }
+    {
+      condition = cfg.webphone.crm.enable;
+      variable = "WEBPHONE_CRM__TOKEN";
+      file = cfg.webphone.crm.tokenFile;
+    }
+    {
+      condition = true;
+      variable = "WEBPHONE_PUSH__NTFY__TOKEN";
+      file = cfg.webphone.push.ntfy.tokenFile;
+    }
+    {
+      condition = true;
+      variable = "WEBPHONE_ASR__TOKEN";
+      file = cfg.webphone.asr.tokenFile;
+    }
+  ];
+  webphoneEnvNeeded = webphoneEnvRows != [ ];
 
   renderWebphoneEnv = pkgs.writeShellScript "telephony-webphone-env" ''
     set -eu
     ${pkgs.coreutils}/bin/mkdir -p /var/lib/telephony
     umask 077
     : > ${webphoneEnvFile}.tmp
-    ${lib.optionalString (cfg.turn.enable && cfg.turn.authSecretFile != null) ''
-      printf 'WEBPHONE_TURN_REST__SECRET=%s\n' \
-        "$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg cfg.turn.authSecretFile})" \
+    ${lib.concatMapStrings (row: ''
+      printf '${row.variable}=%s\n' \
+        "$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg row.file})" \
         >> ${webphoneEnvFile}.tmp
-    ''}
-    ${lib.optionalString (cfg.webphone.crm.enable && cfg.webphone.crm.tokenFile != null) ''
-      printf 'WEBPHONE_CRM__TOKEN=%s\n' \
-        "$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg cfg.webphone.crm.tokenFile})" \
-        >> ${webphoneEnvFile}.tmp
-    ''}
-    ${lib.optionalString (cfg.webphone.push.ntfy.tokenFile != null) ''
-      printf 'WEBPHONE_PUSH__NTFY__TOKEN=%s\n' \
-        "$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg cfg.webphone.push.ntfy.tokenFile})" \
-        >> ${webphoneEnvFile}.tmp
-    ''}
-    ${lib.optionalString (cfg.webphone.asr.tokenFile != null) ''
-      printf 'WEBPHONE_ASR__TOKEN=%s\n' \
-        "$(${pkgs.coreutils}/bin/cat ${lib.escapeShellArg cfg.webphone.asr.tokenFile})" \
-        >> ${webphoneEnvFile}.tmp
-    ''}
+    '') webphoneEnvRows}
     ${pkgs.coreutils}/bin/mv ${webphoneEnvFile}.tmp ${webphoneEnvFile}
   '';
 in
@@ -697,7 +704,7 @@ in
           extraConfig = ''
             ${lib.optionalString (cfg.recording.serve.authMode != "oidc") "autoindex on;"}
             ${lib.optionalString (cfg.recording.serve.authMode == "basic") ''
-              auth_basic "Call recordings";
+              auth_basic "PBX operator";
               auth_basic_user_file ${recordingsHtpasswd};
             ''}
             ${staticCsp}

@@ -189,6 +189,8 @@ class EslClientTest(unittest.TestCase):
                 stream_token_secret_file=None,
                 cdr_file="unused",
                 fs_root="/tmp",
+                recordings_dir=None,
+                recording_url_prefix="/recordings/",
                 voicemail_db="unused",
                 dialplan_dir="unused",
                 sms_store=None,
@@ -206,11 +208,21 @@ class EslClientTest(unittest.TestCase):
 class _ConfigStandIn:
     """CONFIG stand-in with injectable ESL answers and unit list."""
 
-    def __init__(self, esl_answers=None, units=(), cdr_file=None, sms_store=None):
+    def __init__(
+        self,
+        esl_answers=None,
+        units=(),
+        cdr_file=None,
+        sms_store=None,
+        recordings_dir=None,
+        recording_url_prefix="/recordings/",
+    ):
         self.esl_answers = esl_answers or {}
         self.units = list(units)
         self.cdr_file = cdr_file
         self.sms_store = sms_store
+        self.recordings_dir = recordings_dir
+        self.recording_url_prefix = recording_url_prefix
         self.tls_cert_file = None
         self.voicemail_db = "/nonexistent/voicemail.db"
         self.dialplan_dir = "/nonexistent/dialplan"
@@ -376,6 +388,124 @@ class CdrOrderTest(unittest.TestCase):
         self.assertEqual([r["uuid"] for r in page], ["o4", "o3"])
 
 
+class RecordingLinkTest(unittest.TestCase):
+    """Recording links appear only for FreeSWITCH's own file shapes inside
+    the recordings dir; an absent, symlinked or nested name must leave the
+    key unset so the UI renders no link instead of a 404."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.outside = tempfile.TemporaryDirectory()
+        self.addCleanup(self.outside.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.csv_path = self.dir / "Master.csv"
+
+    def write_cdr(self, uuid, dest="1002", url_prefix="/recordings/"):
+        row = [
+            "Caller",
+            "1000",
+            dest,
+            "default",
+            "2026-01-01 10:00:00",
+            "",
+            "2026-01-01 10:00:00",
+            "60",
+            "60",
+            "NORMAL_CLEARING",
+            uuid,
+            "",
+            "1002",
+        ]
+        with open(self.csv_path, "w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh, quoting=csv.QUOTE_ALL).writerow(row)
+        api.CONFIG = _ConfigStandIn(
+            cdr_file=str(self.csv_path),
+            recordings_dir=str(self.dir),
+            recording_url_prefix=url_prefix,
+        )
+        rows, _more = api.read_cdr_rows(50)
+        return rows[0]
+
+    def test_internal_call_links_to_uuid_destination_name(self):
+        (self.dir / "u1_1002.wav").write_bytes(b"r")
+        row = self.write_cdr("u1")
+        self.assertEqual(row["recording"], "/recordings/u1_1002.wav")
+
+    def test_pstn_call_links_to_pstn_name(self):
+        (self.dir / "u2_pstn.wav").write_bytes(b"r")
+        row = self.write_cdr("u2", dest="+15550001111")
+        self.assertEqual(row["recording"], "/recordings/u2_pstn.wav")
+
+    def test_agent_call_links_to_ai_agent_name(self):
+        (self.dir / "u3_ai_agent.wav").write_bytes(b"r")
+        row = self.write_cdr("u3")
+        self.assertEqual(row["recording"], "/recordings/u3_ai_agent.wav")
+
+    def test_no_backing_file_leaves_the_key_absent(self):
+        row = self.write_cdr("u4")
+        self.assertNotIn("recording", row)
+
+    def test_symlink_out_of_the_tree_is_not_a_link(self):
+        target = Path(self.outside.name) / "secret.wav"
+        target.write_bytes(b"secret")
+        (self.dir / "u5_pstn.wav").symlink_to(target)
+        row = self.write_cdr("u5")
+        self.assertNotIn("recording", row)
+
+    def test_dangling_symlink_is_not_a_link(self):
+        (self.dir / "u6_pstn.wav").symlink_to(Path(self.outside.name) / "absent.wav")
+        row = self.write_cdr("u6")
+        self.assertNotIn("recording", row)
+
+    def test_subdirectory_file_is_not_a_link(self):
+        subdir = self.dir / "2026"
+        subdir.mkdir()
+        (subdir / "u7_1002.wav").write_bytes(b"r")
+        row = self.write_cdr("u7")
+        self.assertNotIn("recording", row)
+
+    def test_link_is_built_from_the_configured_url_prefix(self):
+        (self.dir / "u8_pstn.wav").write_bytes(b"r")
+        row = self.write_cdr("u8", url_prefix="/recordings/file/")
+        self.assertEqual(row["recording"], "/recordings/file/u8_pstn.wav")
+
+
+class RecordingConfigTest(unittest.TestCase):
+    """The prefix normalisation and the ApiConfig wiring behind the
+    recording links."""
+
+    def test_prefix_normalisation(self):
+        self.assertEqual(api._normalise_url_prefix("/recordings/"), "/recordings/")
+        self.assertEqual(api._normalise_url_prefix("/recordings/file"), "/recordings/file/")
+        self.assertEqual(api._normalise_url_prefix("recordings/file/"), "/recordings/file/")
+        self.assertEqual(api._normalise_url_prefix("/"), "/")
+        self.assertEqual(api._normalise_url_prefix("  /a/b/ "), "/a/b/")
+
+    def test_apiconfig_carries_dir_and_normalised_prefix(self):
+        config = api.ApiConfig(
+            argparse.Namespace(
+                port=0,
+                domain="pbx.example",
+                esl_password_file="unused",
+                esl_host="127.0.0.1",
+                esl_port=8021,
+                stream_token_secret_file=None,
+                cdr_file="unused",
+                fs_root="/tmp",
+                recordings_dir="/var/lib/telephony/recordings",
+                recording_url_prefix="/recordings/file",
+                voicemail_db="unused",
+                dialplan_dir="unused",
+                sms_store=None,
+                tls_cert_file=None,
+                unit="",
+            )
+        )
+        self.assertEqual(config.recordings_dir, "/var/lib/telephony/recordings")
+        self.assertEqual(config.recording_url_prefix, "/recordings/file/")
+
+
 class VoicemailRefusalMappingTest(unittest.TestCase):
     """A message mod_voicemail refuses is "not found"; only transport and
     protocol trouble is a 502."""
@@ -538,6 +668,8 @@ class NonAsciiPasswordAuthTest(unittest.TestCase):
                 stream_token_secret_file=None,
                 cdr_file="unused",
                 fs_root="/tmp",
+                recordings_dir=None,
+                recording_url_prefix="/recordings/",
                 voicemail_db="unused",
                 dialplan_dir="unused",
                 sms_store=None,

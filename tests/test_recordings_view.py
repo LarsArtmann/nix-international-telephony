@@ -145,6 +145,71 @@ class ServeFileTest(unittest.TestCase):
             self.assertEqual(status, 404)
 
 
+class RangeRobustnessTest(unittest.TestCase):
+    """Malformed Range headers must be ignored (200, whole file) and
+    valid-but-unsatisfiable ones must answer 416 with the size; neither
+    may raise, so the handler never falls into its 500 page."""
+
+    def test_malformed_ranges_are_ignored(self):
+        with Env():
+            app = rv.App()
+            for header in (
+                "bytes=abc-def",
+                "bytes=zz",
+                "bytes=-",
+                "bytes=10-5",
+                "bytes=1e3-2e3",
+                "BYTES=0-9",
+                "bytes=",
+            ):
+                status, headers, body_or_gen = app.serve_file("2026/10/call-abc.wav", header)
+                body = b"".join(body_or_gen()) if callable(body_or_gen) else body_or_gen
+                self.assertEqual(status, 200, header)
+                self.assertEqual(len(body), 204, header)
+                self.assertNotIn("Content-Range", dict(headers), header)
+
+    def test_unsatisfiable_range_answers_416_with_the_size(self):
+        with Env():
+            app = rv.App()
+            for header in ("bytes=99999-", "bytes=99999-100000", "bytes=204-"):
+                status, headers, body = app.serve_file("2026/10/call-abc.wav", header)
+                self.assertEqual(status, 416, header)
+                self.assertEqual(dict(headers)["Content-Range"], "bytes */204", header)
+                self.assertEqual(body, b"range not satisfiable", header)
+
+
+class EscapeRefusalTest(unittest.TestCase):
+    """A symlink inside the tree pointing outside must get the byte
+    identical 404 a missing file gets, and an internal symlink must keep
+    serving."""
+
+    def test_escaping_symlink_matches_the_missing_file_answer(self):
+        with Env() as env:
+            app = rv.App()
+            outside = tempfile.TemporaryDirectory()
+            self.addCleanup(outside.cleanup)
+            outside_file = Path(outside.name) / "secret.wav"
+            outside_file.write_bytes(b"outside")
+            root = Path(env.tmp.name)
+            (root / "escape.wav").symlink_to(outside_file)
+            (root / "dangling.wav").symlink_to(Path(outside.name) / "absent.wav")
+            (root / "linkdir").symlink_to(outside.name)
+            missing = app.serve_file("missing.wav", None)
+            self.assertEqual(missing[0], 404)
+            for rel in ("escape.wav", "dangling.wav", "linkdir/secret.wav", "2026/../../etc/passwd"):
+                self.assertEqual(app.serve_file(rel, None), missing, rel)
+
+    def test_internal_symlink_still_serves(self):
+        with Env() as env:
+            app = rv.App()
+            root = Path(env.tmp.name)
+            (root / "alias.txt").symlink_to(root / "note.txt")
+            status, headers, gen_fn = app.serve_file("alias.txt", None)
+            body = b"".join(gen_fn())
+            self.assertEqual(status, 200)
+            self.assertEqual(body, b"hello")
+
+
 def _fake_urlopen(userinfo):
     def fake(req, timeout=None):
         url = str(req.full_url if hasattr(req, "full_url") else req)
@@ -196,6 +261,70 @@ class HttpFlowTest(unittest.TestCase):
                 return err.code, dict(err.headers), err.read()
             finally:
                 err.close()
+
+    def _login(self, base):
+        """Run the full OIDC dance against the mocked IdP legs; returns
+        the session cookie of the minted session."""
+        with mock.patch.object(
+            rv.urllib.request,
+            "urlopen",
+            side_effect=_fake_urlopen(
+                {
+                    "sub": "u1",
+                    "preferred_username": "lars",
+                    "groups": ["pbx-recordings"],
+                }
+            ),
+        ):
+            status, headers, _ = self._get(base + "/oidc/login")
+            self.assertEqual(status, 302)
+            authorize = headers["Location"]
+            state_cookie = SimpleCookie()
+            state_cookie.load(headers["Set-Cookie"])
+            state_value = next(iter(state_cookie.values())).value
+            state = urllib.parse.parse_qs(urllib.parse.urlsplit(authorize).query)["state"][0]
+            status, headers, _ = self._get(
+                base + f"/oidc/callback?code=good&state={state}",
+                {"Cookie": f"recordings_session_state={state_value}"},
+            )
+        self.assertEqual(status, 302)
+        return headers["Set-Cookie"].split(";")[0]
+
+    def test_malformed_range_and_escape_never_answer_500(self):
+        """Over the real handler: a broken Range streams the whole file
+        with 200 (no exception escapes into the 500 page), an
+        unsatisfiable one answers 416 with the size, and an escaping
+        symlink gets the same 404 bytes a missing file gets."""
+        with Env() as env:
+            base = self._serve()
+            session_cookie = self._login(base)
+            root = Path(env.tmp.name)
+            outside = tempfile.TemporaryDirectory()
+            self.addCleanup(outside.cleanup)
+            outside_file = Path(outside.name) / "secret.wav"
+            outside_file.write_bytes(b"outside")
+            (root / "escape.wav").symlink_to(outside_file)
+
+            status, headers, body = self._get(
+                base + "/file/2026/10/call-abc.wav",
+                {"Cookie": session_cookie, "Range": "bytes=abc-def"},
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(len(body), 204)
+            self.assertNotIn("Content-Range", headers)
+
+            status, headers, body = self._get(
+                base + "/file/2026/10/call-abc.wav",
+                {"Cookie": session_cookie, "Range": "bytes=99999-"},
+            )
+            self.assertEqual(status, 416)
+            self.assertEqual(headers["Content-Range"], "bytes */204")
+
+            status, headers, escape_body = self._get(base + "/file/escape.wav", {"Cookie": session_cookie})
+            status, headers, missing_body = self._get(base + "/file/missing.wav", {"Cookie": session_cookie})
+            self.assertEqual(status, 404)
+            self.assertEqual(escape_body, missing_body)
+            self.assertEqual(escape_body, b"not found")
 
     def test_healthz_and_auth_redirect(self):
         with Env():

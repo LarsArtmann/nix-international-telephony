@@ -1338,7 +1338,13 @@ let
         c: builtins.match "system_prompt:.*" c != null
       ) agentUnit.serviceConfig.LoadCredential
       && builtins.elem "telephony" agentUnit.serviceConfig.SupplementaryGroups
-      && builtins.elem "/var/lib/telephony/recordings" agentUnit.serviceConfig.ReadWritePaths
+      # Write access to the agent's two subtrees ONLY: never the call
+      # recordings next to them.
+      &&
+        agentUnit.serviceConfig.ReadWritePaths == [
+          "/var/lib/telephony/recordings/ai-turns"
+          "/var/lib/telephony/recordings/transcripts"
+        ]
       && builtins.any (
         rule: builtins.match ".*recordings/ai-turns.*" rule != null
       ) agentEval.config.systemd.tmpfiles.rules
@@ -1349,6 +1355,42 @@ let
       "PASS: agent service wiring (Gemini credentials + env, recordings access, turn/transcript dirs)"
     else
       "FAIL: agent service wiring incomplete";
+
+  # The shared recordings directory is created for every module that
+  # has a path under the tree, with or without call recording: the lens
+  # with recording off must find the directory its ReadOnlyPaths entry
+  # names (a missing source failed its serve unit in a crash loop), and
+  # a host with neither must not grow the directory at all.
+  recordingsDirCheck =
+    let
+      offEval =
+        { lensOn }:
+        nixpkgs.lib.nixosSystem {
+          system = pkgs.stdenv.hostPlatform.system;
+          modules = [
+            telephonyModule
+            (import ./tls-mode-host.nix)
+            {
+              services.telephony = {
+                recording.enable = false;
+                pbx-lens.enable = lensOn;
+              };
+            }
+          ];
+        };
+      unitDefined = eval: eval.config.systemd.services ? "telephony-recordings-dir";
+    in
+    if
+      !(unitDefined (offEval {
+        lensOn = false;
+      }))
+      && unitDefined (offEval {
+        lensOn = true;
+      })
+    then
+      "PASS: the recordings directory oneshot follows the tree's consumers, not recording.enable alone"
+    else
+      "FAIL: the recordings directory oneshot is missing for a consumer or present with none";
 
   # pbx-lens happy path: CDR ingest rides the operator's three-layer
   # FS-state read path (ro bind + telephony-fs group + ACL ordering),
@@ -2272,6 +2314,7 @@ in
           htpasswdWriterCheck
           agentCheck
           lensCheck
+          recordingsDirCheck
           lensAuthCheck
           lensAuthNegativeCheck
           lensGrowCheck
@@ -2470,7 +2513,7 @@ in
           *) echo "$webEdgeAcmeNegativeCheck"; exit 1 ;;
         esac
         # CRM + file-sourced TURN + messaging + whatsapp + identities + agent + lens wiring must land in the config.
-        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$lensAuthCheck" "$lensOidcCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
+        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
           case "$check" in
             PASS*) ;;
             *) echo "$check"; exit 1 ;;

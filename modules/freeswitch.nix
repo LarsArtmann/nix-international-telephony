@@ -674,7 +674,11 @@ let
             <action application="set" data="fax_use_t38=false"/>
             <action application="set" data="fax_enable_t38_request=false"/>
             <action application="set" data="fax_verbose=true"/>
-            <action application="rxfax" data="${faxDir}/fax_''$''${uuid}.tif"/>
+            <!-- rxfax appends page after page: the in-flight name ends in
+                 .part, which the fax feed never works; the rename runs
+                 once rxfax returns, so only a finished fax is a .tif. -->
+            <action application="rxfax" data="${faxDir}/fax_''$''${uuid}.tif.part"/>
+            <action application="system" data="mv ''${faxDir}/fax_''${uuid}.tif.part ''${faxDir}/fax_''${uuid}.tif"/>
             <action application="hangup"/>
           </condition>
         </extension>

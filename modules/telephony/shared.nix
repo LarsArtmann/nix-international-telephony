@@ -194,6 +194,12 @@ let
   # fax feed reads this value too, so the two can no longer drift).
   faxDir = "${recordingsDir}/fax";
 
+  # coturn's listeners as the service, the firewall and the webphone's
+  # ICE config see them: the plain STUN/TURN port and the UDP relay range.
+  turnPlainPort = 3478;
+  turnRelayMinPort = 49160;
+  turnRelayMaxPort = 49260;
+
   # The event-socket password as ONE shell word for `fs_cli -p`: a
   # runtime file read when the *File variant is set (a rotation then
   # bites on the next call, nothing secret lands in the store), else the
@@ -228,6 +234,9 @@ in
     renderedExtensions
     recordingsDir
     faxDir
+    turnPlainPort
+    turnRelayMinPort
+    turnRelayMaxPort
     # The placeholder-token contract and the exactly-one-of predicate:
     # exported so pbx.nix's swaps and default.nix's assertions consume
     # the same definitions (one home per fact).

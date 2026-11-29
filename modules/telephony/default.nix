@@ -641,15 +641,35 @@ in
     # rejects every challenge, and the call dies 480 cause=96 with zero
     # journal explanation. "host:port;params" and bare "host" are safe.
     warnings =
-      map
-        (
-          gw:
-          "services.telephony gateway '${gw.name or "?"}': proxy \"${gw.proxy}\" carries URI params without a \":port\" before them — sofia's gateway-challenge anti-spoof check truncates at the last \":\" and the suffix leaks into the host comparison, so every outbound 407 is silently abandoned (caller 480 cause=96). Use \"host:port;params\" or a bare \"host\"."
-        )
-        (
-          lib.filter (
-            gw: lib.hasInfix ";" gw.proxy && !(lib.hasInfix ":" (lib.head (lib.splitString ";" gw.proxy)))
-          ) (lib.attrValues cfg.gateways ++ lib.optional (cfg.gateway != null) cfg.gateway)
-        );
+      # The carrier-port restriction is rendered as nftables rules: on
+      # the iptables backend no rule re-admits them, so the ports are
+      # closed for every caller, the carrier included.
+      lib.optional (cfg.firewall.restrictExternalTo != [ ] && !config.networking.nftables.enable)
+        "services.telephony.firewall.restrictExternalTo needs networking.nftables.enable = true: without the nftables backend the carrier ports are closed for everyone."
+      ++
+        lib.optional (cfg.gateway != null)
+          "services.telephony.gateway is the deprecated single-trunk form; set services.telephony.gateways.<name> instead."
+      ++
+        lib.optional (cfg.directory.mode == "xml_curl" && !(config.services.webphone.enable or false))
+          "services.telephony.directory.mode \"xml_curl\" answers directory lookups from the webphone; enable services.webphone or the lookups always fall through to the static binding."
+      ++
+        lib.optional
+          (
+            cfg.turn.enable
+            && cfg.turn.tls.enable
+            && (cfg.turn.tls.certificate == null || cfg.turn.tls.key == null)
+          )
+          "services.telephony.turn.tls needs both certificate and key; the TLS listener is not rendered for a half-configured pair."
+      ++
+        map
+          (
+            gw:
+            "services.telephony gateway '${gw.name or "?"}': proxy \"${gw.proxy}\" carries URI params without a \":port\" before them — sofia's gateway-challenge anti-spoof check truncates at the last \":\" and the suffix leaks into the host comparison, so every outbound 407 is silently abandoned (caller 480 cause=96). Use \"host:port;params\" or a bare \"host\"."
+          )
+          (
+            lib.filter (
+              gw: lib.hasInfix ";" gw.proxy && !(lib.hasInfix ":" (lib.head (lib.splitString ";" gw.proxy)))
+            ) (lib.attrValues cfg.gateways ++ lib.optional (cfg.gateway != null) cfg.gateway)
+          );
   };
 }

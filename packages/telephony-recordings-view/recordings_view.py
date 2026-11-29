@@ -35,6 +35,7 @@ import os
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from oidc_session import CallbackResult, OidcError, OidcSessionManager
@@ -47,6 +48,54 @@ CONTENT_TYPES = {
     ".flac": "audio/flac",
 }
 CHUNK = 256 * 1024
+
+# Sentinel returned by parse_byte_range for a syntactically valid range
+# that names no bytes this file has: answered with 416, never ignored.
+RANGE_UNSATISFIABLE = "unsatisfiable"
+
+
+def _ascii_digits(value):
+    """True for one or more ASCII 0-9 digits. int() also accepts unicode
+    digits, whitespace and signs; the RFC 9110 DIGIT rule is ASCII-only,
+    so the check is narrowed before any int() call."""
+    return bool(value) and value.isascii() and value.isdigit()
+
+
+def parse_byte_range(header, size):
+    """Decode the first byte-range-spec of a Range header (single ranges
+    only; the rest of a multi-range set was always dropped).
+
+    Returns (start, end) with start <= end < size when the header names
+    one satisfiable range, RANGE_UNSATISFIABLE when it parses but names
+    no bytes this file has, and None when there is no header, the unit
+    is unknown or the spec is malformed. RFC 9110 says a malformed Range
+    header is ignored, so None serves the whole file with 200; no input
+    raises, so a broken header can never turn into a 500.
+    """
+    if not header or not header.startswith("bytes="):
+        return None
+    spec = header[len("bytes=") :].split(",")[0].strip()
+    first, sep, last = spec.partition("-")
+    if not sep or (first == "" and last == ""):
+        return None
+    if first == "":
+        # suffix form "-N": the last N bytes of the file
+        if not _ascii_digits(last):
+            return None
+        start = max(0, size - int(last))
+        end = size - 1
+    else:
+        if not _ascii_digits(first) or (last != "" and not _ascii_digits(last)):
+            return None
+        start = int(first)
+        end = int(last) if last != "" else size - 1
+        if last != "" and start > end:
+            # last-byte-pos below first-byte-pos is an invalid spec; the
+            # RFC has the recipient ignore it, not answer 416
+            return None
+    if start <= end < size:
+        return start, end
+    return RANGE_UNSATISFIABLE
 
 
 def _env(name, default=None):
@@ -152,17 +201,30 @@ class App:
         return body
 
     def safe_path(self, rel):
-        """Resolve rel under recordings_dir; None on any traversal attempt."""
+        """Resolve rel under recordings_dir; None on any traversal attempt.
+
+        The requested path is resolved strictly, every symlink in it
+        followed, so a link inside the tree pointing outside the root
+        resolves outside and is refused. Refusal, a missing component and
+        a symlink loop all return None, which serve_file answers with
+        the same 404 a missing file gets: no oracle for what exists
+        beyond the tree.
+        """
         if rel.startswith("/"):
             return None
         clean = rel.lstrip("/")
         if not clean or "\x00" in clean:
             return None
-        candidate = os.path.normpath(os.path.join(self.recordings_dir, clean))
-        root = os.path.abspath(self.recordings_dir)
-        if candidate != root and not candidate.startswith(root + os.sep):
+        try:
+            candidate = (Path(self.recordings_dir) / clean).resolve(strict=True)
+            root = Path(self.recordings_dir).resolve(strict=True)
+        except (OSError, RuntimeError, ValueError):
+            # missing component, symlink loop, undecodable name: the
+            # same answer as a missing file, so the error leaks nothing
             return None
-        return candidate
+        if candidate != root and root not in candidate.parents:
+            return None
+        return str(candidate)
 
     def serve_file(self, rel, range_header):
         path = self.safe_path(rel)
@@ -171,28 +233,21 @@ class App:
         ext = os.path.splitext(path)[1].lower()
         ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
         size = os.path.getsize(path)
-        start, end = 0, size - 1
-        status = 200
-        extra = []
-        if range_header and range_header.startswith("bytes="):
-            spec = range_header[6:].split(",")[0].strip()
-            if "-" in spec:
-                a, b = spec.split("-", 1)
-                if a == "" and b != "":
-                    start = max(0, size - int(b))
-                    end = size - 1
-                elif a != "":
-                    start = int(a)
-                    end = int(b) if b != "" else size - 1
-                if start <= end < size:
-                    status = 206
-                    extra.append(("Content-Range", f"bytes {start}-{end}/{size}"))
-                else:
-                    return (
-                        416,
-                        [("Content-Range", f"bytes */{size}")],
-                        b"range not satisfiable",
-                    )
+        parsed = parse_byte_range(range_header, size)
+        if parsed == RANGE_UNSATISFIABLE:
+            return (
+                416,
+                [("Content-Range", f"bytes */{size}")],
+                b"range not satisfiable",
+            )
+        if parsed is None:
+            # absent header, unknown unit or malformed spec: the range is
+            # ignored and the whole file is sent (RFC 9110)
+            start, end, status, extra = 0, size - 1, 200, []
+        else:
+            start, end = parsed
+            status = 206
+            extra = [("Content-Range", f"bytes {start}-{end}/{size}")]
         length = end - start + 1
         headers = [
             ("Content-Type", ctype),

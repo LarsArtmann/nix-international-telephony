@@ -131,12 +131,16 @@ in
         ++ lib.optionals (cfg.eventSocketPasswordFile != null) [
           "esl_pass:${cfg.eventSocketPasswordFile}"
         ];
-        # Writes only under the shared recordings dir (turn WAVs +
-        # transcripts); the group is the recordings story shared with
-        # FreeSWITCH (writer) and nginx (serves them when
-        # recording.serve is on).
+        # Writes only its two subtrees of the shared recordings dir
+        # (turn WAVs and transcripts), never the call recordings next to
+        # them; the group is the recordings story shared with FreeSWITCH
+        # (writer) and nginx (serves them when recording.serve is on).
+        # tmpfiles below creates both directories before the unit starts.
         SupplementaryGroups = [ "telephony" ];
-        ReadWritePaths = [ recordingsDir ];
+        ReadWritePaths = [
+          "${recordingsDir}/ai-turns"
+          "${recordingsDir}/transcripts"
+        ];
         Restart = "on-failure";
         RestartSec = 5;
         NoNewPrivileges = true;

@@ -747,7 +747,14 @@ in
         # the float compare.
         ExecStart = pkgs.writeShellScript "pbx-lens-freshness" ''
           set -eu
-          age="$(${pkgs.curl}/bin/curl -fsS --max-time 10 http://${cfg.address}/api/ops \
+          # The fetch's own failure is reported as "unreachable": a pipe
+          # into jq would turn a dead lens into the same empty answer as
+          # a moved payload field.
+          if ! body="$(${pkgs.curl}/bin/curl -fsS --max-time 10 http://${cfg.address}/api/ops 2>/dev/null)"; then
+            echo "pbx-lens freshness: http://${cfg.address}/api/ops unreachable (the lens serve unit is down or not answering)" >&2
+            exit 1
+          fi
+          age="$(printf '%s' "$body" \
             | ${pkgs.jq}/bin/jq -r '.last_pass_age_seconds // .poller.last_pass_age_seconds // empty')"
           if [ -z "$age" ]; then
             echo "pbx-lens freshness: last_pass_age_seconds missing from /api/ops (serve broken or the payload shape moved)" >&2

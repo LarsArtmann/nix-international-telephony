@@ -152,7 +152,8 @@
         #   nix run github:numtide/nixos-anywhere -- \
         #     --flake .#pbx-prod --target-host root@<server-ip>
         # `nix flake check` evaluates this toplevel, so the template cannot
-        # rot silently; it never boots in CI.
+        # rot silently; checks.telephony-metal-boot boots its kernel and
+        # initrd in CI (kexec into a scratch disk), a full install does not.
         nixosConfigurations.pbx-prod = nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           modules = [
@@ -519,8 +520,8 @@
                     fail2ban-regex "$PWD/misses.log" "$PWD/filter.conf" 2>&1 | tee -a $out | grep -q "0 matched" \
                       || { cat $out >&2; echo "FAIL: expected the near-miss lines to be refused"; exit 1; }
                   '';
-              # Lock-move guard: a tracked flake input (webphone — the
-              # only input riding a moving upstream) whose locked rev is
+              # Lock-move guard: a tracked flake input (webphone and
+              # pbx-lens, the inputs riding moving upstreams) whose locked rev is
               # never mentioned in CHANGELOG.md fails the gate. Lock
               # moves landed via the auto-commit daemon twice in one
               # week with no attribution anywhere (the 2026-09-24
@@ -556,9 +557,9 @@
                     # CI until a real lock move slipped through.
                     python3 ${./scripts/lock_move_hook.py} --self-test | tee -a $out
                   '';
-              # Doc-counts: the living docs' count literals (FEATURES "49
-              # flake checks", AGENTS "344 stdlib tests") re-derive from
-              # the tree — count drift fails the gate instead of rotting
+              # Doc-counts: the living docs' count literals (the flake
+              # `checks` count in FEATURES.md, the stdlib test count in
+              # AGENTS.md) re-derive from the tree — count drift fails the gate instead of rotting
               # the numbers (the docs-health BUILD rule, wired 2026-11-07).
               # The check counts its sibling checks NATIVELY (attrNames
               # forces keys, not values — no recursion with this member)
@@ -966,44 +967,16 @@
               # --no-build` because drivers only build inside the VM
               # run. Interpolating the driver paths into $out wires them
               # as build inputs, so this one check builds them all in
-              # seconds. The suites re-import the same files with the
-              # same args as their canonical checks (pure evaluation ->
-              # identical drv hashes, no store duplication); the
-              # aarch64-only TCG boot suite stays uncovered by design
-              # (x86_64 is where the splice class bit).
+              # seconds, on every arch's own suites (the aarch64 TCG
+              # boot suite included, where it exists).
               driver-typecheck =
                 let
-                  inlineSuites = {
-                    telephony-tls-turn = pkgs.testers.nixosTest (
-                      import ./tests/tls-turn.nix {
-                        inherit telephonyModule webphonePackage pkgs;
-                      }
-                    );
-                    telephony-prod-boot = pkgs.testers.runNixOSTest (
-                      import ./tests/prod-boot.nix {
-                        inherit telephonyModule webphonePackage;
-                        sshServerModule = inputs.nix-ssh-config.nixosModules.ssh;
-                      }
-                    );
-                    telephony-ssh = pkgs.testers.nixosTest (
-                      import ./tests/ssh.nix {
-                        inherit telephonyModule webphonePackage;
-                        sshServerModule = inputs.nix-ssh-config.nixosModules.ssh;
-                      }
-                    );
-                    telephony-metal-boot = pkgs.testers.runNixOSTest (
-                      import ./tests/metal-boot.nix {
-                        inherit pkgs;
-                        prod.toplevel = self.nixosConfigurations.pbx-prod.config.system.build.toplevel;
-                        prod.kernel = "${self.nixosConfigurations.pbx-prod.config.system.build.toplevel}/kernel";
-                        prod.initrd = "${self.nixosConfigurations.pbx-prod.config.system.build.initialRamdisk}/initrd";
-                        prod.params = pkgs.lib.concatStringsSep " " self.nixosConfigurations.pbx-prod.config.boot.kernelParams;
-                      }
-                    );
-                  };
-                  vmSuites = pkgs.lib.filterAttrs (_: v: pkgs.lib.isDerivation v && v ? driver) (
-                    plainSuites // inlineSuites
-                  );
+                  # Every check that is a VM suite, taken from the check
+                  # set itself: a suite declared anywhere (the plainSuites
+                  # table or an extra-arg suite) is covered without a
+                  # second declaration that can drift. This member has no
+                  # `driver`, so it filters itself out.
+                  vmSuites = pkgs.lib.filterAttrs (_: v: pkgs.lib.isDerivation v && v ? driver) self'.checks;
                 in
                 pkgs.runCommand "driver-typecheck" { } ''
                   printf '%s\n' ${

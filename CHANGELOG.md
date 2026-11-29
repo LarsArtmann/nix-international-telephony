@@ -7,6 +7,90 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security (2026-11-29 — full code review round 2: recordings view, fax feed, basic-auth file, FreeSWITCH state ACL)
+
+- **The recordings view no longer answers 500 on a malformed `Range`
+  header and no longer serves a symlink that points outside the
+  recordings directory.** A malformed header is ignored per RFC 9110
+  (whole file, 200), a valid range naming no byte of the file is 416
+  with `Content-Range: bytes */<size>`. The requested path is resolved
+  strictly, every symlink followed, and served only when it is a
+  regular file inside the resolved root; an escaping link, a dangling
+  link and a missing file answer the same 404, so nothing about the
+  tree outside is revealed.
+- **CDR recording links exist only for files that are there.** The
+  operator API links a call's recording only when one of the three
+  names FreeSWITCH produces exists (`<uuid>_<destination>.wav`,
+  `<uuid>_pstn.wav`, `<uuid>_ai_agent.wav`); before, every PSTN and
+  every agent call carried a 404 link. In the oidc recordings mode the
+  link prefix is `/recordings/file/` (the view app's route), rendered
+  by the module.
+- **The fax feed works only files that are at rest.** rxfax now writes
+  `<name>.tif.part` and the dialplan renames it once rxfax returns, so
+  a `.tif` is always a finished fax; the sweep ignores `.part` names,
+  skips any TIFF younger than ten seconds, stages through a `pending/`
+  directory and posts with an `Idempotency-Key` (the TIFF's SHA-256),
+  so a multi-page fax can no longer be converted and posted while
+  pages are still being written. The unit runs as a dynamic user in
+  the `telephony` group with loopback-only network access; an
+  abandoned reception (a `.part` older than an hour) is parked, never
+  posted and never accumulated.
+- **The basic-auth file holds hashes, one realm, and the operator group
+  no longer reads FreeSWITCH's credential store.** The shared htpasswd
+  stores `$apr1$` hashes instead of `{PLAIN}` passwords. `/recordings/`,
+  `/operator/` and `/operator-api/` present one realm ("PBX operator"),
+  so a listen link from the dashboard no longer prompts a second time.
+  The `telephony-fs` ACL grant is followed by an explicit denial on
+  `core.db` and its sidecar files.
+- **The voice agent writes only its two subtrees** (`ai-turns`,
+  `transcripts`) of the recordings directory, not the call recordings
+  next to them.
+- The recordings directory is created for every module that has a path
+  under it: with call recording off, an enabled lens used to crash-loop
+  its serve unit on a `ReadOnlyPaths` entry that did not exist. The
+  lens freshness check reports "unreachable" when the lens does not
+  answer and "field missing" only when it does.
+- `default.nix` warns at eval when `firewall.restrictExternalTo` is set
+  without the nftables backend (the carrier ports are then closed for
+  everyone), when the deprecated singular `gateway` option is used,
+  when `xml_curl` directory mode is on without the webphone, and for a
+  half-configured `turn.tls` pair.
+- The TURN port and relay range have one home (`shared.nix`), read by
+  the service, the firewall and the webphone's ICE config. The
+  webphone secrets environment is rendered from one table that also
+  decides whether it is rendered at all.
+- `driver-typecheck` now takes every VM suite from the check set itself
+  (the four re-declared suites and the arch-specific ones included), so
+  a suite cannot escape the driver type check by being declared in a
+  second place.
+
+### Fixed (2026-11-29 — the operator dashboard, the fax feed, comments)
+
+- **The operator dashboard no longer shows a failed request as "no
+  call records" or "no SMS store".** A failed or timed-out load shows
+  an error banner with the reason and a Retry button, keeps the
+  previous data visible and marked stale, and an empty answer still
+  shows the empty message. The auto-refresh timers start at load for
+  every box that is checked. A response is applied only while its
+  request is the newest one, so two quick pager clicks cannot show one
+  page under another page's label. The certificate-expiry card lists
+  its `expires` entry again.
+- Proof tier at writing: LOCAL. Full stdlib discovery 639 of 639
+  (`tests/test_recordings_view.py` 13, `tests/test_operator_api.py`
+  34), `ruff check` and `ruff format --check` clean, `nix fmt` clean,
+  `doc_counts` green at 55 checks. VM suites green in a scratch clone
+  at this tree state: `telephony-eval` (new arm: the recordings
+  directory oneshot follows the tree's consumers), `telephony-fax-feed`
+  (growing file, settle window, idempotent second sweep),
+  `telephony-operator`, `telephony-native-oidc-recordings`,
+  `telephony-pbx`, `driver-typecheck` over every suite's driver (green in the batch that follows, where a mid-run test edit had made one driver red);
+  `telephony-fax` (real reception through the `.part` rename) and
+  `telephony-tls-turn` green one edit earlier on the same module lines.
+  One `telephony-operator` run under a load average above 100 answered
+  RC=1 without a failing assertion in its log; the immediate rerun was
+  green. The CI run for the commit that carries this block had not
+  started at writing.
+
 ### Security (2026-11-28 — full code review round 2: the agents, the Telnyx reconciler, the dialplan simulator)
 
 - **The text agent fences untrusted content against instruction

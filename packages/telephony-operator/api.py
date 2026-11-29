@@ -206,6 +206,16 @@ class EslClient:
         return text
 
 
+def _normalise_url_prefix(value):
+    """Force a single leading and trailing slash on a URL prefix.
+
+    The prefix is glued to bare file names, so a missing trailing slash
+    would fuse the two and a doubled one would emit "//" links.
+    """
+    stripped = value.strip().strip("/")
+    return f"/{stripped}/" if stripped else "/"
+
+
 class ApiConfig:
     def __init__(self, args):
         self.port = args.port
@@ -218,6 +228,8 @@ class ApiConfig:
         self.stream_token_secret_file = args.stream_token_secret_file
         self.cdr_file = args.cdr_file
         self.fs_root = args.fs_root
+        self.recordings_dir = args.recordings_dir
+        self.recording_url_prefix = _normalise_url_prefix(args.recording_url_prefix)
         self.voicemail_db = args.voicemail_db
         self.dialplan_dir = args.dialplan_dir
         self.sms_store = args.sms_store
@@ -371,6 +383,33 @@ def parse_basic_auth(header):
     return user, password
 
 
+def _recording_link(uuid, destination_number):
+    """Public recording URL for a CDR row, or None when no file backs it.
+
+    FreeSWITCH names recordings <uuid>_<destination>.wav for internal
+    calls and <uuid>_pstn.wav / <uuid>_ai_agent.wav for PSTN and AI
+    agent calls, so a fixed name pattern would link 404s for two of the
+    three shapes. A candidate counts only when it sits directly inside
+    CONFIG.recordings_dir: lexists sees dangling names without following
+    them, islink keeps symlinked names (pointing anywhere) from becoming
+    links, and isfile requires a regular file. No match returns None,
+    which leaves the recording key unset so the UI shows no link
+    instead of a 404.
+    """
+    directory = CONFIG.recordings_dir
+    if not directory:
+        return None
+    for name in (
+        f"{uuid}_{destination_number}.wav",
+        f"{uuid}_pstn.wav",
+        f"{uuid}_ai_agent.wav",
+    ):
+        candidate = os.path.join(directory, name)
+        if os.path.lexists(candidate) and not os.path.islink(candidate) and os.path.isfile(candidate):
+            return CONFIG.recording_url_prefix + name
+    return None
+
+
 def read_cdr_rows(limit, number_filter=None, since=None, offset=0, accountcode=None):
     """Parse Master.csv (either template shape) newest-first.
 
@@ -427,7 +466,9 @@ def read_cdr_rows(limit, number_filter=None, since=None, offset=0, accountcode=N
         if since and row["start"] and row["start"] < since:
             continue
         if row["uuid"] and row["destination_number"]:
-            row["recording"] = f"/recordings/{row['uuid']}_{row['destination_number']}.wav"
+            recording = _recording_link(row["uuid"], row["destination_number"])
+            if recording is not None:
+                row["recording"] = recording
         matched.append(row)
     # reverse the ascending stable sort: equal start stamps keep the
     # later-written row (further down the append-ordered file) first
@@ -1212,6 +1253,12 @@ def main(argv=None):
     parser.add_argument("--esl-port", type=int, default=8021)
     parser.add_argument("--cdr-file", required=True)
     parser.add_argument("--fs-root", default="/var/lib/freeswitch")
+    parser.add_argument("--recordings-dir", default="/var/lib/telephony/recordings")
+    parser.add_argument(
+        "--recording-url-prefix",
+        default="/recordings/",
+        help="public URL prefix for recording links (normalised to one leading and trailing slash)",
+    )
     parser.add_argument("--voicemail-db", required=True)
     parser.add_argument("--dialplan-dir", required=True)
     parser.add_argument("--sms-store", default=None)

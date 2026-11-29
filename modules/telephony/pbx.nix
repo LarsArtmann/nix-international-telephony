@@ -190,6 +190,16 @@ let
     "--port ${toString operatorPort}"
     "--unit ${lib.concatStringsSep "," operatorWatchedUnits}"
   ]
+  # Recording links in the CDR table exist only for files that are there
+  # (internal, _pstn and _ai_agent name shapes), and only when the
+  # recordings surface is served. The oidc surface serves files under
+  # /recordings/file/ (the view app's own route), basic mode at the root.
+  ++ lib.optionals cfg.recording.serve.enable [
+    "--recordings-dir ${recordingsDir}"
+  ]
+  ++ lib.optionals (cfg.recording.serve.enable && cfg.recording.serve.authMode == "oidc") [
+    "--recording-url-prefix /recordings/file/"
+  ]
   ++ lib.optionals (cfg.operator.smsMessageStore != null) [
     "--sms-store ${
       lib.escapeShellArg (if smsStoreIsBridgeLog then smsStoreRoPath else cfg.operator.smsMessageStore)
@@ -390,21 +400,28 @@ in
     ];
 
     # Shared recordings directory, created before FreeSWITCH starts so the
-    # unit's ReadWritePaths bind-mount has an existing path to mount.
-    systemd.services.telephony-recordings-dir = lib.mkIf cfg.recording.enable {
-      description = "Create the shared call-recordings directory";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "users-groups.service" ];
-      before = [ "freeswitch.service" ];
-      serviceConfig = oneshotHardening // {
-        Type = "oneshot";
-        ReadWritePaths = [ "/var/lib/telephony" ];
-        # setgid keeps files group-owned by telephony regardless of umask.
-        ExecStart = pkgs.writeShellScript "telephony-recordings-dir" ''
-          ${pkgs.coreutils}/bin/install -d -o root -g telephony -m 2770 ${recordingsDir}
-        '';
-      };
-    };
+    # unit's ReadWritePaths bind-mount has an existing path to mount. Every
+    # module with a path under the tree needs it to exist when its unit
+    # starts (a ReadOnlyPaths entry over a missing directory fails the
+    # lens's serve unit in a crash loop): the lens, the voice agent and
+    # the text agent read or write below it even when call recording is
+    # off.
+    systemd.services.telephony-recordings-dir =
+      lib.mkIf (cfg.recording.enable || cfg.pbx-lens.enable || cfg.agent.enable || cfg.textagent.enable)
+        {
+          description = "Create the shared call-recordings directory";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "users-groups.service" ];
+          before = [ "freeswitch.service" ];
+          serviceConfig = oneshotHardening // {
+            Type = "oneshot";
+            ReadWritePaths = [ "/var/lib/telephony" ];
+            # setgid keeps files group-owned by telephony regardless of umask.
+            ExecStart = pkgs.writeShellScript "telephony-recordings-dir" ''
+              ${pkgs.coreutils}/bin/install -d -o root -g telephony -m 2770 ${recordingsDir}
+            '';
+          };
+        };
 
     systemd.services.freeswitch = {
       # sofia resolves `$${local_ip_v4}` by UDP-connecting toward an
@@ -537,8 +554,11 @@ in
           set -eu
           password=$(cat ${cfg.recording.serve.basicAuthPasswordFile})
           umask 027
-          printf '%s:{PLAIN}%s\n' ${lib.escapeShellArg cfg.recording.serve.basicAuthUser} "$password" \
-            > ${recordingsHtpasswd}
+          # nginx verifies $apr1$ hashes itself: the file holds no
+          # plaintext password (the random salt changes the line per
+          # render, the login does not depend on it).
+          printf '%s:%s\n' ${lib.escapeShellArg cfg.recording.serve.basicAuthUser} \
+            "$(${pkgs.openssl}/bin/openssl passwd -apr1 "$password")" > ${recordingsHtpasswd}
           ${pkgs.coreutils}/bin/chgrp telephony ${recordingsHtpasswd}
         '';
       };
@@ -573,12 +593,13 @@ in
           # both surfaces in oidc mode the htpasswd never exists.
           ${lib.optionalString recordingsBasicAuth ''
             rpassword=$(cat ${cfg.recording.serve.basicAuthPasswordFile})
-            printf '%s:{PLAIN}%s\n' ${lib.escapeShellArg cfg.recording.serve.basicAuthUser} "$rpassword" \
-              > ${recordingsHtpasswd}
+            printf '%s:%s\n' ${lib.escapeShellArg cfg.recording.serve.basicAuthUser} \
+              "$(${pkgs.openssl}/bin/openssl passwd -apr1 "$rpassword")" > ${recordingsHtpasswd}
           ''}
           ${lib.optionalString operatorBasicAuth ''
             opassword=$(cat ${cfg.operator.apiPasswordFile})
-            printf '%s:{PLAIN}%s\n' ${lib.escapeShellArg cfg.operator.apiUser} "$opassword" \
+            printf '%s:%s\n' ${lib.escapeShellArg cfg.operator.apiUser} \
+              "$(${pkgs.openssl}/bin/openssl passwd -apr1 "$opassword")" \
               ${if recordingsBasicAuth then ">>" else ">"} ${recordingsHtpasswd}
           ''}
           ${lib.optionalString (recordingsBasicAuth || operatorBasicAuth) ''
@@ -726,6 +747,13 @@ in
           ${pkgs.acl}/bin/setfacl -R -m g:telephony-fs:rX /var/lib/private/freeswitch
           ${pkgs.findutils}/bin/find /var/lib/private/freeswitch -type d \
             -exec ${pkgs.acl}/bin/setfacl -m d:g:telephony-fs:rX {} +
+          # The SIP credential hashes in core.db are not operator state:
+          # the group loses the access the tree-wide grant gave it.
+          for db in /var/lib/private/freeswitch/core.db*; do
+            if [ -e "$db" ]; then
+              ${pkgs.acl}/bin/setfacl -m g:telephony-fs:- "$db"
+            fi
+          done
         '';
       };
     };
