@@ -743,9 +743,10 @@ let
         ];
       };
       restricted = restrictedEval.config.networking.firewall;
-      openOk = builtins.elem trunkTestPort fw.allowedTCPPorts && builtins.elem trunkTestPort fw.allowedUDPPorts;
+      openOk =
+        builtins.elem trunkTestPort fw.allowedTCPPorts && builtins.elem trunkTestPort fw.allowedUDPPorts;
       restrictedOk =
-        !(builtins.elem 5090 restricted.allowedTCPPorts)
+        !(builtins.elem trunkTestPort restricted.allowedTCPPorts)
         && !(builtins.elem 5080 restricted.allowedTCPPorts)
         &&
           builtins.match ".*ip saddr 203.0.113.0/24 tcp dport 5090 accept.*" restricted.extraInputRules

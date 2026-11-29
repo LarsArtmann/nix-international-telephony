@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — full code review round 2, closing the round: one home for the loopback addresses, a script-free 404 arm, test hygiene)
+
+- **The webphone and lens addresses have one home each.** The four
+  `*webphoneUrl` option defaults (`directory.bridge`, `fax.feed`,
+  `messaging`, `ringhook`) and the webphone scrape target now derive from
+  `services.webphone.settings.addr` through `shared.nix`
+  (`webphoneAddress`, `webphonePort`, `webphoneUpstream`), so an operator
+  who moves the app's listener moves every consumer with it;
+  `textagent.agent.lensUrl` derives from `pbx-lens.address`.
+- **The event-socket environment is spelled once.** `shared.eslEnv`
+  (`ESL_HOST`, `ESL_PORT`, `ESL_PASSWORD`) feeds both the voice agent and
+  the text agent unit.
+- **The browser E2E's styled-404 arm no longer races the island.** With
+  scripts on, the app's boot probe redirects an anonymous browser to
+  `/login` (webphone `d85d5af2`) and removed the panel before the driver
+  could see it under load: gate 5 went red at pin `cefba11fe664` on that
+  arm (LOCAL). The arm's driver now runs script-free and reads the
+  server-rendered markup the contract is about (`STYLED-404-DONE`).
+- **Test hygiene.** The voice-agent health E2E binds an ephemeral port
+  instead of the fixed 18072 and closes its server socket; the
+  empty-secret suite judges the listener table in Python (a failing `ss`
+  inside `fail | grep` read as the same verdict); the cert-renewal suite
+  asserts the redundant oneshot's `Result` before judging the start
+  timestamp; the trunk test port is one literal in `tests/eval.nix`.
+- **Comments.** The gateway parameter header lists all 18 gateway fields;
+  the IVR menu comment names the `ivr` application; the two `bug:`
+  comments the todo-checker read as critical markers are reworded.
+
 ### Fixed (2026-11-29 — the review of the review: vacuous test arms, proxy-sensitive loopback clients, gate exit codes, docs)
 
 - **Three VM suites asserted less than their comments claimed.** The
