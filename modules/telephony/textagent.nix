@@ -107,41 +107,43 @@ in
         "telephony-sms-store-acl.service"
       ];
       wantedBy = [ "multi-user.target" ];
-      environment = shared.eslEnv // {
-        HTTP_PORT = toString agent.httpPort;
-        GEMINI_API_BASE = agent.geminiApiBase;
-        GEMINI_LLM_MODEL = agent.llmModel;
-        GEMINI_LLM_FALLBACKS = lib.concatStringsSep "," agent.llmFallbackModels;
-        GEMINI_LLM_ATTEMPT_TIMEOUT = toString agent.llmAttemptTimeoutSeconds;
-        TEXTAGENT_OWNER_NAME = agent.ownerName;
-        TEXTAGENT_LANGUAGES = lib.concatStringsSep "," agent.languages;
-        TEXTAGENT_HISTORY_MESSAGES = toString agent.historyMessages;
-        TEXTAGENT_DRAFT_TTL = toString agent.draftTtlSeconds;
-        TEXTAGENT_MODE = agent.autopilot.mode;
-        TEXTAGENT_WORKING_START = agent.autopilot.workingStart;
-        TEXTAGENT_WORKING_END = agent.autopilot.workingEnd;
-        TEXTAGENT_CONFIDENCE_THRESHOLD = toString agent.autopilot.confidenceThreshold;
-        TEXTAGENT_SIGNATURE = agent.autopilot.signature;
-        TEXTAGENT_MAX_AUTO = toString agent.autopilot.maxAutoPerConversation;
-        TEXTAGENT_VIP = lib.concatStringsSep "," agent.vipNumbers;
-        TEXTAGENT_OPT_OUT_KEYWORDS = lib.concatStringsSep "," agent.optOutKeywords;
-        TEXTAGENT_BRIEFING_HOUR = toString agent.briefing.hour;
-        TEXTAGENT_MISSED_CALL = if agent.missedCall.enable then "1" else "0";
-        TEXTAGENT_MISSED_CALL_GRACE = toString agent.missedCall.transcriptGraceSeconds;
-        TEXTAGENT_LENS_URL = if agent.lensUrl != null then agent.lensUrl else "";
-        TEXTAGENT_LENS_CONTEXT_DAYS = toString agent.lensContextDays;
-        TEXTAGENT_WEBHOOK_LOG = "${messagingRoDir}/inbound.jsonl";
-        TEXTAGENT_BRIDGE_URL = "http://127.0.0.1:${toString cfg.messaging.port}";
-        TEXTAGENT_OWN_DID = if cfg.messaging.did != null then cfg.messaging.did else "";
-      }
-      // (lib.optionalAttrs transcriptsAvailable {
-        TEXTAGENT_TRANSCRIPTS_DIR = transcriptsDir;
-      })
-      // lib.optionalAttrs (agent.briefing.mailerCommand != null) {
-        TEXTAGENT_MAILER_COMMAND = lib.getExe agent.briefing.mailerCommand;
-        TEXTAGENT_BRIEFING_FROM = agent.briefing.fromAddress;
-        TEXTAGENT_BRIEFING_TO = agent.briefing.toAddress;
-      };
+      environment =
+        shared.eslEnv
+        // {
+          HTTP_PORT = toString agent.httpPort;
+          GEMINI_API_BASE = agent.geminiApiBase;
+          GEMINI_LLM_MODEL = agent.llmModel;
+          GEMINI_LLM_FALLBACKS = lib.concatStringsSep "," agent.llmFallbackModels;
+          GEMINI_LLM_ATTEMPT_TIMEOUT = toString agent.llmAttemptTimeoutSeconds;
+          TEXTAGENT_OWNER_NAME = agent.ownerName;
+          TEXTAGENT_LANGUAGES = lib.concatStringsSep "," agent.languages;
+          TEXTAGENT_HISTORY_MESSAGES = toString agent.historyMessages;
+          TEXTAGENT_DRAFT_TTL = toString agent.draftTtlSeconds;
+          TEXTAGENT_MODE = agent.autopilot.mode;
+          TEXTAGENT_WORKING_START = agent.autopilot.workingStart;
+          TEXTAGENT_WORKING_END = agent.autopilot.workingEnd;
+          TEXTAGENT_CONFIDENCE_THRESHOLD = toString agent.autopilot.confidenceThreshold;
+          TEXTAGENT_SIGNATURE = agent.autopilot.signature;
+          TEXTAGENT_MAX_AUTO = toString agent.autopilot.maxAutoPerConversation;
+          TEXTAGENT_VIP = lib.concatStringsSep "," agent.vipNumbers;
+          TEXTAGENT_OPT_OUT_KEYWORDS = lib.concatStringsSep "," agent.optOutKeywords;
+          TEXTAGENT_BRIEFING_HOUR = toString agent.briefing.hour;
+          TEXTAGENT_MISSED_CALL = if agent.missedCall.enable then "1" else "0";
+          TEXTAGENT_MISSED_CALL_GRACE = toString agent.missedCall.transcriptGraceSeconds;
+          TEXTAGENT_LENS_URL = if agent.lensUrl != null then agent.lensUrl else "";
+          TEXTAGENT_LENS_CONTEXT_DAYS = toString agent.lensContextDays;
+          TEXTAGENT_WEBHOOK_LOG = "${messagingRoDir}/inbound.jsonl";
+          TEXTAGENT_BRIDGE_URL = "http://127.0.0.1:${toString cfg.messaging.port}";
+          TEXTAGENT_OWN_DID = if cfg.messaging.did != null then cfg.messaging.did else "";
+        }
+        // (lib.optionalAttrs transcriptsAvailable {
+          TEXTAGENT_TRANSCRIPTS_DIR = transcriptsDir;
+        })
+        // lib.optionalAttrs (agent.briefing.mailerCommand != null) {
+          TEXTAGENT_MAILER_COMMAND = lib.getExe agent.briefing.mailerCommand;
+          TEXTAGENT_BRIEFING_FROM = agent.briefing.fromAddress;
+          TEXTAGENT_BRIEFING_TO = agent.briefing.toAddress;
+        };
       serviceConfig = {
         ExecStart = "${pkgs.python3}/bin/python3 ${./text-agent.py}";
         StateDirectory = "telephony-textagent";
