@@ -1807,20 +1807,37 @@ in
 
     messaging.whatsapp.enable = lib.mkEnableOption "the WhatsApp lane of the messaging bridge (requires messaging.enable): whatsapp:+E164 destinations (and inbound WhatsApp messages) ride the Telnyx WhatsApp API (POST /v2/messages/whatsapp) instead of SMS — free-form text and one medium per message inside the 24-hour customer-service window; template sends stay portal-side";
 
-    messaging.whatsapp.did = lib.mkOption {
-      type = lib.types.nullOr (lib.types.strMatching "^\\+[0-9]{6,15}$");
-      default = null;
-      example = "+15550100001";
+    messaging.whatsapp.dids = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "^\\+[0-9]{6,15}$");
+      default = [];
+      example = [ "+15550100001" "+496920085788" ];
       description = ''
-        E.164 number registered for WhatsApp Business (the WhatsApp API
-        From-number). Must be a number that completed Telnyx's embedded
-        signup (portal: Messaging → WhatsApp) — voice-call verification
-        is the reliable path for virtual/DID numbers, Meta rates SMS
-        OTP delivery to them "Not Recommended". Required when
-        messaging.whatsapp.enable is true; can be the same number as
-        messaging.did (one number may carry SMS, voice AND WhatsApp),
-        but it is never defaulted silently: an unverified number sends
-        nothing.
+        E.164 numbers registered for WhatsApp Business — the WhatsApp
+        API From-numbers. Every one must have completed Telnyx's
+        embedded signup (portal: Messaging → WhatsApp); voice-call
+        verification is the reliable path for virtual/DID numbers, Meta
+        rates SMS OTP delivery to them "Not Recommended". Required
+        non-empty when messaging.whatsapp.enable is true. The FIRST
+        entry is the default From (a destination no fromByCountry rule
+        matches); SMS and WhatsApp may share a number. An unverified
+        number is never defaulted silently: the carrier refuses its
+        sends.
+      '';
+    };
+
+    messaging.whatsapp.fromByCountry = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.strMatching "^\\+[0-9]{6,15}$");
+      default = {};
+      example = {
+        "+49" = "+496920085788";
+        "+44" = "+443301901388";
+      };
+      description = ''
+        Destination calling-code → WhatsApp From-number, longest prefix
+        wins (a +49 destination answers from the German DID). Every
+        value must be one of messaging.whatsapp.dids. An inbound
+        customer thread always replies from the number the customer
+        wrote to, whatever this map says.
       '';
     };
 

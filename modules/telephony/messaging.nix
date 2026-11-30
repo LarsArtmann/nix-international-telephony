@@ -27,7 +27,7 @@
 #      whatsapp:+<E164> ride Telnyx's WhatsApp API instead — inbound
 #      WhatsApp senders are tagged with the same prefix so webphone
 #      threads key identically in both directions. Fails closed (502
-#      with setup guidance) until whatsapp.did names a number that
+#      with setup guidance) until whatsapp.dids names numbers that
 #      completed the portal's embedded signup.
 #
 # Contracts are pinned by tests/test_telnyx_bridge.py (stdlib unittest);
@@ -85,8 +85,12 @@ in
           message = "services.telephony.messaging.webhookTokenFile is required when messaging is enabled (the /recent reader is token-gated).";
         }
         {
-          assertion = !(cfg.messaging.whatsapp.enable && cfg.messaging.whatsapp.did == null);
-          message = "services.telephony.messaging.whatsapp.did must be set when messaging.whatsapp.enable is true (a number that completed Telnyx's WhatsApp embedded signup — portal: Messaging → WhatsApp).";
+          assertion = !(cfg.messaging.whatsapp.enable && cfg.messaging.whatsapp.dids == [ ]);
+          message = "services.telephony.messaging.whatsapp.dids must name at least one number when messaging.whatsapp.enable is true (numbers that completed Telnyx's WhatsApp embedded signup — portal: Messaging → WhatsApp).";
+        }
+        {
+          assertion = builtins.all (from: builtins.elem from cfg.messaging.whatsapp.dids) (builtins.attrValues cfg.messaging.whatsapp.fromByCountry);
+          message = "services.telephony.messaging.whatsapp.fromByCountry must map to numbers listed in messaging.whatsapp.dids (an unlisted number is not WhatsApp-registered).";
         }
         {
           assertion = !(cfg.messaging.fax.enable && cfg.messaging.fax.connectionId == "");
@@ -135,10 +139,16 @@ in
           SMS_TO_EXTENSION = cfg.messaging.ownerExtension;
           FROM_NUMBER = if cfg.messaging.did != null then cfg.messaging.did else "";
           WHATSAPP_FROM =
-            if cfg.messaging.whatsapp.enable && cfg.messaging.whatsapp.did != null then
-              cfg.messaging.whatsapp.did
+            if cfg.messaging.whatsapp.enable && cfg.messaging.whatsapp.dids != [ ] then
+              builtins.head cfg.messaging.whatsapp.dids
             else
               "";
+          # The full WhatsApp From set + the per-calling-code selection
+          # (longest prefix wins), comma-joined: one env line, no secret.
+          WHATSAPP_FROMS = lib.concatStringsSep "," cfg.messaging.whatsapp.dids;
+          WHATSAPP_FROM_BY_COUNTRY = lib.concatStringsSep "," (
+            lib.mapAttrsToList (code: from: "${code}=${from}") cfg.messaging.whatsapp.fromByCountry
+          );
           FAX_CONNECTION_ID = if cfg.messaging.fax.enable then cfg.messaging.fax.connectionId else "";
           FAX_FROM_NUMBER =
             if cfg.messaging.fax.enable && cfg.messaging.fax.from != null then cfg.messaging.fax.from else "";

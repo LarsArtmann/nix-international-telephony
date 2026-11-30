@@ -94,6 +94,8 @@ deployment's ``FROM_NUMBER`` and ``PUBLIC_BASE_URL``):
 - ``SMS_TO_EXTENSION`` (1000) — owner extension for inbound SMS/MMS
 - ``FROM_NUMBER`` (empty sentinel) — outbound CLI, the messaging DID
 - ``WHATSAPP_FROM`` (empty sentinel) — WhatsApp-enabled from-number;
+- ``WHATSAPP_FROMS`` / ``WHATSAPP_FROM_BY_COUNTRY`` (comma lists) — the
+  whole WhatsApp From set and the per-calling-code selection;
    empty means the WhatsApp lane fails closed with setup guidance
 - ``FAX_CONNECTION_ID`` (empty sentinel) — Telnyx connection id the
    fax lane sends with; empty disables the lane (actionable 502)
@@ -156,6 +158,28 @@ TELNYX_MESSAGES_API = TELNYX_API_BASE + "/messages"
 TELNYX_WHATSAPP_API = TELNYX_API_BASE + "/messages/whatsapp"
 TELNYX_FAXES_API = TELNYX_API_BASE + "/faxes"
 WHATSAPP_FROM = os.environ.get("WHATSAPP_FROM", "")
+# Every WhatsApp-registered From (the module's whatsapp.dids); the
+# legacy single WHATSAPP_FROM stays the one-element shape.
+WHATSAPP_FROMS = tuple(
+    dict.fromkeys(
+        number
+        for number in [WHATSAPP_FROM] + os.environ.get("WHATSAPP_FROMS", "").split(",")
+        if number
+    )
+)
+# Destination calling code -> From ("+49=+4969…", comma-joined env).
+WHATSAPP_FROM_BY_COUNTRY = {}
+for rule in os.environ.get("WHATSAPP_FROM_BY_COUNTRY", "").split(","):
+    code, sep, from_number = rule.partition("=")
+    if sep and code.startswith("+") and from_number in WHATSAPP_FROMS:
+        WHATSAPP_FROM_BY_COUNTRY[code] = from_number
+# Thread memory: a customer's 24-hour window is bound to the number
+# they wrote TO, so their thread replies from exactly that number. The
+# last inbound per sender wins; a restart falls back to the country
+# rule (documented, honest — the carrier refuses a From outside a
+# window rather than misdelivering).
+WHATSAPP_THREAD_FROMS = {}
+WHATSAPP_THREAD_FROMS_MAX = 5000
 FAX_CONNECTION_ID = os.environ.get("FAX_CONNECTION_ID", "")
 FAX_FROM_NUMBER = os.environ.get("FAX_FROM_NUMBER", "")
 WHATSAPP_CHANNEL = "whatsapp"
@@ -1198,6 +1222,7 @@ def forward_inbound_message(payload, deadline=None):
     if whatsapp:
         text, media_entries = whatsapp_inbound_content(payload)
         sender = whatsapp_thread_address(phone_number(payload.get("from")))
+        remember_whatsapp_thread(sender, phone_number(payload.get("to")))
     else:
         text = text_of(payload.get("text"))
         media_entries = dict_list(payload.get("media"))
@@ -1652,11 +1677,42 @@ def build_whatsapp_message(text, files):
     return {"type": kind, kind: media}, None
 
 
+def remember_whatsapp_thread(sender, received_on):
+    """Bind a customer's thread to the WhatsApp number they wrote to."""
+    if received_on in WHATSAPP_FROMS:
+        if len(WHATSAPP_THREAD_FROMS) >= WHATSAPP_THREAD_FROMS_MAX:
+            WHATSAPP_THREAD_FROMS.clear()
+        WHATSAPP_THREAD_FROMS[sender] = received_on
+
+
+def whatsapp_from_for(to):
+    """The WhatsApp From for a destination, or None when none is configured.
+
+    Order: the number this customer last wrote to (the 24-hour window
+    is per From), then the longest matching calling-code rule, then the
+    first configured From.
+    """
+    if not WHATSAPP_FROMS:
+        return None
+    thread_from = WHATSAPP_THREAD_FROMS.get(whatsapp_thread_address(to))
+    if thread_from:
+        return thread_from
+    digits = to.lstrip("+")
+    best = None
+    for code, from_number in WHATSAPP_FROM_BY_COUNTRY.items():
+        if digits.startswith(code.lstrip("+")) and (best is None or len(code) > len(best[0])):
+            best = (code, from_number)
+    if best:
+        return best[1]
+    return WHATSAPP_FROMS[0]
+
+
 def telnyx_send_whatsapp(to, whatsapp_message):
     """Send a WhatsApp message via the Telnyx API. Returns (provider_ref, error)."""
-    if not WHATSAPP_FROM:
+    from_number = whatsapp_from_for(to)
+    if from_number is None:
         return None, ACTIONABLE_WHATSAPP_DISABLED
-    payload = {"from": WHATSAPP_FROM, "to": to, "whatsapp_message": whatsapp_message}
+    payload = {"from": from_number, "to": to, "whatsapp_message": whatsapp_message}
     return telnyx_api_send(
         lambda key: http_json("POST", TELNYX_WHATSAPP_API, payload, telnyx_headers(key), safe_to_retry=False),
         refusal_text=lambda status, body: whatsapp_rejection_guidance(telnyx_rejection(status, body)),
@@ -2047,6 +2103,8 @@ class Handler(BaseHTTPRequestHandler):
                     "sms_to_extension": SMS_TO_EXTENSION,
                     "from_number": FROM_NUMBER,
                     "whatsapp_from": WHATSAPP_FROM or None,
+                    "whatsapp_froms": list(WHATSAPP_FROMS) or None,
+                    "whatsapp_from_by_country": WHATSAPP_FROM_BY_COUNTRY or None,
                     "fax": {
                         "enabled": bool(FAX_CONNECTION_ID and FAX_FROM_NUMBER),
                         "from": FAX_FROM_NUMBER or None,
@@ -2103,7 +2161,7 @@ def main():
     print(
         f"telnyx-webhooks: listening on {BIND[0]}:{BIND[1]}, "
         f"webphone={WEBPHONE_URL} owner_ext={SMS_TO_EXTENSION} from={FROM_NUMBER} "
-        f"whatsapp={WHATSAPP_FROM or 'disabled (whatsapp: destinations 502)'} "
+        f"whatsapp={','.join(WHATSAPP_FROMS) or 'disabled (whatsapp: destinations 502)'} "
         f"fax={FAX_FROM_NUMBER or 'disabled (gateway fax 502)'} via connection "
         f"{FAX_CONNECTION_ID or '-'} "
         f"mms_media={PUBLIC_BASE_URL}/mms-media (dir {MEDIA_DIR}) "
