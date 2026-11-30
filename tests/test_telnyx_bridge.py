@@ -442,6 +442,9 @@ class BridgeCase(unittest.TestCase):
         bridge.FAX_CONNECTION_ID = ""  # fax lane disabled unless a test enables it
         bridge.FAX_FROM_NUMBER = ""
         bridge.WHATSAPP_FROM = ""  # WhatsApp lane disabled unless a test enables it
+        bridge.WHATSAPP_FROMS = ()
+        bridge.WHATSAPP_FROM_BY_COUNTRY = {}
+        bridge.WHATSAPP_THREAD_FROMS = {}
         bridge.SMS_TO_EXTENSION = "1000"
         bridge.FROM_NUMBER = "+15550100000"
         bridge.MEDIA_DIR = tmp / "media"
@@ -1947,6 +1950,94 @@ class BridgeTest(BridgeCase):
             self.assertEqual(sent["body"]["body"], "photo incoming")
             events = [call.args[0] for call in logged.call_args_list]
             self.assertIn("inbound mms media fetch failed", events)
+
+
+class WhatsAppFromSelectionTest(BridgeCase):
+    """Several WhatsApp numbers: which one a send goes out from."""
+
+    def configure(self, froms, by_country=None):
+        bridge.WHATSAPP_FROM = froms[0]
+        bridge.WHATSAPP_FROMS = tuple(froms)
+        bridge.WHATSAPP_FROM_BY_COUNTRY = by_country or {}
+        bridge.WHATSAPP_THREAD_FROMS = {}
+
+    def sent_from(self, destination):
+        status, _ = self.whatsapp_send(destination, "hi")
+        self.assertEqual(status, 200)
+        return StubUpstreamHandler.seen[-1]["body"]["from"]
+
+    def test_country_rule_longest_prefix_wins(self):
+        self.configure(
+            ["+15550100000", "+496920085788", "+12505001111"],
+            {"+49": "+496920085788", "+125": "+12505001111"},
+        )
+        self.assertEqual(self.sent_from("whatsapp:+4915112345678"), "+496920085788")
+        # +1 250 (a +125 country code) beats the bare +1 family rule set.
+        self.assertEqual(self.sent_from("whatsapp:+12505001234"), "+12505001111")
+
+    def test_unmatched_destination_falls_back_to_first_from(self):
+        self.configure(["+15550100000", "+496920085788"], {"+49": "+496920085788"})
+        self.assertEqual(self.sent_from("whatsapp:+48223106988"), "+15550100000")
+
+    def test_inbound_thread_replies_from_the_number_the_customer_wrote_to(self):
+        self.configure(["+15550100000", "+48223106988"], {"+49": "+496920085788"})
+        status, payload = self.telnyx_event(
+            {
+                "event_type": "message.received",
+                "payload": {
+                    "id": "wa-multi",
+                    "type": "WHATSAPP",
+                    "from": {"phone_number": "+4915112345678"},
+                    "to": "+48223106988",
+                    "text": "hello",
+                },
+            }
+        )
+        self.assertEqual((status, payload["ok"]), (200, True))
+        # The country rule says the German DID, but the 24-hour window the
+        # customer opened lives on the Warsaw number they actually wrote to.
+        self.assertEqual(self.sent_from("whatsapp:+4915112345678"), "+48223106988")
+
+    def test_inbound_to_a_foreign_number_does_not_bind(self):
+        self.configure(["+15550100000"], {"+49": "+496920085788"})
+        status, _ = self.telnyx_event(
+            {
+                "event_type": "message.received",
+                "payload": {
+                    "id": "wa-foreign",
+                    "type": "WHATSAPP",
+                    "from": {"phone_number": "+4915112345678"},
+                    "to": "+44000000000",
+                    "text": "hello",
+                },
+            }
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(bridge.WHATSAPP_THREAD_FROMS, {})
+
+    def test_single_from_shape_keeps_working(self):
+        # Legacy shape: only WHATSAPP_FROM set, no list.
+        bridge.WHATSAPP_FROM = "+15550100000"
+        bridge.WHATSAPP_FROMS = ()
+        self.assertEqual(bridge.whatsapp_from_for("+4915112345678"), "+15550100000")
+
+    def test_no_from_is_still_the_actionable_502(self):
+        status, payload = self.whatsapp_send("whatsapp:+4915112345678")
+        self.assertEqual((status, payload["error"]), (502, bridge.ACTIONABLE_WHATSAPP_DISABLED))
+
+    def test_health_reports_the_whole_from_set(self):
+        self.configure(["+15550100000", "+496920085788"], {"+49": "+496920085788"})
+        status, payload = http("GET", f"{self.base}/gateway/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["whatsapp_froms"], ["+15550100000", "+496920085788"])
+        self.assertEqual(payload["whatsapp_from_by_country"], {"+49": "+496920085788"})
+
+    def test_thread_memory_is_bounded(self):
+        self.configure(["+15550100000", "+496920085788"])
+        bridge.WHATSAPP_THREAD_FROMS_MAX = 2
+        for index in range(3):
+            bridge.remember_whatsapp_thread(f"whatsapp+4915{index}", "+496920085788")
+        self.assertEqual(len(bridge.WHATSAPP_THREAD_FROMS), 1)
 
 
 class Ed25519Test(unittest.TestCase):

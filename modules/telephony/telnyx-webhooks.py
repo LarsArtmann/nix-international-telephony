@@ -1677,9 +1677,14 @@ def build_whatsapp_message(text, files):
     return {"type": kind, kind: media}, None
 
 
+def whatsapp_from_set():
+    """The configured WhatsApp From numbers, first = default."""
+    return WHATSAPP_FROMS or ((WHATSAPP_FROM,) if WHATSAPP_FROM else ())
+
+
 def remember_whatsapp_thread(sender, received_on):
     """Bind a customer's thread to the WhatsApp number they wrote to."""
-    if received_on in WHATSAPP_FROMS:
+    if received_on in whatsapp_from_set():
         if len(WHATSAPP_THREAD_FROMS) >= WHATSAPP_THREAD_FROMS_MAX:
             WHATSAPP_THREAD_FROMS.clear()
         WHATSAPP_THREAD_FROMS[sender] = received_on
@@ -1692,7 +1697,8 @@ def whatsapp_from_for(to):
     is per From), then the longest matching calling-code rule, then the
     first configured From.
     """
-    if not WHATSAPP_FROMS:
+    froms = whatsapp_from_set()
+    if not froms:
         return None
     thread_from = WHATSAPP_THREAD_FROMS.get(whatsapp_thread_address(to))
     if thread_from:
@@ -1700,11 +1706,13 @@ def whatsapp_from_for(to):
     digits = to.lstrip("+")
     best = None
     for code, from_number in WHATSAPP_FROM_BY_COUNTRY.items():
+        if from_number not in froms:
+            continue
         if digits.startswith(code.lstrip("+")) and (best is None or len(code) > len(best[0])):
             best = (code, from_number)
     if best:
         return best[1]
-    return WHATSAPP_FROMS[0]
+    return froms[0]
 
 
 def telnyx_send_whatsapp(to, whatsapp_message):
@@ -2103,7 +2111,7 @@ class Handler(BaseHTTPRequestHandler):
                     "sms_to_extension": SMS_TO_EXTENSION,
                     "from_number": FROM_NUMBER,
                     "whatsapp_from": WHATSAPP_FROM or None,
-                    "whatsapp_froms": list(WHATSAPP_FROMS) or None,
+                    "whatsapp_froms": list(whatsapp_from_set()) or None,
                     "whatsapp_from_by_country": WHATSAPP_FROM_BY_COUNTRY or None,
                     "fax": {
                         "enabled": bool(FAX_CONNECTION_ID and FAX_FROM_NUMBER),
@@ -2161,7 +2169,7 @@ def main():
     print(
         f"telnyx-webhooks: listening on {BIND[0]}:{BIND[1]}, "
         f"webphone={WEBPHONE_URL} owner_ext={SMS_TO_EXTENSION} from={FROM_NUMBER} "
-        f"whatsapp={','.join(WHATSAPP_FROMS) or 'disabled (whatsapp: destinations 502)'} "
+        f"whatsapp={','.join(whatsapp_from_set()) or 'disabled (whatsapp: destinations 502)'} "
         f"fax={FAX_FROM_NUMBER or 'disabled (gateway fax 502)'} via connection "
         f"{FAX_CONNECTION_ID or '-'} "
         f"mms_media={PUBLIC_BASE_URL}/mms-media (dir {MEDIA_DIR}) "
