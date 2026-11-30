@@ -573,6 +573,27 @@ class BridgeCase(unittest.TestCase):
     def hook_paths(self):
         return [seen["path"] for seen in StubUpstreamHandler.seen]
 
+    def whatsapp_send(self, to, body="hi from whatsapp", files=()):
+        fields = {"kind": "message", "owner": "1000", "to": to, "body": body}
+        payload, content_type = multipart(fields, files=files)
+        return http(
+            "POST",
+            f"{self.base}/gateway/message",
+            payload,
+            {
+                "Content-Type": content_type,
+                "Authorization": f"Bearer {WEBPHONE_SECRET}",
+            },
+        )
+
+    def telnyx_event(self, data):
+        return http(
+            "POST",
+            f"{self.base}/telnyx/webhooks",
+            json.dumps({"data": data}).encode(),
+            {"Content-Type": "application/json"},
+        )
+
 
 def loopback_only(connect):
     """A stand-in gate for tests: this host's own addresses use ``connect``; every other name keeps the real gate."""
@@ -992,19 +1013,6 @@ class BridgeTest(BridgeCase):
         )
 
     # /gateway/message — WhatsApp lane (whatsapp: destinations)
-
-    def whatsapp_send(self, to, body="hi from whatsapp", files=()):
-        fields = {"kind": "message", "owner": "1000", "to": to, "body": body}
-        payload, content_type = multipart(fields, files=files)
-        return http(
-            "POST",
-            f"{self.base}/gateway/message",
-            payload,
-            {
-                "Content-Type": content_type,
-                "Authorization": f"Bearer {WEBPHONE_SECRET}",
-            },
-        )
 
     def test_whatsapp_text_roundtrip(self):
         # The channel selector is the destination prefix: a whatsapp:
