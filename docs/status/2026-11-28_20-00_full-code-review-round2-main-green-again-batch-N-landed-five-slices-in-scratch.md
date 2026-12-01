@@ -372,23 +372,23 @@ Technical, in priority order:
 19. DOMAIN_LANGUAGE: the lens "behind the lens's htpasswd" sentence;
     terms for the delivered set, the claim and the ESL client.
 20. `AGENTS.md`: the lessons of this session (socket timeout is per
-   read; `socket.socket(fileno=)` takes the descriptor;
-   `ipaddress` calls multicast and NAT64 of a private address global;
-   RFC 8032 long-message vectors are garbled in the text rendering;
-   `systemctl show -p LoadCredential --value` prints nothing; a flake
-   reads the git index for new files, `git add` after every edit;
-   never block on a wait).
+    read; `socket.socket(fileno=)` takes the descriptor;
+    `ipaddress` calls multicast and NAT64 of a private address global;
+    RFC 8032 long-message vectors are garbled in the text rendering;
+    `systemctl show -p LoadCredential --value` prints nothing; a flake
+    reads the git index for new files, `git add` after every edit;
+    never block on a wait).
 21. `TODO_LIST.md`: rows for T19 to T27, the acknowledge-first
-   redesign, the durable delivered set, the signature default, the
-   pbx-artmann edge renderer, the operator health card, the
-  `verify-live.sh` port override, and the 20 docs-tooling findings of
-  the 2026-11-27 report (section f, item 24).
+    redesign, the durable delivered set, the signature default, the
+    pbx-artmann edge renderer, the operator health card, the
+    `verify-live.sh` port override, and the 20 docs-tooling findings of
+    the 2026-11-27 report (section f, item 24).
 22. Archive ritual for the three 2026-11-27/28 status reports and this
-  one, with the marker and rendering gates.
+    one, with the marker and rendering gates.
 23. Re-base the round-2 plan on the measured pace.
 24. T26: the review HTML at `docs/reviews/`, spliced from the kit.
 25. T27: full discovery, `nix fmt`, `telephony-eval`, BuildFlow full,
-   the CI tip verdict.
+    the CI tip verdict.
 
 ## g) QUESTIONS FOR THE OWNER
 

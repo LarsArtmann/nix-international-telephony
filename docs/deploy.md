@@ -19,7 +19,7 @@ step below.
 | DNS              | `A` (and `AAAA`) record for your domain (e.g. `pbx.example.com`) pointing at the server. ACME needs ports 80 and 443 reachable from the internet.                                            |
 | Operator SSH key | `hosts/pbx-prod` authorizes the keys tracked in the [nix-ssh-config](https://github.com/LarsArtmann/nix-ssh-config) input (`sshKeys`). Swap in your own `authorizedKeys` if that is not you. |
 | ITSP account     | Optional until you want PSTN calls: SIP username/password, proxy, one DID (your inbound number), and the provider's source IP ranges for the ACL.                                            |
-| Secrets          | 8 mandatory plus the optional ones (short random strings), generated in step 3.                                                                                                                          |
+| Secrets          | 8 mandatory plus the optional ones (short random strings), generated in step 3.                                                                                                              |
 
 Ports: the module opens everything the stack needs itself (see the
 canonical listening-port table in
@@ -91,19 +91,19 @@ world-readable Nix store, and exactly-one-of plain/file is asserted at eval
 time. The files it expects (all single-line):
 
 | File (`secretsDir = /var/lib/telephony-secrets` as shipped) | Option reading it                                                                                                            |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `telephony_event_socket`           | `eventSocketPasswordFile` (fs_cli)                                                                                           |
-| `telephony_ext_1000` / `_1001`     | `extensions.<n>.passwordFile`                                                                                                |
-| `telephony_turn`                   | `turn.authSecretFile` (coturn)
-| `telephony_operator_password`      | `operator.apiPasswordFile` (the operator window is on in the template; basic-auth and OIDC login both need it)                                                                                               |
-| `telephony_gw_itsp`                | `gateways.itsp.passwordFile`                                                                                                 |
-| `telephony_recordings`             | `recording.serve.basicAuthPasswordFile` (only if enabled)                                                                    |
-| `telephony_backup_repo`            | `backups.repositoryFile` (restic URL, e.g. Storage Box)                                                                      |
-| `telephony_backup_password`        | `backups.passwordFile` (restic repo password)                                                                                |
-| `telephony_alert_url`              | `alerts.urlFile` (webhook that receives unit failures)                                                                       |
-| `webphone_gateway_secret`          | `messaging.gatewaySecretFile` (only when messaging.enable: shared secret with the webphone webhook gateway)                  |
-| `telnyx_api_key`                   | `messaging.telnyxApiKeyFile` (only when messaging.enable: Telnyx V2 API key; a `PLACEHOLDER*` content fails outbound closed) |
-| `telephony_webhook_token`          | `messaging.webhookTokenFile` (only when messaging.enable: bearer token gating GET /telnyx/webhooks/recent)                   |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `telephony_event_socket`                                    | `eventSocketPasswordFile` (fs_cli)                                                                                           |
+| `telephony_ext_1000` / `_1001`                              | `extensions.<n>.passwordFile`                                                                                                |
+| `telephony_turn`                                            | `turn.authSecretFile` (coturn)                                                                                               |
+| `telephony_operator_password`                               | `operator.apiPasswordFile` (the operator window is on in the template; basic-auth and OIDC login both need it)               |
+| `telephony_gw_itsp`                                         | `gateways.itsp.passwordFile`                                                                                                 |
+| `telephony_recordings`                                      | `recording.serve.basicAuthPasswordFile` (only if enabled)                                                                    |
+| `telephony_backup_repo`                                     | `backups.repositoryFile` (restic URL, e.g. Storage Box)                                                                      |
+| `telephony_backup_password`                                 | `backups.passwordFile` (restic repo password)                                                                                |
+| `telephony_alert_url`                                       | `alerts.urlFile` (webhook that receives unit failures)                                                                       |
+| `webphone_gateway_secret`                                   | `messaging.gatewaySecretFile` (only when messaging.enable: shared secret with the webphone webhook gateway)                  |
+| `telnyx_api_key`                                            | `messaging.telnyxApiKeyFile` (only when messaging.enable: Telnyx V2 API key; a `PLACEHOLDER*` content fails outbound closed) |
+| `telephony_webhook_token`                                   | `messaging.webhookTokenFile` (only when messaging.enable: bearer token gating GET /telnyx/webhooks/recent)                   |
 
 Generate values, e.g. `openssl rand -hex 24` (on hosts with the default
 `opsTools` baseline openssl is already on the shell; otherwise
@@ -117,7 +117,7 @@ template: that is where sops-nix renders them at activation (the
 shipped value is the manual-files directory below).
 
 **Option B — manual runtime files.** Keep the shipped `secretsDir =
-"/var/lib/telephony-secrets" (a persistent directory; `/run` is tmpfs and
+"/var/lib/telephony-secrets" (a persistent directory;`/run` is tmpfs and
 empties on reboot), then on
 target host before the first switch:
 

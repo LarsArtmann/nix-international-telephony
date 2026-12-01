@@ -228,7 +228,7 @@ if [ -n "${PBX_EXTENSION:-}" ] && [ -n "${PBX_PASSWORD:-}" ]; then
 	csrf_token="$(printf '%s' "$csrf_body" | sed -n 's/.*"token"\s*:\s*"\([^"]*\)".*/\1/p' | head -1)"
 	if [ -z "$csrf_token" ]; then
 		result SKIP "vm audio fetch" "no csrf_token from /api/csrf (shape drift?)"
-	elif case "$csrf_token" in *\"* | *\\*) false ;; *) true ;; esac; then
+	elif case "$csrf_token" in *\"* | *\\*) false ;; *) true ;; esac then
 		# 2. Session mint. The body is built with json.dumps (a password may
 		# hold any character) and the headers ride the curl config on stdin.
 		PBX_EXTENSION="$PBX_EXTENSION" PBX_PASSWORD="$PBX_PASSWORD" python3 -c \
