@@ -34,6 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Comments.** The gateway parameter header lists all 18 gateway fields;
   the IVR menu comment names the `ivr` application; the two `bug:`
   comments the todo-checker read as critical markers are reworded.
+- **Static analysis.** mypy over `modules packages scripts tests` is down
+  to one finding, an unannotated dict in the in-flight WhatsApp work
+  (`WHATSAPP_THREAD_FROMS`): the module-level caches carry dict
+  annotations, the review API's `api` attribute is declared instead of
+  `None`, the reconciler's two `patch_extras` variants share one
+  signature (`functools.partial`), the marker gate's `peak` is narrowed
+  before the comparison, the catalog exporter casts its untyped catalog
+  tables, and two test files cast their fakes. bandit's four high
+  findings are gone: the three content hashes in the text agent are
+  `usedforsecurity=False`, and the SIP digest's MD5 carries the
+  protocol reason.
 
 ### Fixed (2026-11-29 — the review of the review: vacuous test arms, proxy-sensitive loopback clients, gate exit codes, docs)
 

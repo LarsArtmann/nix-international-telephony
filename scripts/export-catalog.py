@@ -396,7 +396,7 @@ def selftest() -> None:
 
     # 5. Every ref resolves INSIDE this tree (per-source lint runs isolated).
     local_ids: set[str] = {Path(part).parts[1] for part in cast(set[str], expected) if part.count("/") > 1}
-    local_ids |= {evt["id"] for evt in EVENTS}
+    local_ids |= {str(evt["id"]) for evt in EVENTS}
     for rel, text in tree.items():
         fm = frontmatter_of(text) or ""
         refs = re.findall(r"^\s+(?:-\s+)?id: (\S+)$", fm, flags=re.MULTILINE)
