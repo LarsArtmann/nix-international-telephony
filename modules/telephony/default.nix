@@ -173,6 +173,18 @@ in
         message = "services.telephony.extensions must define at least one extension.";
       }
       {
+        assertion = builtins.all (name: builtins.match "[0-9]{2,7}" name != null) (
+          builtins.attrNames cfg.extensions
+        );
+        message = "services.telephony.extensions: every extension number is 2 to 7 digits; offending names: ${
+          builtins.concatStringsSep ", " (
+            builtins.filter (name: builtins.match "[0-9]{2,7}" name == null) (
+              builtins.attrNames cfg.extensions
+            )
+          )
+        }";
+      }
+      {
         assertion = lib.all (ext: exactlyOneSecret ext.password ext.passwordFile) (
           builtins.attrValues cfg.extensions
         );

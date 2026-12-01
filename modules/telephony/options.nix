@@ -19,8 +19,11 @@ let
   digitString = lib.types.strMatching "^[0-9]+$";
 
   # ONE type per vocabulary shape (docs/DOMAIN_LANGUAGE.md): an IPv4
-  # host address or CIDR, and an E.164 number with the leading plus.
-  ipv4Cidr = lib.types.strMatching "^[0-9]{1,3}(\\.[0-9]{1,3}){3}(/[0-9]{1,2})?$";
+  # host address or CIDR (each octet 0-255, prefix 0-32), and an E.164
+  # number with the leading plus. Strict at eval: a consumer typo fails
+  # here, never at the socket bind.
+  octet = "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])";
+  ipv4Cidr = lib.types.strMatching "^${octet}(\\.${octet}){3}(/([1-9]|[12][0-9]|3[0-2]))?$";
   e164 = lib.types.strMatching "^\\+[0-9]{6,15}$";
 
   conferenceType = lib.types.submodule {
