@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-01 — `nix-ssh-config` pin)
+
+- **Relock `nix-ssh-config` 8c083ed1 → 66d7941b** (2026-09-22 → 2026-12-01,
+  past v0.1.6): the module delta is comments only (the fastfetch login
+  greeting's description and the shell-hook rationale), so no rendered
+  sshd config moves; the 90-day staleness gate no longer trips. The
+  input's private `home-manager` copy moved with it (4ac5a2ae →
+  84b10ba48); it is unused by this stack (the module imports no
+  home-manager module).
+
 ### Changed (2026-12-01 — the WhatsApp From set)
 
 - **`messaging.whatsapp.did` became `messaging.whatsapp.dids`** (a list;
