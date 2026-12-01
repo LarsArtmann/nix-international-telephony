@@ -1092,19 +1092,29 @@ let
   # Strict option TYPES (ipv4Cidr: octets 0-255, prefix 0-32): a type
   # error throws at eval, so it never reaches config.assertions, and an
   # option type is checked only when its value is FORCED — the probe
-  # forces the option itself (a toplevel that never reads the value
-  # would accept it). The tls-mode host is the control; each violation
-  # must be refused. The extension-number rule is an assertion and rides
-  # the negativeChecks table above.
+  # deep-forces the option's value (an unforced list hands tryEval a
+  # success whose elements still sleep the throw; a toplevel that never
+  # reads the value accepts it outright). The tls-mode host is the
+  # control; each violation must be refused. The 2-to-7-digit
+  # extension-number rule is an assertion and rides the negativeChecks
+  # table above.
   typeChecks =
     concatMapStringsSep "\n"
       (
         args:
         let
-          control = builtins.tryEval (negativeHost { }).config.services.telephony.firewall.restrictExternalTo;
-          rejected = builtins.tryEval (negativeHost {
+          cidrsOf =
+            host:
+            let
+              cidrs = host.config.services.telephony.firewall.restrictExternalTo;
+            in
+            builtins.deepSeq cidrs cidrs;
+          control = builtins.tryEval (cidrsOf (negativeHost { }));
+          rejected = builtins.tryEval (
+            cidrsOf (negativeHost {
               services.telephony.firewall.restrictExternalTo = args.cidr;
-            }).config.services.telephony.firewall.restrictExternalTo;
+            })
+          );
         in
         "${args.name}: ${
           if !control.success then
