@@ -1814,8 +1814,11 @@ in
 
     messaging.whatsapp.dids = lib.mkOption {
       type = lib.types.listOf e164;
-      default = [];
-      example = [ "+15550100001" "+496920085788" ];
+      default = [ ];
+      example = [
+        "+15550100001"
+        "+496920085788"
+      ];
       description = ''
         E.164 numbers registered for WhatsApp Business — the WhatsApp
         API From-numbers. Every one must have completed Telnyx's
@@ -1832,7 +1835,7 @@ in
 
     messaging.whatsapp.fromByCountry = lib.mkOption {
       type = lib.types.attrsOf e164;
-      default = {};
+      default = { };
       example = {
         "+49" = "+496920085788";
         "+44" = "+443301901388";

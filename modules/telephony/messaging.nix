@@ -89,7 +89,9 @@ in
           message = "services.telephony.messaging.whatsapp.dids must name at least one number when messaging.whatsapp.enable is true (numbers that completed Telnyx's WhatsApp embedded signup — portal: Messaging → WhatsApp).";
         }
         {
-          assertion = builtins.all (from: builtins.elem from cfg.messaging.whatsapp.dids) (builtins.attrValues cfg.messaging.whatsapp.fromByCountry);
+          assertion = builtins.all (from: builtins.elem from cfg.messaging.whatsapp.dids) (
+            builtins.attrValues cfg.messaging.whatsapp.fromByCountry
+          );
           message = "services.telephony.messaging.whatsapp.fromByCountry must map to numbers listed in messaging.whatsapp.dids (an unlisted number is not WhatsApp-registered).";
         }
         {
