@@ -96,6 +96,7 @@ nix fmt                    # treefmt: nixfmt (nix) + prettier (operator webroot)
 nix build .#webphone       # webphone v2 Go binary (from the webphone input)
 nix build .#freeswitch-sounds
 nix run .#vm               # ephemeral demo VM (root autologin)
+nix build -L .#telephony-demo-wallclock   # extra-arg suites are PACKAGES, not checks (also the browser E2E: .#legacyPackages.x86_64-linux.telephony-browser); the pbx VM suite is the check named `telephony` (tests/pbx.nix)
 nix run .#initrd-audit -- --platform cloud <initrd-or-toplevel>  # driver gate
 gh run view <id> --json headSha,status,conclusion,event,jobs && gh run list -b main --limit 3  # airtight CI verdict: a canceled run is GitHub infra, not code (2026-09-26/29 reds were that). Infra-kill variants: "The operation was canceled" mid-eval AND step exit 143/SIGTERM (2026-09-30 ledger: 10 consecutive x86 kills, aarch64 green throughout, protocol capped at 3 reruns — beyond that it is an owner/support lane). RECLASSIFIED 2026-10-06: the Oct-1→5 22-run cancelled stretch was NOT infra — the cross-arch `--all-systems --no-build` step outgrew the 60-min job timeout (one nix process evaling ~140 derivations across both arches degrades from ~0.2s to ~7min/check; 63/70 checks done at the last kill); fixed by the per-system eval split + 120-min budget in ci.yml. A cancelled run now needs the job-log step timestamps read before calling it infra
 python3 scripts/markers_check.py          # per-item marker gate over archived snapshots + git-history verdict-count monotonicity arm (--self-test covers both); ALSO wired as checks.markers-check
@@ -467,14 +468,22 @@ one before touching that area. The sharpest traps, inline:
   via `buildflow list steps`): `ruff-check`, `ruff-check-fix`,
   `ruff-format`, `ruff-config-check`, `mypy-check`, `pytest-test`,
   `bandit-check`. The
-  findings gate's green shape (budget/kill mechanics in the archived
-  2026-10-07 triage report; upstream items BuildFlow#25–#28,
-  nix-ssh-config#5, pma#341, git-hooks.nix#754): exactly 2
-  error-severity nix-checker findings — the NAT 5060 tcp+udp
-  sourcePort pair in tests/nat.nix — plus 4 infos (sounds.nix pinned
-  hashes + hash.nix extraction suggestions); that IS green. The vulnix
-  advisory class (~15, BUILD-closure toolchain derivations, not the
-  deployed surface) and the flake-meta mainProgram advisory are
+  findings gate's green shape (re-derived 2026-12-01 on a quiet machine
+  with `nix fmt` and the doc counts healed BEFORE the run: 51 of 53
+  steps green, 121 findings, every one info or warning; the budget/kill
+  mechanics stay in the archived 2026-10-07 triage report): nix-checker
+  reports 12 (sounds.nix pinned hashes + hash.nix extraction
+  suggestions, the hosts/pbx 443 re-declaration note, the NAT 5060
+  tcp+udp sourcePort pair in tests/nat.nix), bandit's findings are all
+  info-level `assert_used` (zero high since the 2026-12-01 hash
+  annotations), mypy is one warning per in-flight module (the ladder in
+  mypy.ini decides what is checked), the `docs-gates` step is FRESH
+  (`--audit-all` stays red on the archived corpus, a pre-existing
+  ratchet, not a new gap). The two usual red steps are the
+  self-embedding checks (`doc-counts`, `format`, `pre-commit`) when the
+  tree moved under them, and `vulnix`, which can exit 2 under load. The
+  vulnix advisory class (~15, BUILD-closure toolchain derivations, not
+  the deployed surface) and the flake-meta mainProgram advisory are
   accepted noise. `scripts/markers_check.py` is the standing marker
   gate (zero unmarked across all archived snapshots; negative
   self-test).
