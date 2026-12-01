@@ -320,7 +320,7 @@ def dangling_refs() -> list:
         if evt["producer"] not in service_ids:
             problems.append(f"events/{evt['id']}: producer {evt['producer']!r} does not resolve in services")
     for flow in FLOWS:
-        refs: list[dict[str, str]] = flow["refs"]
+        refs = cast(list[dict[str, str]], flow["refs"])
         for idx in sorted(refs):
             for kind, rid in refs[idx].items():
                 pool = service_ids if kind == "service" else event_ids
@@ -395,7 +395,7 @@ def selftest() -> None:
             json.loads(tree[target])  # must be valid JSON Schema
 
     # 5. Every ref resolves INSIDE this tree (per-source lint runs isolated).
-    local_ids: set[str] = {Path(rel).parts[1] for rel in expected if rel.count("/") > 1}
+    local_ids: set[str] = {Path(part).parts[1] for part in cast(set[str], expected) if part.count("/") > 1}
     local_ids |= {evt["id"] for evt in EVENTS}
     for rel, text in tree.items():
         fm = frontmatter_of(text) or ""
