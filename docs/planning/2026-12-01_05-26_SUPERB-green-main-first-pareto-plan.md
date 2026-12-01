@@ -224,3 +224,17 @@ GitHub history residual; global `core.hooksPath` landmine; branch
 protection posture; pma go-commit hook gating; ALERT_WEBHOOK fire-drill;
 scrub-pattern placeholders; browser E2E CI promotion; `/metrics` consumer
 card; `webphone.retentionDays` policy; sweep executor ownership.
+
+## 7. Progress (appended 2026-12-01, 15:30 CET)
+
+- T01 → done 2026-12-01 (fixtures, suites, guidance, docs; the eval gate's negative fixture also expected the wrong assertion text).
+- T02 → done 2026-12-01: CI run 46621632819 at `279578c` success on main.
+- T03 → done 2026-12-01: whole-suite `nix flake check --no-eval-cache` RC=0 (LOCAL, 10:05 CET).
+- T04 → done 2026-12-01: `tests/operator_js_harness.mjs`, 4 specs, `checks.operator-js-harness`.
+- T05 → done 2026-12-01: all thirteen named cases already exist; none missing.
+- T06 → done 2026-12-01: strict `ipv4Cidr`, 2-to-7-digit extension assertion, four negative arms in `telephony-eval`.
+- T07 → done 2026-12-01 with a store-state clause: two full runs, every step green except the known families; the second run's `nix-build` died on a `cache.nixos.org` DNS flap.
+- T08 → done 2026-12-01: dprint formatted the five living docs it flagged (0 remaining).
+- T20 → classified: the red run's log was never retained; the TODO row now says what to save next time.
+- T25 → established: 371 unharvested items, two thirds September snapshots, pre-dating the review rounds.
+- T09, T10 to T19, T21 to T24, T26, T27 → open in `TODO_LIST.md` (T09 waits for a lock move with its own hand-authored CHANGELOG line).

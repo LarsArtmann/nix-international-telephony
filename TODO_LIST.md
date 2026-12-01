@@ -50,7 +50,6 @@
 
 | One `telephony-operator` VM run under load above 100 returned RC=1 without a failing assertion (2026-11-29); the red run's log was NOT retained (only the green reruns were saved), so the cause is unrecoverable from evidence. Next red: save `nix log <drv>` BEFORE any rerun. Known timing-sensitive spot: the pagination pad at `tests/operator.nix` (`originate loopback/9196` writes no CDR rows, so the 30 s `Master.csv >= 3` wait rides only on the earlier real calls) | 🔴 `TODO` | Low | S | `tests/operator.nix`; O3 gate log (green rerun only) |
 
-
 | Whole-suite verdict for the closing pass: `nix flake check` once the WhatsApp rename is green (only five suites re-ran after the last edits) | 🔴 `TODO` | Medium | M | the 2026-12-01 05:23 status report §b |
 | `nix-ssh-config` pin staleness: the 90-day gate trips about 2026-12-22; bump or record the deliberate pin | 🔴 `TODO` | Low | S | `flake.lock` input `nix-ssh-config`; the lock-doctor step |
 
