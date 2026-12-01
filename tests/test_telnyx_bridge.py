@@ -1061,7 +1061,7 @@ class BridgeTest(BridgeCase):
         status, payload = self.whatsapp_send("whatsapp:+1234567890")
         self.assertEqual(status, 502)
         self.assertIn("whatsapp.enable", payload["error"])
-        self.assertIn("messaging.whatsapp.did", payload["error"])
+        self.assertIn("messaging.whatsapp.dids", payload["error"])
         self.assertEqual(StubUpstreamHandler.seen, [])
 
     def test_whatsapp_invalid_destination_is_honest_400(self):

@@ -341,7 +341,7 @@ let
           webhookTokenFile = "/run/secrets/webhook-token";
           whatsapp = {
             enable = true;
-            did = "+15550100001";
+            dids = [ "+15550100001" ];
           };
         };
       }
@@ -352,7 +352,7 @@ let
     if
       whatsappEval.config.systemd.services.telnyx-webhooks.environment.WHATSAPP_FROM == "+15550100001"
     then
-      "PASS: whatsapp lane plants WHATSAPP_FROM from whatsapp.did (never defaulted)"
+      "PASS: whatsapp lane plants WHATSAPP_FROM from whatsapp.dids (never defaulted)"
     else
       "FAIL: whatsapp.enable did not wire WHATSAPP_FROM";
 
@@ -366,7 +366,7 @@ let
       {
         services.telephony.messaging.whatsapp = {
           enable = true;
-          did = "+15550100001";
+          dids = [ "+15550100001" ];
         };
       }
     ];
@@ -964,7 +964,7 @@ let
           whatsapp.enable = true;
         };
       };
-      message = "whatsapp.did must be set when messaging.whatsapp.enable is true";
+      message = "whatsapp.dids must be set when messaging.whatsapp.enable is true";
     }
     {
       name = "agent-prompt";

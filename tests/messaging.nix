@@ -56,7 +56,7 @@ in
         webhookTokenFile = "/etc/bridge-secrets/telephony_webhook_token";
         whatsapp = {
           enable = true;
-          did = "+15550003333";
+          dids = [ "+15550003333" ];
         };
       };
       # The gateway seam is auto-wired: the bridge module derives

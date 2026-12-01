@@ -330,7 +330,7 @@ ACTIONABLE_SECRET_MISSING = (
 )
 ACTIONABLE_WHATSAPP_DISABLED = (
     "WhatsApp is not configured on this deployment: set services.telephony"
-    ".messaging.whatsapp.enable = true and messaging.whatsapp.did to a "
+    ".messaging.whatsapp.enable = true and messaging.whatsapp.dids to a "
     "number registered for WhatsApp (Telnyx portal: Messaging -> WhatsApp, "
     "embedded signup with a Meta Business Manager account; verify the "
     "number by VOICE call — SMS codes often never arrive on virtual "

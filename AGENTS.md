@@ -516,8 +516,9 @@ one before touching that area. The sharpest traps, inline:
   coherence — tests pin the bridge side (`tests/test_telnyx_bridge.py`).
   Templates stay portal-side by design; free-form sends outside the 24h
   window fail with humanized 40008 guidance. The from-number is `WHATSAPP_FROM`
-  (option `messaging.whatsapp.did`, nullOr — never defaulted from
-  `messaging.did`; empty = lane fails closed with setup guidance).
+  (option `messaging.whatsapp.dids`, a list whose FIRST entry is the default
+  From — never defaulted from `messaging.did`; empty = lane fails closed
+  with setup guidance; `whatsapp.fromByCountry` picks per calling code).
 - The webphone input TRACKS UPSTREAM MAIN (no rev in flake.nix; only
   flake.lock pins revisions — owner decision 2026-09-18). Safe since
   the v2 switchover: the stack imports upstream's `services.webphone`
