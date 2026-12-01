@@ -967,6 +967,13 @@ let
       message = "whatsapp.dids must name at least one number when messaging.whatsapp.enable is true";
     }
     {
+      name = "extension-number";
+      extra = {
+        services.telephony.extensions."one".password = "eval-pw";
+      };
+      message = "every extension number is 2 to 7 digits";
+    }
+    {
       name = "agent-prompt";
       extra = {
         services.telephony.agent = {
@@ -1082,47 +1089,46 @@ let
     }
   ];
 
-  # Strict option TYPES (ipv4Cidr octets 0-255 / prefix 0-32, the
-  # 2-to-7-digit extension number): a type error throws at eval, so it
-  # never reaches config.assertions. The tls-mode host (one extension,
-  # inline secrets) is the control and must build; each violation must
-  # be refused.
-  typeBase = { };
-
-  typeRejected =
-    name: extra:
-    let
-      control = builtins.tryEval (negativeHost typeBase).config.system.build.toplevel.drvPath;
-      rejected = builtins.tryEval (negativeHost (typeBase // extra)).config.system.build.toplevel.drvPath;
-    in
-    "${name}: ${
-      if !control.success then
-        "FAIL (control host does not build)"
-      else if !rejected.success then
-        "PASS"
-      else
-        "FAIL (accepted)"
-    }";
-  typeChecks = concatMapStringsSep "\n" (args: typeRejected args.name args.extra) [
-    {
-      name = "ipv4Cidr-octet";
-      extra = {
-        services.telephony.firewall.restrictExternalTo = [ "203.0.113.300/24" ];
-      };
-    }
-    {
-      name = "ipv4Cidr-prefix";
-      extra = {
-        services.telephony.firewall.restrictExternalTo = [ "203.0.113.0/33" ];
-      };
-    }
-    {
-      name = "extension-number";
-      extra = {
-        services.telephony.extensions."one".password = "eval-pw";
-      };
-    }
-  ];
+  # Strict option TYPES (ipv4Cidr: octets 0-255, prefix 0-32): a type
+  # error throws at eval, so it never reaches config.assertions, and an
+  # option type is checked only when its value is FORCED — the probe
+  # forces the option itself (a toplevel that never reads the value
+  # would accept it). The tls-mode host is the control; each violation
+  # must be refused. The extension-number rule is an assertion and rides
+  # the negativeChecks table above.
+  typeChecks =
+    concatMapStringsSep "\n"
+      (
+        args:
+        let
+          control = builtins.tryEval (negativeHost { }).config.services.telephony.firewall.restrictExternalTo;
+          rejected = builtins.tryEval (negativeHost {
+              services.telephony.firewall.restrictExternalTo = args.cidr;
+            }).config.services.telephony.firewall.restrictExternalTo;
+        in
+        "${args.name}: ${
+          if !control.success then
+            "FAIL (control host does not evaluate)"
+          else if !rejected.success then
+            "PASS"
+          else
+            "FAIL (accepted ${builtins.toString args.cidr})"
+        }"
+      )
+      [
+        {
+          name = "ipv4Cidr-octet";
+          cidr = [ "203.0.113.300/24" ];
+        }
+        {
+          name = "ipv4Cidr-prefix";
+          cidr = [ "203.0.113.0/33" ];
+        }
+        {
+          name = "ipv4Cidr-leading-zero";
+          cidr = [ "203.0.113.001/24" ];
+        }
+      ];
 
   # Gateway INVITE identity (the Telnyx screening fix, ticket 832080):
   # inviteIdentityHeader renders the gateway's own username as the
