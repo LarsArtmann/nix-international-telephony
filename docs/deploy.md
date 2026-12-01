@@ -64,8 +64,8 @@ flake wiring):
       numbers; the voice call does. Retry verification with the
       phone-call option if the SMS stalls.
    3. Host: set `services.telephony.messaging.whatsapp = { enable = true;
-      did = "+1…"; }` next to the messaging secrets (see the commented
-      block in `hosts/pbx-prod`). `whatsapp.did` is never defaulted — it
+      dids = [ "+1…" ]; }` next to the messaging secrets (see the
+      commented block in `hosts/pbx-prod`). `whatsapp.dids` is never defaulted — it
       must be a number that COMPLETED signup; enabling without
       `messaging.enable` warns at eval time.
    4. Rebuild + restart `telnyx-webhooks`; `GET /telnyx/webhooks/health`

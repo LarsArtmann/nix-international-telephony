@@ -336,5 +336,5 @@ items once made.
 10. **WhatsApp number topology (open, 2026-09-30):** should WhatsApp
     ride the SAME number as SMS/voice (one number, three services —
     Telnyx supports it) or a dedicated number? Affects the prod-host
-    example, the docs recipe, and whether `messaging.whatsapp.did` ever
-    differs in practice.
+    example, the docs recipe, and whether the WhatsApp numbers (`messaging.whatsapp.dids`)
+    ever differ in practice.

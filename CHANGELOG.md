@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-01 — the WhatsApp From set)
+
+- **`messaging.whatsapp.did` became `messaging.whatsapp.dids`** (a list;
+  the first entry is the default From) with the new
+  `messaging.whatsapp.fromByCountry` map (calling code → From, longest
+  prefix wins) and per-thread reply memory in the bridge (an inbound
+  customer thread replies from the number the customer wrote to). The
+  option, the module and the bridge had landed; this closes the rename's
+  other half — the eval fixtures, the messaging suites, the bridge's
+  setup guidance, the prod-host comment and the docs — which kept main's
+  CI red (`The option ...whatsapp.does not exist`, run 46566598717). The
+  eval gate's negative fixture also expects the module's real assertion
+  text ("must name at least one number").
+- A stale copy of `options.nix` at the repo root (a pre-finding-39
+  snapshot nothing imported) is removed; `modules/telephony/options.nix`
+  is the only option interface.
+
 ### Fixed (2026-11-29 — full code review round 2, closing the round: one home for the loopback addresses, a script-free 404 arm, test hygiene)
 
 - **The webphone and lens addresses have one home each.** The four
