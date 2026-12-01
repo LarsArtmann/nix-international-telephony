@@ -1082,6 +1082,53 @@ let
     }
   ];
 
+  # Strict option TYPES (ipv4Cidr octets 0-255 / prefix 0-32, the
+  # 2-to-7-digit extension number): a type error throws at eval, so it
+  # never reaches config.assertions. The control host must build; each
+  # violation must be refused.
+  typeBase = {
+    services.telephony = {
+      enable = true;
+      domain = "pbx.test";
+      eventSocketPassword = "eval-es";
+      extensions."1000".password = "eval-pw";
+    };
+  };
+  typeRejected =
+    name: extra:
+    let
+      control = builtins.tryEval (negativeHost typeBase).config.system.build.toplevel.drvPath;
+      rejected = builtins.tryEval (negativeHost (typeBase // extra)).config.system.build.toplevel.drvPath;
+    in
+    "${name}: ${
+      if !control.success then
+        "FAIL (control host does not build)"
+      else if !rejected.success then
+        "PASS"
+      else
+        "FAIL (accepted)"
+    }";
+  typeChecks = concatMapStringsSep "\n" (args: typeRejected args.name args.extra) [
+    {
+      name = "ipv4Cidr-octet";
+      extra = {
+        services.telephony.firewall.restrictExternalTo = [ "203.0.113.300/24" ];
+      };
+    }
+    {
+      name = "ipv4Cidr-prefix";
+      extra = {
+        services.telephony.firewall.restrictExternalTo = [ "203.0.113.0/33" ];
+      };
+    }
+    {
+      name = "extension-number";
+      extra = {
+        services.telephony.extensions."one".password = "eval-pw";
+      };
+    }
+  ];
+
   # Gateway INVITE identity (the Telnyx screening fix, ticket 832080):
   # inviteIdentityHeader renders the gateway's own username as the
   # X-Telnyx-Username gateway variable, extraInviteHeaders renders
@@ -2305,6 +2352,7 @@ in
           wssBindingNeedle
           internalXml
           negativeChecks
+          typeChecks
           crmCheck
           webphoneLensCheck
           webphoneLensNegativeCheck
@@ -2495,6 +2543,11 @@ in
         # Both-set secret pairs must be rejected (assertion fires + build blocks).
         if grep -q 'FAIL' <<< "$negativeChecks"; then
           echo "$negativeChecks"
+          exit 1
+        fi
+        # Strict option types must refuse the invalid shapes.
+        if grep -q 'FAIL' <<< "$typeChecks"; then
+          echo "$typeChecks"
           exit 1
         fi
         case "$lensAuthNegativeCheck" in
