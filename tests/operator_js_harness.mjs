@@ -106,7 +106,7 @@ class FakeElement {
     const walk = (node) =>
       typeof node === "string"
         ? node
-        : (node.textContent ?? "") + node.children.map(walk).join("");
+        : (node.textContent ?? "") + (node.children ?? []).map(walk).join("");
     return this.children.map(walk).join("");
   }
 }
@@ -180,6 +180,10 @@ function boot() {
     },
     clearInterval: (id) => intervals.delete(id),
   };
+  // Banners are inserted BEFORE their host, so every host needs a parent.
+  const body = new FakeElement("body");
+  for (const host of [cdrHost, smsList, healthCards]) body.append(host);
+
   vm.runInNewContext(operatorSource, sandbox, { filename: "operator.js" });
 
   const respond = (call, body, status = 200) =>
