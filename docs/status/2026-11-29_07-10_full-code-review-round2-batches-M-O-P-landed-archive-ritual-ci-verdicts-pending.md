@@ -52,21 +52,21 @@ _Point-in-time snapshot, 2026-11-29 07:10 CET. Annotate, never rewrite — when 
 
 ## f) Next (ranked)
 
-1. Push main and read the CI runs for `7c5b03e`, `a7b71d3`, `076972d`, `f4cd797`, `b95fc2a`, `52c49f6` and the report commit; rerun on an infrastructure cancel, cap 3. → open
-2. Run `nix build -L .#telephony-demo-wallclock` on the landed tree. → open
-3. Dry-run the `flake-update.yml` jq filter against `flake.lock` (must list every root input except `webphone` and `pbx-lens`). → open
-4. Fill the four placeholders in the HTML report and recount the scorecard from the round-1 list. → open
-5. `nix develop -c` mypy and bandit on the tree; fix what they report in files this review touched. → open
-6. BuildFlow full mode (`--build-mode full --max-time 60m`) and update the AGENTS.md "green shape" paragraph from its real findings. → open
-7. Reword the two `bug:` comments (`tests/test_ringhook.py`, `tests/test_voice_agent.py`). → open
-8. Relock gate 5: browser E2E for `cefba11fe664`. → open
-9. Build the lens package at `5496c1d4efed`. → open
-10. Update the CHANGELOG lock record for the current pin. → open
-11. Round-1 finding 37: one-home webphone URL defaults, shared ESL env. → open
-12. Round-1 finding 42, rest: gateway header field list, orphan and IVR comments. → open
-13. `test_voice_agent_e2e.py`: ephemeral health port, agent shutdown in `finally`. → open
-14. `tests/webphone-empty-secret.nix`: negative listener check without the pipe. → open
-15. `tests/fs-cert-renewal.nix`: wait for the redundant oneshot, then compare timestamps. → open
+1. Push main and read the CI runs for `7c5b03e`, `a7b71d3`, `076972d`, `f4cd797`, `b95fc2a`, `52c49f6` and the report commit; rerun on an infrastructure cancel, cap 3. → done 2026-12-01 — CI run 46234619818 green at 32b5d28 (all batches in one push)
+2. Run `nix build -L .#telephony-demo-wallclock` on the landed tree. → done 2026-12-01 — green 2026-11-29
+3. Dry-run the `flake-update.yml` jq filter against `flake.lock` (must list every root input except `webphone` and `pbx-lens`). → done 2026-12-01 — lists the six expected inputs
+4. Fill the four placeholders in the HTML report and recount the scorecard from the round-1 list. → done 2026-12-01 — filled 2026-12-01
+5. `nix develop -c` mypy and bandit on the tree; fix what they report in files this review touched. → done 2026-12-01 — mypy one warning (in-flight WhatsApp module), bandit zero high, 2026-12-01
+6. BuildFlow full mode (`--build-mode full --max-time 60m`) and update the AGENTS.md "green shape" paragraph from its real findings. → done 2026-12-01 — 51 of 53 steps green 2026-12-01; paragraph re-derived
+7. Reword the two `bug:` comments (`tests/test_ringhook.py`, `tests/test_voice_agent.py`). → done 2026-12-01 — reworded 2026-11-29
+8. Relock gate 5: browser E2E for `cefba11fe664`. → done 2026-12-01 — green 2026-12-01 (LOCAL) after the script-free 404 driver
+9. Build the lens package at `5496c1d4efed`. → done 2026-12-01 — CI runs 46234619818 and 46268713976 built it
+10. Update the CHANGELOG lock record for the current pin. → done 2026-12-01 — gate-5 result appended 2026-12-01
+11. Round-1 finding 37: one-home webphone URL defaults, shared ESL env. → done 2026-12-01 — landed 2026-11-29 (shared.nix webphoneAddress, eslEnv)
+12. Round-1 finding 42, rest: gateway header field list, orphan and IVR comments. → done 2026-12-01 — landed 2026-11-29 and 2026-12-01
+13. `test_voice_agent_e2e.py`: ephemeral health port, agent shutdown in `finally`. → done 2026-12-01 — ephemeral port + server_close 2026-11-29
+14. `tests/webphone-empty-secret.nix`: negative listener check without the pipe. → done 2026-12-01 — landed 2026-11-29
+15. `tests/fs-cert-renewal.nix`: wait for the redundant oneshot, then compare timestamps. → done 2026-12-01 — Result assertion 2026-11-29
 16. Structural split 1: `packages/telephony-operator/api.py` (1246 lines) with a rendered-output equality proof. → open
 17. Structural split 2: `modules/telephony/voice-agent.py`. → open
 18. Structural split 3: `modules/telephony/text-agent.py`. → open
@@ -74,16 +74,16 @@ _Point-in-time snapshot, 2026-11-29 07:10 CET. Annotate, never rewrite — when 
 20. Structural split 5: `scripts/telnyx_reconcile.py` `build_plan`. → open
 21. Structural split 6: `modules/telephony/options.nix` (2,799 lines). → open
 22. Webphone settings `//`-chain into `lib.mkMerge`. → open
-23. Option types: one IPv4-CIDR type. → open
+23. Option types: one IPv4-CIDR type. → done 2026-12-01 — ipv4Cidr and e164 named once 2026-12-01; strictness stays with the TODO row
 24. Option types: runtime-file types for the `*File` options. → open
 25. Option types: extension-number type, `nullOr` over empty-string sentinels, `scrapeJobs` submodule. → open
-26. Owner flip of the webhook signature default once the live host sets the key. → owner
+26. Owner flip of the webhook signature default once the live host sets the key. → owner — TODO_LIST row "owner-gated make `messaging.webhookPublicKeyFile` required"
 27. Re-verify the 18 archived snapshots item by item (708 items). → open
 28. Instrument or attribute the `nix flake update` sweeps (owner lane; lock ownership). → owner
 29. Decide whether subagents may write safety-relevant code at all. → owner
 30. `operator.js` has no test harness; a node-level harness for the race gate would pin the three dashboard fixes. → open
 31. One `telephony-operator` VM run under load above 100 returned RC=1 without a failing assertion in its log; find the cause (the rerun was green). → open
-32. `default.nix` warning fires in `telephony-eval` output for the nftables fixture; silence it in `tests/eval.nix` by enabling nftables there. → open
+32. `default.nix` warning fires in `telephony-eval` output for the nftables fixture; silence it in `tests/eval.nix` by enabling nftables there. → done 2026-12-01 — nftables enabled in the fixture
 33. AGENTS.md: record the `telephony` suite name (the pbx suite) next to the gate recipe, the extra-arg suites list (`telephony-demo-wallclock`, browser E2E), and the "edited but not gated" rule. → open
 34. Archive the three in-flight round-2 snapshots (`22-53`, `04-34`, `20-00`) and the round-1 report once this report's items are closed. → open
 35. FEATURES.md operator row: mention the recording-link rule and the error states. → open

@@ -738,6 +738,10 @@ let
             services.telephony = {
               trunkProfilePort = trunkTestPort;
               firewall.restrictExternalTo = [ "203.0.113.0/24" ];
+              # The nftables backend the option requires: without it the
+              # module warns (correctly) and the warning reads as noise in
+              # this check's output.
+              networking.nftables.enable = true;
             };
           }
         ];

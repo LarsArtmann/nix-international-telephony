@@ -48,6 +48,9 @@
 | Option types, second half: `ipv4Cidr` and `e164` are named once (2026-12-01) but still accept octets above 255 and prefixes above 32; runtime-file types for the `*File` options typed `str`, a submodule for `monitoring.scrapeJobs`, `nullOr` instead of empty-string sentinels, a 2-to-7-digit extension-number type; needs a deprecation path for consumer configs | 🔴 `TODO` | Medium | M | Round-1 finding 39; `modules/telephony/options.nix` |
 | [OWNER-GATED] Make `messaging.webhookPublicKeyFile` required (fail-closed) and drop the eval warning once the live deployment sets the key; until then the webhook accepts every caller that reaches it | 🔵 `BLOCKED` | High | S | `tests/messaging-signature.nix`; the warning text in `modules/telephony/messaging.nix` |
 
+| `operator.js` has no test harness: a node-level harness (fake `fetch`, fake timers) would pin the dashboard's latest-request-wins gate, error banners and kept stale data | 🔴 `TODO` | Medium | M | `packages/telephony-operator/webroot/operator.js`; the three 2026-11-29 dashboard fixes |
+| One `telephony-operator` VM run under load above 100 returned RC=1 with no failing assertion in its log (2026-11-29; the rerun was green): find the cause before calling it a flake | 🔴 `TODO` | Low | S | `tests/operator.nix`; gate log of the O3 run |
+
 
 ## Low Impact
 
