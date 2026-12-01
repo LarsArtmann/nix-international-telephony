@@ -36,6 +36,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - dprint formatted the five living docs it flagged (TODO_LIST, FEATURES,
   DOMAIN_LANGUAGE, the 2026-12-01 plan, `.config/metadata.yaml`); no
   archived snapshot was touched.
+- **`operator.js` has a Node harness** (`tests/operator_js_harness.mjs`,
+  wired as `checks.operator-js-harness`): the real dashboard script runs
+  unchanged in a vm context over a fake document, a scripted `fetch` and
+  fake timers. Four specs pin the fixes that had landed without a test —
+  latest request wins (the loser is aborted and never renders), the error
+  banner whose Retry re-issues the load and disappears on success, the
+  stale render kept dimmed with its "stale" callout, and the SMS tab's
+  on-demand load plus the health pill's degraded state.
+- BuildFlow full, twice on 2026-12-01 after `nix fmt`, dprint and the
+  counts were healed: every step green except the known families (the
+  nix-checker cross-suite port literals, `docs-gates --audit-all` on the
+  archived corpus, `vulnix`); the second run's `nix-build` step died on
+  `Could not resolve host: cache.nixos.org` (a DNS flap, store-state not
+  code; the whole-suite `nix flake check` had passed at 10:05 CET), and
+  its `nix-flake-check` step replayed the already-renamed `whatsapp.did`
+  finding from a 0 ms cache hit.
 - A stale copy of `options.nix` at the repo root (a pre-finding-39
   snapshot nothing imported) is removed; `modules/telephony/options.nix`
   is the only option interface.
