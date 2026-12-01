@@ -118,13 +118,12 @@ run is green.
 
 1. Owner flip of the webhook signature default once the live host sets the key (TODO_LIST row "[OWNER-GATED] Make `messaging.webhookPublicKeyFile` required"). → owner
 2. Lock ownership and the `nix flake update` sweeps (owner lane). → owner
-<!-- fresh:skip -->
-3. Whether subagents may write safety-relevant code at all. → owner
+3. Whether subagents may write safety-relevant code at all. → owner <!-- fresh:skip: owner question, not a task -->
 4. Structural splits of the six large files, one session each with a byte-equivalence proof. → open
 5. Option types, second half (strict CIDR, runtime-file, extension number, `scrapeJobs` submodule, `nullOr` sentinels). → open
 6. Re-verify the 18 archived snapshots item by item (708 items). → open
 7. `operator.js` node-level harness and the `telephony-operator` RC=1 under load above 100. → open
-8. One more BuildFlow full run on a green main. → open
+8. One more BuildFlow full run on a green main (TODO row "verdict 51 of 53 steps has no asterisk"). → open
 
 ## g) Questions for the owner
 
