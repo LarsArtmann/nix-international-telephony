@@ -53,7 +53,6 @@
 
 | One more BuildFlow full run (`--build-mode full --max-time 60m`) on a green main after `nix fmt` and the doc counts are healed, so the 2026-12-01 verdict (51 of 53 steps) has no asterisk | 🔴 `TODO` | Low | S | the 2026-12-01 status report §b; AGENTS.md "green shape" |
 
-| Verify that the named unit-test cases of round-1 finding 46 (CDR order and the rest of its list) exist in the stdlib suites; add the missing ones | 🔴 `TODO` | Low | S | round-1 report §f item 46; `tests/` |
 | Whole-suite verdict for the closing pass: `nix flake check` once the WhatsApp rename is green (only five suites re-ran after the last edits) | 🔴 `TODO` | Medium | M | the 2026-12-01 05:23 status report §b |
 | dprint the twelve markdown files BuildFlow names (TODO_LIST.md, FEATURES.md, docs/ops-runbook.md, docs/DOMAIN_LANGUAGE.md, docs/providers/telnyx.md and the rest) | 🔴 `TODO` | Low | S | BuildFlow `dprint-format` step, 2026-12-01 run |
 | `nix-ssh-config` pin staleness: the 90-day gate trips about 2026-12-22; bump or record the deliberate pin | 🔴 `TODO` | Low | S | `flake.lock` input `nix-ssh-config`; the lock-doctor step |

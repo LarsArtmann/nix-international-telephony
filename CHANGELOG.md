@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   negative arms (`ipv4Cidr-octet`, `-prefix`, `-leading-zero`,
   `extension-number`); the CIDR probe deep-forces the option because an
   unforced value is never type-checked.
+- Round-1 finding 46's named unit-test cases (CDR order and paging,
+  health `ok`, simulator `curl`, `park` and bad date, recordings Range
+  and symlink containment, bridge non-dict payloads, empty token and
+  outbound retry count, OIDC dotted/email/umlaut usernames and `Secure`,
+  text-agent mode typo, concurrent approve, "STOP PLEASE" and poison
+  line, voice-agent idle reconnect, `close()`/`command()`) were re-grepped
+  at method level: all exist in the 647-test stdlib suite; none missing.
 - A stale copy of `options.nix` at the repo root (a pre-finding-39
   snapshot nothing imported) is removed; `modules/telephony/options.nix`
   is the only option interface.
