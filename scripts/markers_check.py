@@ -387,9 +387,9 @@ def item_monotonicity_findings(
             count = counts.get(key, 0)
             if peak is None or count > peak:
                 peak, peak_revision = count, (commit, subject)
-            elif count < peak:
+            elif peak is not None and count < peak:
                 decreases.append(f"{peak} -> {count} at {commit[:12]} ({subject})")
-        if decreases and newest[key] < peak:
+        if decreases and peak is not None and newest[key] < peak:
             assert peak_revision is not None
             findings.append(
                 f"{key}: verdict markers lost and never restored: peak "

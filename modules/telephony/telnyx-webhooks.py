@@ -161,11 +161,7 @@ WHATSAPP_FROM = os.environ.get("WHATSAPP_FROM", "")
 # Every WhatsApp-registered From (the module's whatsapp.dids); the
 # legacy single WHATSAPP_FROM stays the one-element shape.
 WHATSAPP_FROMS = tuple(
-    dict.fromkeys(
-        number
-        for number in [WHATSAPP_FROM] + os.environ.get("WHATSAPP_FROMS", "").split(",")
-        if number
-    )
+    dict.fromkeys(number for number in [WHATSAPP_FROM] + os.environ.get("WHATSAPP_FROMS", "").split(",") if number)
 )
 # Destination calling code -> From ("+49=+4969…", comma-joined env).
 WHATSAPP_FROM_BY_COUNTRY = {}

@@ -1849,7 +1849,7 @@ class ReviewApi:
 
 class ApiHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    api: ReviewApi = None  # injected by serve()
+    api: ReviewApi  # set by serve() before the socket opens
 
     def log_message(self, fmt, *args):
         print(f"[{LOG_PREFIX}] api {fmt % args}", flush=True)

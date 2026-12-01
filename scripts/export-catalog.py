@@ -53,6 +53,7 @@ import json
 import re
 import sys
 import tempfile
+from typing import cast
 from pathlib import Path
 
 from catalog_content import ADRS, DOMAIN, EVENTS, FLOWS, SERVICES
@@ -319,8 +320,9 @@ def dangling_refs() -> list:
         if evt["producer"] not in service_ids:
             problems.append(f"events/{evt['id']}: producer {evt['producer']!r} does not resolve in services")
     for flow in FLOWS:
-        for idx in sorted(flow["refs"]):
-            for kind, rid in flow["refs"][idx].items():
+        refs: list[dict[str, str]] = flow["refs"]
+        for idx in sorted(refs):
+            for kind, rid in refs[idx].items():
                 pool = service_ids if kind == "service" else event_ids
                 if rid not in pool:
                     problems.append(f"flows/{flow['id']}: step s{idx} {kind} {rid!r} does not resolve in {kind}s")
@@ -393,7 +395,7 @@ def selftest() -> None:
             json.loads(tree[target])  # must be valid JSON Schema
 
     # 5. Every ref resolves INSIDE this tree (per-source lint runs isolated).
-    local_ids = {Path(rel).parts[1] for rel in expected if rel.count("/") > 1}
+    local_ids: set[str] = {Path(rel).parts[1] for rel in expected if rel.count("/") > 1}
     local_ids |= {evt["id"] for evt in EVENTS}
     for rel, text in tree.items():
         fm = frontmatter_of(text) or ""
@@ -436,7 +438,7 @@ def selftest() -> None:
     #     receives emits no consumers key at all.
     for evt in EVENTS:
         fm = frontmatter_of(tree[f"events/{evt['id']}/index.mdx"])
-        want = sorted(svc["id"] for svc in SERVICES if evt["id"] in (svc.get("receives") or []))
+        want = sorted(svc["id"] for svc in SERVICES if evt["id"] in cast(list[str], svc.get("receives") or []))
         if want:
             assert "consumers:" in fm, f"events/{evt['id']}: missing derived consumers {want}"
         else:

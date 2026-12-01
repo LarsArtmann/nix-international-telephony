@@ -122,6 +122,7 @@ environment variable. The key is never printed or logged. In a dry-run,
 """
 
 import argparse
+import functools
 import http.client
 import json
 import os
@@ -743,8 +744,10 @@ def build_plan(state):
             if body:
                 summary = ", ".join(f"{key} -> {value!r}" for key, value in body.items())
 
-                def patch_extras(client, state, body=body, profile_id=profile["id"]):
+                def patch_created_extras(client, state, body, profile_id):
                     client.patch(f"/messaging_profiles/{profile_id}", body)
+
+                patch_extras = functools.partial(patch_created_extras, body=body, profile_id=profile["id"])
 
                 steps.append(
                     Step(
