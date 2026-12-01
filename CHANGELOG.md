@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Relock `nix-ssh-config` 8c083ed1 → 66d7941b** (2026-09-22 → 2026-12-01,
   past v0.1.6): the module delta is comments only (the fastfetch login
   greeting's description and the shell-hook rationale), so no rendered
-  sshd config moves; the 90-day staleness gate no longer trips. The
+  sshd config moves; the `telephony-ssh`, `telephony-eval` and
+  `telephony-prod-boot` check derivations are byte-identical at the new
+  pin (nothing to rebuild). The 90-day staleness gate no longer trips.
   input's private `home-manager` copy moved with it (4ac5a2ae →
-  84b10ba48); it is unused by this stack (the module imports no
-  home-manager module).
+  84b10ba48); only upstream's separate `homeManagerModules.ssh` output
+  and its own tests consume it, and this stack imports `nixosModules.ssh`.
 
 ### Changed (2026-12-01 — the WhatsApp From set)
 
