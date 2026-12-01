@@ -1084,15 +1084,11 @@ let
 
   # Strict option TYPES (ipv4Cidr octets 0-255 / prefix 0-32, the
   # 2-to-7-digit extension number): a type error throws at eval, so it
-  # never reaches config.assertions. The control host must build; each
-  # violation must be refused.
-  typeBase = {
-    services.telephony = {
-      enable = true;
-      eventSocketPassword = "eval-es";
-      extensions."1000".password = "eval-pw";
-    };
-  };
+  # never reaches config.assertions. The tls-mode host (one extension,
+  # inline secrets) is the control and must build; each violation must
+  # be refused.
+  typeBase = { };
+
   typeRejected =
     name: extra:
     let
