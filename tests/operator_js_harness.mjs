@@ -191,7 +191,7 @@ function boot() {
   const bannerFor = (host) =>
     (host.parentNode?.children ?? []).find((c) => c !== host && c.tagName === "P");
 
-  return { byId, calls, respond, bannerFor, cdrHost, cdrTable, smsList, cdrFilter, simForm, tabs };
+  return { byId, calls, respond, bannerFor, cdrHost, cdrTable, smsList, healthCards, cdrFilter, simForm, tabs };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));

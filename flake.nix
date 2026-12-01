@@ -684,6 +684,22 @@
                     python3 -m py_compile ${./tests/browser-e2e.py}
                     touch $out
                   '';
+              # Operator dashboard logic under Node: the real operator.js
+              # runs in a vm context over a fake document/fetch/timers
+              # (tests/operator_js_harness.mjs). Pins the three race and
+              # error-surface fixes that landed without a test: latest
+              # request wins, banner + Retry, stale render kept.
+              operator-js-harness =
+                pkgs.runCommand "operator-js-harness"
+                  {
+                    meta.description = "operator.js: latest-request-wins, error banner with Retry, stale data kept";
+                    nativeBuildInputs = [ pkgs.nodejs ];
+                  }
+                  ''
+                    OPERATOR_JS=${./packages/telephony-operator/webroot/operator.js} \
+                      node --test ${./tests/operator_js_harness.mjs}
+                    touch $out
+                  '';
               # EventCatalog exporter golden selftest: the exporter's
               # output contract (determinism, idempotence, isolated
               # refs, --plain parity) ran only on authoring machines
