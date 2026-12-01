@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   text-agent mode typo, concurrent approve, "STOP PLEASE" and poison
   line, voice-agent idle reconnect, `close()`/`command()`) were re-grepped
   at method level: all exist in the 647-test stdlib suite; none missing.
+- dprint formatted the five living docs it flagged (TODO_LIST, FEATURES,
+  DOMAIN_LANGUAGE, the 2026-12-01 plan, `.config/metadata.yaml`); no
+  archived snapshot was touched.
 - A stale copy of `options.nix` at the repo root (a pre-finding-39
   snapshot nothing imported) is removed; `modules/telephony/options.nix`
   is the only option interface.
