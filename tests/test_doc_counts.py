@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -80,7 +81,7 @@ class ModuleClaimTests(unittest.TestCase):
         sys.modules.pop("tests.t18_pinmod", None)
         sys.modules.pop("tests", None)
         sys.path[:] = self._saved_path
-        sys.modules.update(self._saved_modules)
+        sys.modules.update(cast(dict, self._saved_modules))
 
     def _features(self, body: str) -> None:
         (self.root / "FEATURES.md").write_text(body, encoding="utf-8")

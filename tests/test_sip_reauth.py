@@ -8,9 +8,11 @@ socket drives SipConnection without a network.
 """
 
 import hashlib
+import socket
 import sys
 import unittest
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -49,7 +51,7 @@ def make_connection(frames) -> SipConnection:
     conn.domain = "pbx.test"
     conn.user = "1000"
     conn.password = "sekret"
-    conn.sock = FakeSocket(frames)
+    conn.sock = cast(socket.socket, FakeSocket(frames))
     conn.buffer = b""
     conn.call_id = "unittest@127.0.0.1"
     conn.from_tag = "aaaa1111"
@@ -122,8 +124,8 @@ class ReAuthLoopTest(unittest.TestCase):
         ]
         conn = make_connection(frames)
         call(conn, "2000", 0.0, 200)
-        invites = [m for m in conn.sock.sent if m.startswith("INVITE")]
-        self.assertEqual(len(invites), 3, conn.sock.sent)
+        invites = [m for m in cast(FakeSocket, conn.sock).sent if m.startswith("INVITE")]
+        self.assertEqual(len(invites), 3, cast(FakeSocket, conn.sock).sent)
         self.assertIn('nonce="N1"', invites[1])
         self.assertIn('nonce="N2"', invites[2])
         self.assertIn("Proxy-Authorization", invites[2])
@@ -138,7 +140,7 @@ class ReAuthLoopTest(unittest.TestCase):
         ]
         conn = make_connection(frames)
         call(conn, "2000", 0.0, 407)
-        invites = [m for m in conn.sock.sent if m.startswith("INVITE")]
+        invites = [m for m in cast(FakeSocket, conn.sock).sent if m.startswith("INVITE")]
         self.assertEqual(len(invites), 4, "1 initial + 3 bounded rounds")
         # Bounded at 3 rounds: the 4th challenge (N4) arrives but the
         # client gives up WITHOUT digesting it — the final response is
