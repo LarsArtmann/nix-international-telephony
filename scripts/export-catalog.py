@@ -320,7 +320,7 @@ def dangling_refs() -> list:
         if evt["producer"] not in service_ids:
             problems.append(f"events/{evt['id']}: producer {evt['producer']!r} does not resolve in services")
     for flow in FLOWS:
-        refs = cast(list[dict[str, str]], flow["refs"])
+        refs = cast(dict[int, dict[str, str]], flow["refs"])
         for idx in sorted(refs):
             for kind, rid in refs[idx].items():
                 pool = service_ids if kind == "service" else event_ids
@@ -438,7 +438,12 @@ def selftest() -> None:
     #     receives emits no consumers key at all.
     for evt in EVENTS:
         fm = frontmatter_of(tree[f"events/{evt['id']}/index.mdx"])
-        want = sorted(svc["id"] for svc in SERVICES if evt["id"] in cast(list[str], svc.get("receives") or []))
+        want = sorted(
+            cast(
+                list[str],
+                [svc["id"] for svc in SERVICES if evt["id"] in cast(list[str], svc.get("receives") or [])],
+            )
+        )
         if want:
             assert "consumers:" in fm, f"events/{evt['id']}: missing derived consumers {want}"
         else:
