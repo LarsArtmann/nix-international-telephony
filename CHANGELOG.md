@@ -431,6 +431,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   writing: the jump `75913f1a9a31` to `cefba11fe664` is 102 commits
   and regenerates all 16 views (templ `v0.3.1118`), so the gate
   applies and the DOM contract of that pin is unproven until it runs.
+  Run 2026-12-01 (LOCAL, quiet machine, tree at the round-2 close):
+  green in 455 s, every marker (`STYLED-404-DONE`, `WRONGPASS-DONE`,
+  `THEME-CHECK-DONE`); the styled-404 arm needed the script-free driver
+  of the "closing the round" entry above first.
 
 ### Security (2026-11-27 — full code review round 1: a gateway password could be the literal placeholder)
 

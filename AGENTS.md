@@ -314,6 +314,25 @@ one before touching that area. The sharpest traps, inline:
   sofia's wss-binding (a Via/transport mismatch is dropped SILENTLY),
   `apply-candidate-acl localnet.auto`, and runtime `${}` (not `$${}`) in
   the directory dial-string — four-reason postmortem in the lessons file.
+- Browser E2E's styled-404 arm (`styled_404_arm`) runs a SCRIPT-FREE
+  driver on purpose: with scripts on, the island's boot probe redirects
+  an anonymous browser to `/login` (webphone `d85d5af2`, 2026-11-11) and
+  the server-rendered `.wp-notfound` panel is gone before a poll sees
+  it under load — gate 5 went red on that race at pin `cefba11fe664`
+  (2026-11-29) while the selector was still valid upstream. A red gate-5
+  arm needs the webphone journal read for `/api/session 401` → `/login`
+  BEFORE the selector is blamed; the theme arm's "Timed out receiving
+  message from renderer" is the load class (runbook gate-5 clause).
+- Gate mechanics that bit on 2026-12-01: `nix-store -r <drv>` BUILDS
+  the derivation (it is not a prefetch — the browser E2E ran inside the
+  "prefetch" and the follow-up `nix build` was an empty cached success);
+  a host reboot kills every background gate and can leave a closure
+  (chromedriver, selenium) missing from the store; a DNS flap inside one
+  nix process disables the substituter for that whole process ("no
+  substituter that can build it"), so the retry is a NEW process after
+  `getent hosts cache.nixos.org` answers; BuildFlow started while a
+  tracked file was unformatted reports `checks.format` red, so `nix fmt`
+  before every full run.
 - ACME failure ladder: `dig CAA <registered-domain>` FIRST (RFC 8659 —
   lego's error names the ZONE, not the host), then crt.sh (zero CT
   entries = issuance never succeeded anywhere), then the unit journal.
