@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   CI red (`The option ...whatsapp.does not exist`, run 46566598717). The
   eval gate's negative fixture also expects the module's real assertion
   text ("must name at least one number").
+- **`ipv4Cidr` is strict** (each octet 0-255, prefix 0-32, no leading
+  zeros) and **extension numbers are asserted to be 2 to 7 digits** (the
+  assertion names the offending keys). `telephony-eval` proves both with
+  negative arms (`ipv4Cidr-octet`, `-prefix`, `-leading-zero`,
+  `extension-number`); the CIDR probe deep-forces the option because an
+  unforced value is never type-checked.
 - A stale copy of `options.nix` at the repo root (a pre-finding-39
   snapshot nothing imported) is removed; `modules/telephony/options.nix`
   is the only option interface.
