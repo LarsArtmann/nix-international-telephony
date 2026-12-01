@@ -1408,6 +1408,11 @@ pre-relock base: red at base + green on retry after load subsides =
 environment flake, relock exonerated. Base-attribution mechanics:
 `git show <base>:flake.lock > flake.lock`, run the suite, restore the
 new lock from a /tmp copy saved BEFORE restoring.
+A red on the styled-404 arm (`.wp-notfound` not found) is a different
+class: read the webphone journal for `GET /api/session status=401`
+followed by `/login` — the island bounces an anonymous browser to the
+front door, so that arm's driver runs script-free (2026-12-01); blame
+the selector only when the server's own 404 body lacks the panel.
 
 ### Gate 5 auth-surface clause (unified-auth wave, added 2026-10-12)
 

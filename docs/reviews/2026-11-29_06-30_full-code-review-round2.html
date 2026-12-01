@@ -1073,7 +1073,8 @@
               The four webphone URL option defaults and the scrape target derive from the
               app's listener address, the text agent's lens URL from the lens address, and
               both agents read one event-socket environment. The browser E2E's styled-404
-              arm no longer races the island's anonymous redirect to the login page. mypy
+              arm no longer races the island's anonymous redirect to the login page (gate 5
+              green at pin cefba11fe664 on 2026-12-01, LOCAL). mypy
               over the whole Python tree is down to one finding (in-flight WhatsApp work);
               bandit's high findings are gone.
             </p>
@@ -1151,12 +1152,6 @@
                 <td>4 h</td>
                 <td class="no">Open</td>
               </tr>
-              <tr>
-                <td>Webphone relock gate 5 (browser E2E) for pin cefba11fe664</td>
-                <td>Ran green on 2026-12-01 (LOCAL): the styled-404 arm needed a script-free driver first</td>
-                <td>Small</td>
-                <td class="yes">Green (LOCAL)</td>
-              </tr>
             </tbody>
           </table>
         </section>
@@ -1221,7 +1216,7 @@
               <tr>
                 <td>Local stdlib discovery</td>
                 <td>Suite-green</td>
-                <td>639 of 639 pass (unittest discovery, 2026-11-29 and again 2026-12-01 on the closing tree)</td>
+                <td>639 of 639 pass (unittest discovery, 2026-11-29 and 2026-12-01 on the review's tree)</td>
               </tr>
             </tbody>
           </table>
