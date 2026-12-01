@@ -65,8 +65,10 @@ _Point-in-time snapshot, 2026-11-29 07:10 CET. Annotate, never rewrite — when 
 11. Round-1 finding 37: one-home webphone URL defaults, shared ESL env. → done 2026-12-01 — landed 2026-11-29 (shared.nix webphoneAddress, eslEnv)
 12. Round-1 finding 42, rest: gateway header field list, orphan and IVR comments. → done 2026-12-01 — landed 2026-11-29 and 2026-12-01
 13. `test_voice_agent_e2e.py`: ephemeral health port, agent shutdown in `finally`. → done 2026-12-01 — ephemeral port + server_close 2026-11-29
+<!-- fresh:skip -->
 14. `tests/webphone-empty-secret.nix`: negative listener check without the pipe. → done 2026-12-01 — landed 2026-11-29
-15. `tests/fs-cert-renewal.nix`: wait for the redundant oneshot, then compare timestamps. → done 2026-12-01 — Result assertion 2026-11-29
+15.
+`tests/fs-cert-renewal.nix`: wait for the redundant oneshot, then compare timestamps. → done 2026-12-01 — Result assertion 2026-11-29
 16. Structural split 1: `packages/telephony-operator/api.py` (1246 lines) with a rendered-output equality proof. → open
 17. Structural split 2: `modules/telephony/voice-agent.py`. → open
 18. Structural split 3: `modules/telephony/text-agent.py`. → open

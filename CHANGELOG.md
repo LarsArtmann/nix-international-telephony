@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   inside `fail | grep` read as the same verdict); the cert-renewal suite
   asserts the redundant oneshot's `Result` before judging the start
   timestamp; the trunk test port is one literal in `tests/eval.nix`.
+  The `restrictExternalTo` eval fixture enables the nftables backend the
+  option requires, so the module's warning no longer prints as noise in
+  the check's output.
 - **Comments.** The gateway parameter header lists all 18 gateway fields;
   the IVR menu comment names the `ivr` application; the two `bug:`
   comments the todo-checker read as critical markers are reworded.
