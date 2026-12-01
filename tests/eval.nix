@@ -1089,7 +1089,6 @@ let
   typeBase = {
     services.telephony = {
       enable = true;
-      domain = "pbx.test";
       eventSocketPassword = "eval-es";
       extensions."1000".password = "eval-pw";
     };
