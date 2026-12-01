@@ -18,6 +18,11 @@ let
 
   digitString = lib.types.strMatching "^[0-9]+$";
 
+  # ONE type per vocabulary shape (docs/DOMAIN_LANGUAGE.md): an IPv4
+  # host address or CIDR, and an E.164 number with the leading plus.
+  ipv4Cidr = lib.types.strMatching "^[0-9]{1,3}(\\.[0-9]{1,3}){3}(/[0-9]{1,2})?$";
+  e164 = lib.types.strMatching "^\\+[0-9]{6,15}$";
+
   conferenceType = lib.types.submodule {
     options = {
       extension = lib.mkOption {
@@ -331,7 +336,7 @@ let
         '';
       };
       allowedCidrs = lib.mkOption {
-        type = lib.types.listOf (lib.types.strMatching "^[0-9]{1,3}(\\.[0-9]{1,3}){3}(/[0-9]{1,2})?$");
+        type = lib.types.listOf ipv4Cidr;
         default = [ ];
         example = [ "203.0.113.0/24" ];
         description = ''
@@ -513,7 +518,7 @@ in
     };
 
     firewall.restrictExternalTo = lib.mkOption {
-      type = lib.types.listOf (lib.types.strMatching "^[0-9]{1,3}(\\.[0-9]{1,3}){3}(/[0-9]{1,2})?$");
+      type = lib.types.listOf ipv4Cidr;
       default = [ ];
       example = [ "203.0.113.0/24" ];
       description = ''
@@ -1698,7 +1703,7 @@ in
       # nullOr on purpose: an empty-string default failed this very type
       # the moment anything forced the value, so the curated assertion in
       # messaging.nix never got to speak.
-      type = lib.types.nullOr (lib.types.strMatching "^\\+[0-9]{6,15}$");
+      type = lib.types.nullOr e164;
       default =
         let
           configured = builtins.attrValues cfg.gateways;
@@ -1808,7 +1813,7 @@ in
     messaging.whatsapp.enable = lib.mkEnableOption "the WhatsApp lane of the messaging bridge (requires messaging.enable): whatsapp:+E164 destinations (and inbound WhatsApp messages) ride the Telnyx WhatsApp API (POST /v2/messages/whatsapp) instead of SMS — free-form text and one medium per message inside the 24-hour customer-service window; template sends stay portal-side";
 
     messaging.whatsapp.dids = lib.mkOption {
-      type = lib.types.listOf (lib.types.strMatching "^\\+[0-9]{6,15}$");
+      type = lib.types.listOf e164;
       default = [];
       example = [ "+15550100001" "+496920085788" ];
       description = ''
@@ -1826,7 +1831,7 @@ in
     };
 
     messaging.whatsapp.fromByCountry = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.strMatching "^\\+[0-9]{6,15}$");
+      type = lib.types.attrsOf e164;
       default = {};
       example = {
         "+49" = "+496920085788";
@@ -1856,7 +1861,7 @@ in
     };
 
     messaging.fax.from = lib.mkOption {
-      type = lib.types.nullOr (lib.types.strMatching "^\\+[0-9]{6,15}$");
+      type = lib.types.nullOr e164;
       default = null;
       example = "+15550100001";
       description = ''

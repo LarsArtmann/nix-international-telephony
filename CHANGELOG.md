@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   findings are gone: the three content hashes in the text agent are
   `usedforsecurity=False`, and the SIP digest's MD5 carries the
   protocol reason.
+- **Option types.** `options.nix` names its vocabulary shapes once:
+  `ipv4Cidr` (gateway `allowedCidrs`, `firewall.restrictExternalTo`) and
+  `e164` (the four `+E.164` options). Same regular expressions, one
+  definition each.
 
 ### Fixed (2026-11-29 — the review of the review: vacuous test arms, proxy-sensitive loopback clients, gate exit codes, docs)
 
