@@ -13,10 +13,9 @@ after the rename, the strict types and the new negative arms were in the
 tree. The 1 percent and the 4 percent of the plan (T01 to T08) are done
 except T09, which is a lock move and waits for its own window; T20 and
 T25 are classified rather than fixed, and that is stated below. Pushed
-tip: `7ff4f44` (the push of the harness and the second BuildFlow notes);
-its CI run had not started when this was written because `api.github.com`
-was intermittently unresolvable, so the harness commit rides a LOCAL
-proof only (`checks.operator-js-harness` RC=0, `node --test` 4 of 4).
+tip: `7ff4f44` (the harness wiring and the second BuildFlow notes), CI
+run 46666662170 success; the docs-only follow-up that carries this
+report has its own run.
 
 ## a) FULLY DONE
 
@@ -66,8 +65,10 @@ proof only (`checks.operator-js-harness` RC=0, `node --test` 4 of 4).
 
 ## b) IN PROGRESS
 
-- CI for the pushed tip `7ff4f44` (the harness wiring and the second
-  BuildFlow notes): run not yet visible when this was written.
+- ~~CI for the pushed tip `7ff4f44` (the harness wiring and the second
+  BuildFlow notes): run not yet visible when this was written.~~ → done
+  2026-12-01: run 46666662170 success (every job green; Browser E2E is
+  on demand by design).
 
 ## c) NOT DONE, NEXT (ordered)
 
