@@ -225,9 +225,9 @@ def probe(name, connect):
 def digest_response(user, password, realm, nonce, uri="sip:pbx.test"):
     """RFC 2617 digest for the no-qop REGISTER challenge (sofia's
     default): response = MD5(MD5(user:realm:pass):nonce:MD5(method:uri))."""
-    ha1 = hashlib.md5(f"{user}:{realm}:{password}".encode()).hexdigest()
-    ha2 = hashlib.md5(f"REGISTER:{uri}".encode()).hexdigest()
-    return hashlib.md5(f"{ha1}:{nonce}:{ha2}".encode()).hexdigest()
+    ha1 = hashlib.md5(f"{user}:{realm}:{password}".encode(), usedforsecurity=False).hexdigest()
+    ha2 = hashlib.md5(f"REGISTER:{uri}".encode(), usedforsecurity=False).hexdigest()
+    return hashlib.md5(f"{ha1}:{nonce}:{ha2}".encode(), usedforsecurity=False).hexdigest()
 
 
 def auth_register(user, password, expect, connect):

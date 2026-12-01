@@ -93,7 +93,7 @@ class DigestTest(unittest.TestCase):
         challenge = {"realm": "pbx.test", "nonce": "N1", "algorithm": "MD5"}
 
         def h(text: str) -> str:
-            return hashlib.md5(text.encode()).hexdigest()
+            return hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()
 
         ha1 = h("1000:pbx.test:sekret")
         ha2 = h("REGISTER:sip:pbx.test")

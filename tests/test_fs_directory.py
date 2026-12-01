@@ -249,7 +249,7 @@ class FsDirectoryTest(unittest.TestCase):
         response = self.directory_post(connection, self.form_body(), basic_header("webphone", SECRET))
         self.assertEqual(response.status, 200)
         body = response.read()
-        expected_a1 = hashlib.md5(f"{USER}:{DOMAIN}:{PASSWORD}".encode()).hexdigest()
+        expected_a1 = hashlib.md5(f"{USER}:{DOMAIN}:{PASSWORD}".encode(), usedforsecurity=False).hexdigest()
         self.assertIn(f'value="{PASSWORD}"'.encode(), body)
         self.assertIn(f'value="{expected_a1}"'.encode(), body)
 
