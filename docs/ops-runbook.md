@@ -473,6 +473,24 @@ affordance, and no later webhook can resurrect the row (the delivery
 machine's moves are one-way). Operators: a "failed" bubble with no retry
 button is the system working as designed.
 
+**CRM seam surfaces** (cross-documented 2026-12-01 from webphone
+`docs/error-contract.md` § "Failure → feedback"): a dead or refusing CRM
+never breaks a page. Panels degrade to raw numbers with one debug line;
+the conversation strip and the live-call context slot render nothing.
+Three surfaces still speak: `POST /api/calls` answers **502** and the
+island toasts once per finished call (nothing retries automatically — the
+call is already logged server-side by the PBX); `/healthz` answers
+**503** with `"crm":{"status":"fail"}` (the strict leg is DELIBERATE — it
+is the only alarm for a revoked token when the dashboard is off; the
+go-health probe grades the same leg non-critical, so `/health` shows
+WARN while `/healthz` is down); and the journal carries the `crm.*`
+codes (`crm.health.unauthorized` = the token is revoked, fix the token
+file; `crm.http`, `crm.context` split 4xx/5xx at runtime; `crm.ca_file`
+= the bundle is missing or certificate-free, a boot refusal). Operator
+action in every case: check the token file and the CRM URL, then
+`systemctl restart telephony-webphone-env webphone` as in § CRM
+integration.
+
 ### Proxy 502 on /events — deploy restart window (2026-10-27)
 
 A 502 burst on `/events` right after a stack daemon relock is the webphone

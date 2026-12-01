@@ -964,7 +964,7 @@ let
           whatsapp.enable = true;
         };
       };
-      message = "whatsapp.dids must be set when messaging.whatsapp.enable is true";
+      message = "whatsapp.dids must name at least one number when messaging.whatsapp.enable is true";
     }
     {
       name = "agent-prompt";
