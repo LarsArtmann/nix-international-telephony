@@ -468,23 +468,27 @@ one before touching that area. The sharpest traps, inline:
   via `buildflow list steps`): `ruff-check`, `ruff-check-fix`,
   `ruff-format`, `ruff-config-check`, `mypy-check`, `pytest-test`,
   `bandit-check`. The
-  findings gate's green shape (re-derived 2026-12-01 on a quiet machine
-  with `nix fmt` and the doc counts healed BEFORE the run: 51 of 53
-  steps green, 121 findings, every one info or warning; the budget/kill
-  mechanics stay in the archived 2026-10-07 triage report): nix-checker
-  reports 12 (sounds.nix pinned hashes + hash.nix extraction
-  suggestions, the hosts/pbx 443 re-declaration note, the NAT 5060
-  tcp+udp sourcePort pair in tests/nat.nix), bandit's findings are all
-  info-level `assert_used` (zero high since the 2026-12-01 hash
-  annotations), mypy is one warning per in-flight module (the ladder in
-  mypy.ini decides what is checked), the `docs-gates` step is FRESH
-  (`--audit-all` stays red on the archived corpus, a pre-existing
-  ratchet, not a new gap). The two usual red steps are the
-  self-embedding checks (`doc-counts`, `format`, `pre-commit`) when the
-  tree moved under them, and `vulnix`, which can exit 2 under load. The
-  vulnix advisory class (~15, BUILD-closure toolchain derivations, not
-  the deployed surface) and the flake-meta mainProgram advisory are
-  accepted noise. `scripts/markers_check.py` is the standing marker
+  findings gate's green shape (re-derived 2026-12-01 twice on a quiet
+  machine with `nix fmt`, dprint and the doc counts healed BEFORE the
+  run; the budget/kill mechanics stay in the archived 2026-10-07 triage
+  report): every step succeeds (`nix-build` 47/47 inner targets, pytest
+  647), and the exit code is decided by three finding families that
+  are NOT regressions: (1) nix-checker `port-collision` errors for one
+  literal used by two INDEPENDENT VM suites (5060 tcp+udp in
+  tests/nat.nix; 5090 as eval.nix's `kTestPort` and the split-trunk
+  suite's `trunkProfilePort`) plus its infos (sounds.nix pinned hashes,
+  the hosts/pbx 443 re-declaration); (2) `docs-gates --audit-all`
+  red on the ARCHIVED corpus, 371 unharvested items that pre-date the
+  review rounds (two thirds are September snapshots), a ratchet, not a
+  new gap; (3) `vulnix`, ~15 advisories on BUILD-closure toolchain
+  derivations (binutils, gcc, bison), not the deployed surface, and it
+  can exit 2 under load. Bandit's B324 is gone from the error class
+  since the test peers mark their SIP-digest MD5 `usedforsecurity=False`
+  (the rest is info-level `assert_used`); mypy is one error per
+  in-flight module. A step can also replay a STALE cached finding
+  (`nix-flake-check` once reported the already-renamed `whatsapp.did`
+  from a result-cache hit): grep the tree before believing a finding.
+  The flake-meta mainProgram advisory is accepted noise. `scripts/markers_check.py` is the standing marker
   gate (zero unmarked across all archived snapshots; negative
   self-test).
 - Webphone consumer contracts moved by the 2026-10-27/28 sweeps
