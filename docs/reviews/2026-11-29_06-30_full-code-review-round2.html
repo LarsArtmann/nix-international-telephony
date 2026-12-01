@@ -901,17 +901,17 @@
           <div class="meta">
             <span class="tag amber">Scope: whole tree</span>
             <span class="tag">Round: 2 of 2</span>
-            <span class="tag teal">Status: batches N, M, O, P landed</span>
+            <span class="tag teal">Status: round closed; splits and option types ticketed</span>
           </div>
         </header>
 
         <section id="scorecard" class="scorecard">
           <div class="score-card score-good">
-            <div class="score">44</div>
+            <div class="score">48</div>
             <div class="label">Round-1 findings closed</div>
           </div>
           <div class="score-card score-warn">
-            <div class="score">4</div>
+            <div class="score">2</div>
             <div class="label">Open, ticketed</div>
           </div>
           <div class="score-card score-bad">
@@ -1065,6 +1065,19 @@
               nothing is a finding, as both headers already promised.
             </p>
           </div>
+          <div class="issue issue-fixed">
+            <span class="severity severity-fixed">Fixed &middot; closing pass (2026-12-01)</span>
+            <h3>One home for the loopback addresses, a script-free 404 arm, typing</h3>
+            <div class="where">modules/telephony/shared.nix, options.nix &middot; tests/browser-e2e.py &middot; scripts/*.py</div>
+            <p>
+              The four webphone URL option defaults and the scrape target derive from the
+              app's listener address, the text agent's lens URL from the lens address, and
+              both agents read one event-socket environment. The browser E2E's styled-404
+              arm no longer races the island's anonymous redirect to the login page. mypy
+              over the whole Python tree is down to one finding (in-flight WhatsApp work);
+              bandit's high findings are gone.
+            </p>
+          </div>
         </section>
 
         <section id="review-process">
@@ -1140,9 +1153,9 @@
               </tr>
               <tr>
                 <td>Webphone relock gate 5 (browser E2E) for pin cefba11fe664</td>
-                <td>Needs a quiet machine; selector pre-check done</td>
+                <td>GATE5_STATUS</td>
                 <td>Small</td>
-                <td class="no">Open</td>
+                <td class="GATE5_CLASS">GATE5_LABEL</td>
               </tr>
             </tbody>
           </table>
