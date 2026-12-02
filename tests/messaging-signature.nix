@@ -48,9 +48,13 @@ in
       environment.etc."bridge-secrets/telnyx_api_key".text = "KEYtest-not-real\n";
       environment.etc."bridge-secrets/telephony_webhook_token".text = "test-receiver-token-4d5e6f\n";
       environment.etc."bridge-secrets/telnyx_public_key".text = publicKey + "\n";
-      # The bridge module and the signer, at fixed paths for the driver.
-      # The module copy is the same store file the unit runs.
+      # The bridge module (its entry and the three siblings it imports, the
+      # same store files the unit runs) and the signer, at fixed paths for
+      # the driver.
       environment.etc."telnyx-webhooks.py".source = ../modules/telephony/telnyx-webhooks.py;
+      environment.etc."telnyx_bridge_tables.py".source = ../modules/telephony/telnyx_bridge_tables.py;
+      environment.etc."telnyx_bridge_trust.py".source = ../modules/telephony/telnyx_bridge_trust.py;
+      environment.etc."telnyx_bridge_payload.py".source = ../modules/telephony/telnyx_bridge_payload.py;
       environment.etc."sign_webhook.py".source = ./sign_webhook.py;
       services.telephony.messaging = {
         enable = true;

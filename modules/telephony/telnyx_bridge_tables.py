@@ -1,60 +1,13 @@
-"""The bridge's settings: every environment-derived constant and table."""
+"""Fixed protocol facts: caps, header names, media kinds and error tables."""
 
 import errno
 import http.client
 import ipaddress
-import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
 
-LOG_FILE = Path("/var/lib/telnyx-webhooks/inbound.jsonl")
-# systemd exposes LoadCredential files at /run/credentials/<unit>.service/
-# and exports $CREDENTIALS_DIRECTORY pointing there — that is the variable
-# systemd has always exported (since v244). $CREDENTIALS_DIR was never a
-# systemd variable; it stays accepted only for explicit overrides. The
-# unit-named directory includes the ".service" suffix, easy to miss.
-CREDENTIALS_DIR = Path(
-    os.environ.get("CREDENTIALS_DIRECTORY")
-    or os.environ.get("CREDENTIALS_DIR")
-    or "/run/credentials/telnyx-webhooks.service"
-)
-
-BIND = ("127.0.0.1", int(os.environ.get("PORT", "8069")))
-WEBPHONE_URL = os.environ.get("WEBPHONE_URL", "http://127.0.0.1:8080").rstrip("/")
-SMS_TO_EXTENSION = os.environ.get("SMS_TO_EXTENSION", "1000")
-FROM_NUMBER = os.environ.get("FROM_NUMBER", "")
-PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://127.0.0.1").rstrip("/")
-MEDIA_DIR = Path(os.environ.get("MEDIA_DIR", "/var/lib/telnyx-webhooks/media"))
-# API base is env-overridable so an in-VM stub Telnyx (tests/messaging.nix)
-# can exercise the REAL outbound wiring; production keeps the real host.
-TELNYX_API_BASE = os.environ.get("TELNYX_API_BASE", "https://api.telnyx.com/v2")
-TELNYX_MESSAGES_API = TELNYX_API_BASE + "/messages"
-TELNYX_WHATSAPP_API = TELNYX_API_BASE + "/messages/whatsapp"
-TELNYX_FAXES_API = TELNYX_API_BASE + "/faxes"
-WHATSAPP_FROM = os.environ.get("WHATSAPP_FROM", "")
-# Every WhatsApp-registered From (the module's whatsapp.dids); the
-# legacy single WHATSAPP_FROM stays the one-element shape.
-WHATSAPP_FROMS = tuple(
-    dict.fromkeys(number for number in [WHATSAPP_FROM] + os.environ.get("WHATSAPP_FROMS", "").split(",") if number)
-)
-# Destination calling code -> From ("+49=+4969…", comma-joined env).
-WHATSAPP_FROM_BY_COUNTRY = {}
-for rule in os.environ.get("WHATSAPP_FROM_BY_COUNTRY", "").split(","):
-    code, sep, from_number = rule.partition("=")
-    if sep and code.startswith("+") and from_number in WHATSAPP_FROMS:
-        WHATSAPP_FROM_BY_COUNTRY[code] = from_number
-# Thread memory: a customer's 24-hour window is bound to the number
-# they wrote TO, so their thread replies from exactly that number. The
-# last inbound per sender wins; a restart falls back to the country
-# rule (documented, honest — the carrier refuses a From outside a
-# window rather than misdelivering).
-WHATSAPP_THREAD_FROMS = {}
-WHATSAPP_THREAD_FROMS_MAX = 5000
-FAX_CONNECTION_ID = os.environ.get("FAX_CONNECTION_ID", "")
-FAX_FROM_NUMBER = os.environ.get("FAX_FROM_NUMBER", "")
 WHATSAPP_CHANNEL = "whatsapp"
 # Thread-key tag both directions: webphone's dialable sanitizer keeps
 # letters (mnemonics) and strips the colon, so 'whatsapp:+49…' and the

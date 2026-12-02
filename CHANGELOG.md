@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-02 — the three service splits: voice agent, text agent, messaging bridge)
+
+- **`modules/telephony/voice-agent.py` is six files** (1,331 to 584
+  lines in the entry): the entry keeps the call loop (`Agent`,
+  `CallState`), the health server and `main`; `voice_agent_config.py`
+  holds the configuration, credentials and fallback lines,
+  `voice_agent_audio.py` WAV normalization, `voice_agent_gemini.py` the
+  Interactions-API client, `voice_agent_esl.py` the event-socket client
+  and `voice_agent_turns.py` the per-turn recorder with energy
+  endpointing. Cut along the file's own section rules.
+- **`modules/telephony/text-agent.py` is eleven files** (2,320 to 615):
+  the entry keeps `Autopilot`, the inbound event glue and `main`, plus
+  (moved out) `text_agent_config.py`, `-state`, `-reader`, `-gemini`,
+  `-outbound`, `-lens`, `-esl`, `-briefing` and `-review`. `Autopilot`
+  stays in the entry on purpose: the suite patches the entry's
+  `minutes_now` binding that `Autopilot` reads, and a class in a
+  sibling would read its own module's binding instead.
+- **`modules/telephony/telnyx-webhooks.py` is four files** (2,183 to
+  1,690): `telnyx_bridge_tables.py` (the fixed protocol facts: caps,
+  header names, media kinds, error tables), `telnyx_bridge_trust.py`
+  (bearer secrets and the Ed25519 webhook-signature check) and
+  `telnyx_bridge_payload.py` (reading addresses, threads, parts and
+  attachment types). The entry keeps everything else because the suite
+  REBINDS module names there: seventeen deployment settings
+  (`LOG_FILE`, `WHATSAPP_FROMS`, the API URLs...) and thirteen
+  collaborators (`fetch_media`, `bridge_log`, `HTTP_TIMEOUT`...) are
+  assigned or patched on the entry module, and a function in a sibling
+  would keep reading its own module's binding. The split is the
+  largest set that keeps all 203 tests untouched; moving the HTTP,
+  media and forward paths out would need those patches retargeted at
+  the module that reads them (owner decision, TODO row).
+- **One loading contract for all three** (the operator API's shape):
+  the entry puts its own directory on `sys.path` and re-exports every
+  public sibling name plus the private names the suites reach, so
+  `voice_agent.X`, `text_agent.X` and `bridge.X` keep working with no
+  test edited. The units run the entry from one store directory that
+  holds its siblings (`agentLib`, `textAgentLib`, `bridgeLib` in
+  `agent.nix`, `textagent.nix`, `messaging.nix`; the files are
+  installed under their plain names, a bare `install` of several store
+  paths keeps the hash prefix and the first `telephony-agent` run
+  proved it by failing to open the entry). The signature suite copies
+  the bridge's four files to `/etc` next to the signer's load path.
+- Proof (LOCAL): the splitter moves statements verbatim.
+  `scripts/split_equality.py` (new) compares the AST of every top-level statement of the pre-split file
+  with the split files: voice agent 27 of 27 (22 moved), text agent 56
+  of 56 (51 moved), bridge 156 of 156 (74 moved), and every name the
+  suites reach through the entry module is still there (17, 21, 66).
+  `tests.test_voice_agent` + `_e2e` 87, `tests.test_text_agent` 107,
+  `tests.test_telnyx_bridge` 203, the whole stdlib discovery 652:
+  green. VM suites green at the split: `telephony-agent`,
+  `telephony-textagent`, `telephony-messaging` and
+  `telephony-messaging-signature` (the signer loads the copied entry
+  and its siblings like the unit does). The full `nix flake check` and
+  the CI run for the commit that carries this block had not run at
+  writing.
+
 ### Changed (2026-12-02 — CI: notify lane covers python-tests, `green` tag)
 
 - **`notify-failure` now also `needs` `python-tests`** (issue #2): a red

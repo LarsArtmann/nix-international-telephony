@@ -1,4 +1,4 @@
-"""Credentials, bearer secrets and the Ed25519 webhook-signature check."""
+"""Bearer secrets and the Ed25519 webhook-signature check."""
 
 import base64
 import hashlib
@@ -6,43 +6,7 @@ import hmac
 import re
 import time
 
-from telnyx_bridge_config import (
-    ACTIONABLE_KEY_MALFORMED,
-    ACTIONABLE_KEY_MISSING,
-    CREDENTIALS_DIR,
-    ED25519_SPKI_PREFIX,
-    SIGNATURE_HEADER,
-    SIGNATURE_TOLERANCE_SECONDS,
-    TIMESTAMP_HEADER,
-)
-
-
-def credential(name):
-    """A LoadCredential file as one stripped line; None when absent or unreadable.
-
-    A UTF-8 byte-order mark (what Windows editors prepend) is dropped and
-    undecodable bytes become U+FFFD, so a damaged secret fails to match
-    instead of crashing the request that needed it.
-    """
-    try:
-        raw = (CREDENTIALS_DIR / name).read_bytes()
-    except OSError:
-        return None
-    return raw.decode("utf-8", "replace").lstrip("\ufeff").strip()
-
-
-def telnyx_api_key():
-    """(key, error); exactly one of the two is None.
-
-    Missing, empty, PLACEHOLDER* and malformed (whitespace or non-ASCII
-    inside) all count as absent, each with the operator's fix as error.
-    """
-    key = credential("telnyx_key")
-    if placeholder_or_absent(key):
-        return None, ACTIONABLE_KEY_MISSING
-    if not re.fullmatch(r"[!-~]+", key):  # printable ASCII, no space
-        return None, ACTIONABLE_KEY_MALFORMED
-    return key, None
+from telnyx_bridge_tables import ED25519_SPKI_PREFIX, SIGNATURE_HEADER, SIGNATURE_TOLERANCE_SECONDS, TIMESTAMP_HEADER
 
 
 def placeholder_or_absent(value):
@@ -184,35 +148,6 @@ def parse_ed25519_public_key(text):
 _PUBLIC_KEY_CACHE: dict[str, tuple[object, WebhookKeyError | None]] = {}
 
 
-def webhook_signature_key():
-    """(key, error): key None and error None means verification is off.
-
-    error is a WebhookKeyError when the credential exists but is unusable:
-    the receiver then refuses every event (fail closed) until the key is
-    fixed. The credential cannot change while the unit runs, so the
-    parse result is cached.
-    """
-    text = credential("telnyx_public_key")
-    if text is None or placeholder_or_absent(text):
-        return None, None
-    cached = _PUBLIC_KEY_CACHE.get(text)
-    if cached is None:
-        try:
-            cached = (parse_ed25519_public_key(text), None)
-        except WebhookKeyError as error:
-            cached = (None, error)
-        _PUBLIC_KEY_CACHE[text] = cached
-    return cached
-
-
-def signature_state():
-    """'required', 'misconfigured' or 'off' (the startup line and the gateway health card)."""
-    key, error = webhook_signature_key()
-    if error is not None:
-        return "misconfigured"
-    return "required" if key is not None else "off"
-
-
 def verify_webhook_signature(raw_body, headers, public_key):
     """True, or a short string naming why the event is refused."""
     signature = headers.get(SIGNATURE_HEADER)
@@ -235,20 +170,6 @@ def verify_webhook_signature(raw_body, headers, public_key):
     if not ed25519_verify(public_key, signed, decoded):
         return "the signature does not match this account's public key"
     return True
-
-
-def token_valid(headers):
-    """True only for a configured, non-placeholder token presented byte-exact.
-
-    An empty or PLACEHOLDER* token file closes the reader (403): the
-    placeholder text lives in the world-readable store, so honouring it
-    would publish the log to anyone who reads the module.
-    """
-    expected = credential("webhook_token")
-    if placeholder_or_absent(expected):
-        return False
-    presented = headers.get("Authorization", "").encode("utf-8")
-    return hmac.compare_digest(presented, f"Bearer {expected}".encode())
 
 
 def bearer_token(headers):

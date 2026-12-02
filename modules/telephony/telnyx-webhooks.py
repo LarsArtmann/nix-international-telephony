@@ -109,6 +109,7 @@ deployment's ``FROM_NUMBER`` and ``PUBLIC_BASE_URL``):
 
 import base64
 import datetime
+import hmac
 import http.client
 import io
 import ipaddress
@@ -127,6 +128,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 # The parts that moved out of this file live as siblings next to it (the
 # unit runs one directory holding all of them); their module-level names
@@ -136,68 +138,6 @@ import urllib.error  # noqa: F401
 import urllib.parse  # noqa: F401
 import urllib.request  # noqa: F401
 
-from telnyx_bridge_config import (  # noqa: F401
-    ACTIONABLE_FAX_DISABLED,
-    ACTIONABLE_KEY_MALFORMED,
-    ACTIONABLE_KEY_MISSING,
-    ACTIONABLE_OUTCOME_UNKNOWN,
-    ACTIONABLE_SECRET_MISSING,
-    ACTIONABLE_WHATSAPP_DISABLED,
-    BIND,
-    CREDENTIALS_DIR,
-    DRAIN_MAX_BYTES,
-    DRAIN_TIMEOUT_SECONDS,
-    ED25519_SPKI_PREFIX,
-    FAX_CONNECTION_ID,
-    FAX_FROM_NUMBER,
-    FROM_NUMBER,
-    HTTP_RETRIES,
-    LOG_FILE,
-    MAX_BODY,
-    MAX_GATEWAY_BODY,
-    MAX_INBOUND_MEDIA_FILES,
-    MAX_MEDIA_BYTES,
-    MAX_OUTBOUND_MEDIA_BYTES,
-    MAX_RAW_LOG_BYTES,
-    MEDIA_DIR,
-    MEDIA_FETCH_CHUNK,
-    MEDIA_MAX_REDIRECTS,
-    MEDIA_NAME_RE,
-    MEDIA_REQUEST_HEADERS,
-    MEDIA_TTL_SECONDS,
-    MMS_MEDIA_EXTENSIONS,
-    NAT64_WELL_KNOWN_PREFIX,
-    NOTHING_SENT_ERRNOS,
-    PUBLIC_BASE_URL,
-    REDIRECT_STATUSES,
-    SIGNATURE_HEADER,
-    SIGNATURE_TOLERANCE_SECONDS,
-    SITE_LOCAL_PREFIX,
-    SMS_TO_EXTENSION,
-    TELEPHONE_STATUS_DELIVERED,
-    TELEPHONE_STATUS_FAILED,
-    TELNYX_API_BASE,
-    TELNYX_FAXES_API,
-    TELNYX_MESSAGES_API,
-    TELNYX_WHATSAPP_API,
-    TIMESTAMP_HEADER,
-    TRANSPORT_ERRORS,
-    URL_SAFE_CHARACTERS,
-    WEBPHONE_URL,
-    WHATSAPP_ADDRESS_RE,
-    WHATSAPP_CHANNEL,
-    WHATSAPP_FROM,
-    WHATSAPP_FROM_BY_COUNTRY,
-    WHATSAPP_FROMS,
-    WHATSAPP_MAX_CAPTION_BYTES,
-    WHATSAPP_MAX_INBOUND_MEDIA_BYTES,
-    WHATSAPP_MAX_TEXT_BYTES,
-    WHATSAPP_MEDIA_KINDS,
-    WHATSAPP_TAG,
-    WHATSAPP_THREAD_FROMS,
-    WHATSAPP_THREAD_FROMS_MAX,
-)
-from telnyx_bridge_log import append_entry, last_entries  # noqa: F401
 from telnyx_bridge_payload import (  # noqa: F401
     attachment_type_error,
     dict_list,
@@ -209,15 +149,54 @@ from telnyx_bridge_payload import (  # noqa: F401
     parse_multipart,
     phone_number,
     redact_url,
-    remember_whatsapp_thread,
     resolved_attachment_types,
     sniff_mime,
     text_of,
-    whatsapp_from_for,
-    whatsapp_from_set,
     whatsapp_inbound_content,
     whatsapp_rejection_guidance,
     whatsapp_thread_address,
+)
+from telnyx_bridge_tables import (  # noqa: F401
+    ACTIONABLE_FAX_DISABLED,
+    ACTIONABLE_KEY_MALFORMED,
+    ACTIONABLE_KEY_MISSING,
+    ACTIONABLE_OUTCOME_UNKNOWN,
+    ACTIONABLE_SECRET_MISSING,
+    ACTIONABLE_WHATSAPP_DISABLED,
+    DRAIN_MAX_BYTES,
+    DRAIN_TIMEOUT_SECONDS,
+    ED25519_SPKI_PREFIX,
+    HTTP_RETRIES,
+    MAX_BODY,
+    MAX_GATEWAY_BODY,
+    MAX_INBOUND_MEDIA_FILES,
+    MAX_MEDIA_BYTES,
+    MAX_OUTBOUND_MEDIA_BYTES,
+    MAX_RAW_LOG_BYTES,
+    MEDIA_FETCH_CHUNK,
+    MEDIA_MAX_REDIRECTS,
+    MEDIA_NAME_RE,
+    MEDIA_REQUEST_HEADERS,
+    MEDIA_TTL_SECONDS,
+    MMS_MEDIA_EXTENSIONS,
+    NAT64_WELL_KNOWN_PREFIX,
+    NOTHING_SENT_ERRNOS,
+    REDIRECT_STATUSES,
+    SIGNATURE_HEADER,
+    SIGNATURE_TOLERANCE_SECONDS,
+    SITE_LOCAL_PREFIX,
+    TELEPHONE_STATUS_DELIVERED,
+    TELEPHONE_STATUS_FAILED,
+    TIMESTAMP_HEADER,
+    TRANSPORT_ERRORS,
+    URL_SAFE_CHARACTERS,
+    WHATSAPP_ADDRESS_RE,
+    WHATSAPP_CHANNEL,
+    WHATSAPP_MAX_CAPTION_BYTES,
+    WHATSAPP_MAX_INBOUND_MEDIA_BYTES,
+    WHATSAPP_MAX_TEXT_BYTES,
+    WHATSAPP_MEDIA_KINDS,
+    WHATSAPP_TAG,
 )
 from telnyx_bridge_trust import (  # noqa: F401
     _ED_BASE_POINT,
@@ -228,17 +207,96 @@ from telnyx_bridge_trust import (  # noqa: F401
     WebhookKeyError,
     _ed_mul,
     bearer_token,
-    credential,
     ed25519_verify,
     parse_ed25519_public_key,
     placeholder_or_absent,
     secret_matches,
-    signature_state,
-    telnyx_api_key,
-    token_valid,
     verify_webhook_signature,
-    webhook_signature_key,
 )
+
+LOG_FILE = Path("/var/lib/telnyx-webhooks/inbound.jsonl")
+
+
+# systemd exposes LoadCredential files at /run/credentials/<unit>.service/
+# and exports $CREDENTIALS_DIRECTORY pointing there — that is the variable
+# systemd has always exported (since v244). $CREDENTIALS_DIR was never a
+# systemd variable; it stays accepted only for explicit overrides. The
+# unit-named directory includes the ".service" suffix, easy to miss.
+CREDENTIALS_DIR = Path(
+    os.environ.get("CREDENTIALS_DIRECTORY")
+    or os.environ.get("CREDENTIALS_DIR")
+    or "/run/credentials/telnyx-webhooks.service"
+)
+
+
+BIND = ("127.0.0.1", int(os.environ.get("PORT", "8069")))
+
+
+WEBPHONE_URL = os.environ.get("WEBPHONE_URL", "http://127.0.0.1:8080").rstrip("/")
+
+
+SMS_TO_EXTENSION = os.environ.get("SMS_TO_EXTENSION", "1000")
+
+
+FROM_NUMBER = os.environ.get("FROM_NUMBER", "")
+
+
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://127.0.0.1").rstrip("/")
+
+
+MEDIA_DIR = Path(os.environ.get("MEDIA_DIR", "/var/lib/telnyx-webhooks/media"))
+
+
+# API base is env-overridable so an in-VM stub Telnyx (tests/messaging.nix)
+# can exercise the REAL outbound wiring; production keeps the real host.
+TELNYX_API_BASE = os.environ.get("TELNYX_API_BASE", "https://api.telnyx.com/v2")
+
+
+TELNYX_MESSAGES_API = TELNYX_API_BASE + "/messages"
+
+
+TELNYX_WHATSAPP_API = TELNYX_API_BASE + "/messages/whatsapp"
+
+
+TELNYX_FAXES_API = TELNYX_API_BASE + "/faxes"
+
+
+WHATSAPP_FROM = os.environ.get("WHATSAPP_FROM", "")
+
+
+# Every WhatsApp-registered From (the module's whatsapp.dids); the
+# legacy single WHATSAPP_FROM stays the one-element shape.
+WHATSAPP_FROMS = tuple(
+    dict.fromkeys(number for number in [WHATSAPP_FROM] + os.environ.get("WHATSAPP_FROMS", "").split(",") if number)
+)
+
+
+# Destination calling code -> From ("+49=+4969…", comma-joined env).
+WHATSAPP_FROM_BY_COUNTRY = {}
+
+
+for rule in os.environ.get("WHATSAPP_FROM_BY_COUNTRY", "").split(","):
+    code, sep, from_number = rule.partition("=")
+    if sep and code.startswith("+") and from_number in WHATSAPP_FROMS:
+        WHATSAPP_FROM_BY_COUNTRY[code] = from_number
+
+
+# Thread memory: a customer's 24-hour window is bound to the number
+# they wrote TO, so their thread replies from exactly that number. The
+# last inbound per sender wins; a restart falls back to the country
+# rule (documented, honest — the carrier refuses a From outside a
+# window rather than misdelivering).
+WHATSAPP_THREAD_FROMS = {}
+
+
+WHATSAPP_THREAD_FROMS_MAX = 5000
+
+
+FAX_CONNECTION_ID = os.environ.get("FAX_CONNECTION_ID", "")
+
+
+FAX_FROM_NUMBER = os.environ.get("FAX_FROM_NUMBER", "")
+
 
 WHATSAPP_MAX_IMAGE_BYTES = 5 << 20  # WhatsApp image cap (video/audio/doc caps sit above the gateway read cap)
 
@@ -274,6 +332,34 @@ _IN_FLIGHT: dict[str, threading.Event] = {}
 _DELIVERY_LOCK = threading.Lock()
 
 
+def credential(name):
+    """A LoadCredential file as one stripped line; None when absent or unreadable.
+
+    A UTF-8 byte-order mark (what Windows editors prepend) is dropped and
+    undecodable bytes become U+FFFD, so a damaged secret fails to match
+    instead of crashing the request that needed it.
+    """
+    try:
+        raw = (CREDENTIALS_DIR / name).read_bytes()
+    except OSError:
+        return None
+    return raw.decode("utf-8", "replace").lstrip("\ufeff").strip()
+
+
+def telnyx_api_key():
+    """(key, error); exactly one of the two is None.
+
+    Missing, empty, PLACEHOLDER* and malformed (whitespace or non-ASCII
+    inside) all count as absent, each with the operator's fix as error.
+    """
+    key = credential("telnyx_key")
+    if placeholder_or_absent(key):
+        return None, ACTIONABLE_KEY_MISSING
+    if not re.fullmatch(r"[!-~]+", key):  # printable ASCII, no space
+        return None, ACTIONABLE_KEY_MALFORMED
+    return key, None
+
+
 class SendOutcomeUnknown(ConnectionError):
     """A send reached the point where Telnyx may have accepted it, then the transport failed."""
 
@@ -287,6 +373,35 @@ def reset_caches():
     with _DELIVERY_LOCK:
         _DELIVERED.clear()
         _IN_FLIGHT.clear()
+
+
+def webhook_signature_key():
+    """(key, error): key None and error None means verification is off.
+
+    error is a WebhookKeyError when the credential exists but is unusable:
+    the receiver then refuses every event (fail closed) until the key is
+    fixed. The credential cannot change while the unit runs, so the
+    parse result is cached.
+    """
+    text = credential("telnyx_public_key")
+    if text is None or placeholder_or_absent(text):
+        return None, None
+    cached = _PUBLIC_KEY_CACHE.get(text)
+    if cached is None:
+        try:
+            cached = (parse_ed25519_public_key(text), None)
+        except WebhookKeyError as error:
+            cached = (None, error)
+        _PUBLIC_KEY_CACHE[text] = cached
+    return cached
+
+
+def signature_state():
+    """'required', 'misconfigured' or 'off' (the startup line and the gateway health card)."""
+    key, error = webhook_signature_key()
+    if error is not None:
+        return "misconfigured"
+    return "required" if key is not None else "off"
 
 
 def begin_delivery(event_id):
@@ -347,6 +462,24 @@ def settle_delivery(event_id, delivered):
         pending.set()
 
 
+def append_entry(entry):
+    LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with LOG_FILE.open("a") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+def last_entries(limit):
+    if not LOG_FILE.exists():
+        return []
+    entries = []
+    for line in LOG_FILE.read_text().splitlines()[-limit:]:
+        try:
+            entries.append(json.loads(line))
+        except ValueError:
+            continue
+    return entries
+
+
 def bridge_log(event, **fields):
     """One journald line per boundary event (SUPERB error-excellence T05).
 
@@ -355,6 +488,20 @@ def bridge_log(event, **fields):
     """
     details = " ".join(f"{key}={value}" for key, value in fields.items())
     print(f"telnyx-webhooks: {event}{' ' + details if details else ''}", flush=True)
+
+
+def token_valid(headers):
+    """True only for a configured, non-placeholder token presented byte-exact.
+
+    An empty or PLACEHOLDER* token file closes the reader (403): the
+    placeholder text lives in the world-readable store, so honouring it
+    would publish the log to anyone who reads the module.
+    """
+    expected = credential("webhook_token")
+    if placeholder_or_absent(expected):
+        return False
+    presented = headers.get("Authorization", "").encode("utf-8")
+    return hmac.compare_digest(presented, f"Bearer {expected}".encode())
 
 
 def nothing_sent(error):
@@ -1086,6 +1233,44 @@ def build_whatsapp_message(text, files):
     if caption_allowed and text:
         media["caption"] = text
     return {"type": kind, kind: media}, None
+
+
+def whatsapp_from_set():
+    """The configured WhatsApp From numbers, first = default."""
+    return WHATSAPP_FROMS or ((WHATSAPP_FROM,) if WHATSAPP_FROM else ())
+
+
+def remember_whatsapp_thread(sender, received_on):
+    """Bind a customer's thread to the WhatsApp number they wrote to."""
+    if received_on in whatsapp_from_set():
+        if len(WHATSAPP_THREAD_FROMS) >= WHATSAPP_THREAD_FROMS_MAX:
+            WHATSAPP_THREAD_FROMS.clear()
+        WHATSAPP_THREAD_FROMS[sender] = received_on
+
+
+def whatsapp_from_for(to):
+    """The WhatsApp From for a destination, or None when none is configured.
+
+    Order: the number this customer last wrote to (the 24-hour window
+    is per From), then the longest matching calling-code rule, then the
+    first configured From.
+    """
+    froms = whatsapp_from_set()
+    if not froms:
+        return None
+    thread_from = WHATSAPP_THREAD_FROMS.get(whatsapp_thread_address(to))
+    if thread_from:
+        return thread_from
+    digits = to.lstrip("+")
+    best = None
+    for code, from_number in WHATSAPP_FROM_BY_COUNTRY.items():
+        if from_number not in froms:
+            continue
+        if digits.startswith(code.lstrip("+")) and (best is None or len(code) > len(best[0])):
+            best = (code, from_number)
+    if best:
+        return best[1]
+    return froms[0]
 
 
 def telnyx_send_whatsapp(to, whatsapp_message):

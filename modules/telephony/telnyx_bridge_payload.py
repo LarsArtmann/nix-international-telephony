@@ -6,17 +6,12 @@ import urllib.request
 from email.parser import BytesParser
 from email.policy import default as email_policy
 
-from telnyx_bridge_config import (
+from telnyx_bridge_tables import (
     MAX_GATEWAY_BODY,
     MMS_MEDIA_EXTENSIONS,
     WHATSAPP_ADDRESS_RE,
     WHATSAPP_CHANNEL,
-    WHATSAPP_FROM,
-    WHATSAPP_FROM_BY_COUNTRY,
-    WHATSAPP_FROMS,
     WHATSAPP_TAG,
-    WHATSAPP_THREAD_FROMS,
-    WHATSAPP_THREAD_FROMS_MAX,
 )
 
 
@@ -260,44 +255,6 @@ def resolved_attachment_types(files):
             return None, error_response
         resolved.append((filename, mime, content))
     return resolved, None
-
-
-def whatsapp_from_set():
-    """The configured WhatsApp From numbers, first = default."""
-    return WHATSAPP_FROMS or ((WHATSAPP_FROM,) if WHATSAPP_FROM else ())
-
-
-def remember_whatsapp_thread(sender, received_on):
-    """Bind a customer's thread to the WhatsApp number they wrote to."""
-    if received_on in whatsapp_from_set():
-        if len(WHATSAPP_THREAD_FROMS) >= WHATSAPP_THREAD_FROMS_MAX:
-            WHATSAPP_THREAD_FROMS.clear()
-        WHATSAPP_THREAD_FROMS[sender] = received_on
-
-
-def whatsapp_from_for(to):
-    """The WhatsApp From for a destination, or None when none is configured.
-
-    Order: the number this customer last wrote to (the 24-hour window
-    is per From), then the longest matching calling-code rule, then the
-    first configured From.
-    """
-    froms = whatsapp_from_set()
-    if not froms:
-        return None
-    thread_from = WHATSAPP_THREAD_FROMS.get(whatsapp_thread_address(to))
-    if thread_from:
-        return thread_from
-    digits = to.lstrip("+")
-    best = None
-    for code, from_number in WHATSAPP_FROM_BY_COUNTRY.items():
-        if from_number not in froms:
-            continue
-        if digits.startswith(code.lstrip("+")) and (best is None or len(code) > len(best[0])):
-            best = (code, from_number)
-    if best:
-        return best[1]
-    return froms[0]
 
 
 def parse_multipart(content_type, raw):

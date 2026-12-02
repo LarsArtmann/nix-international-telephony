@@ -437,6 +437,24 @@ one before touching that area. The sharpest traps, inline:
   `_FailedTest` case: `countTestCases()` returns 1, not 0 and not an
   error. A count that must detect a missing module checks the class
   name (`_FailedTest`), never the count (`scripts/doc_counts.py`).
+- The three run-by-path services are split the same way (2026-12-02):
+  `voice-agent.py`, `text-agent.py` and `telnyx-webhooks.py` are entries
+  that put their own directory on `sys.path` and re-export every public
+  name of their `<stem>_*` siblings (`voice_agent_esl.py`,
+  `text_agent_state.py`, `telnyx_bridge_trust.py`, ...), so the suites
+  keep one module surface and load the entry by path as before. The
+  units run the entry from ONE store directory holding its siblings
+  (`agentLib`, `textAgentLib`, `bridgeLib`; a multi-source `install`
+  keeps the store hash prefix, so the loop installs under
+  `basename | cut -d- -f2-`). SPLIT RULE: a name the suite ASSIGNS or
+  PATCHES on the entry module, and every function that reads it, must
+  stay in the entry; a sibling's function reads its own module's
+  binding, so a move silently unhooks the patch. That rule is why the
+  bridge entry keeps its HTTP, media and forward paths (thirty rebound
+  names) and why `Autopilot` stays in the text-agent entry
+  (`minutes_now`). The proof shape is per-statement AST equality
+  between the pre-split file and the split files plus the suite-reach
+  check (every `module.X` the tests name still resolves).
 - `packages/telephony-operator/api.py` is the entry (config, auth,
   Handler, main) and wraps two siblings, `operator_esl.py` and
   `operator_readmodel.py`, which take the config as their first

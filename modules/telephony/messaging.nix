@@ -1,6 +1,7 @@
 # services.telephony.messaging: the Telnyx messaging bridge.
 #
-# A loopback stdlib-Python service (telnyx-webhooks.py, this directory)
+# A loopback stdlib-Python service (telnyx-webhooks.py and its
+# telnyx_bridge_* sibling modules, this directory)
 # with three hats on one port:
 #
 #   1. Receiver: POST /telnyx/webhooks logs every Telnyx messaging event
@@ -45,6 +46,15 @@ let
   port = toString cfg.messaging.port;
   publicBaseUrl =
     if cfg.messaging.publicBaseUrl != "" then cfg.messaging.publicBaseUrl else "https://${cfg.domain}";
+  # The bridge's entry plus the three modules it re-exports, in one
+  # directory: the entry puts its own directory on sys.path, so the unit,
+  # the stdlib suite and the signer load the same siblings the same way.
+  bridgeLib = pkgs.runCommand "telephony-bridge-lib" { } ''
+    mkdir -p $out
+    for file in ${./telnyx-webhooks.py} ${./telnyx_bridge_tables.py} ${./telnyx_bridge_trust.py} ${./telnyx_bridge_payload.py}; do
+      install -m 0555 $file $out/$(basename $file | cut -d- -f2-)
+    done
+  '';
 in
 {
   config = lib.mkMerge [
@@ -158,7 +168,7 @@ in
           PORT = port;
         };
         serviceConfig = {
-          ExecStart = "${pkgs.python3}/bin/python3 ${./telnyx-webhooks.py}";
+          ExecStart = "${pkgs.python3}/bin/python3 ${bridgeLib}/telnyx-webhooks.py";
           StateDirectory = "telnyx-webhooks";
           DynamicUser = true;
           # telnyx_public_key mounts only when the operator set it: absent
