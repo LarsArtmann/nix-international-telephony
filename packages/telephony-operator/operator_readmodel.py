@@ -198,7 +198,7 @@ def voicemail_rows(config, ext):
     return rows
 
 
-def voicemail_db_probe(config, ):
+def voicemail_db_probe(config):
     """Cheap reachability probe for the voicemail database."""
     if not os.path.exists(config.voicemail_db):
         return {"ok": False, "error": "voicemail database not present"}
@@ -296,7 +296,7 @@ def parse_sms(config, limit):
     return messages
 
 
-def health_report(config, ):
+def health_report(config):
     report = {"ok": True, "checks": {}}
 
     def check(name, fn):

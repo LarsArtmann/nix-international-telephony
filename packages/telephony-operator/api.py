@@ -40,9 +40,6 @@ import io
 import json
 import os
 import re
-import socket
-import sqlite3
-import subprocess  # nosec B404 - every call site uses a fixed argv list, shell is never enabled
 import sys
 import threading
 import time
@@ -56,8 +53,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import operator_readmodel as _readmodel  # noqa: E402
 from operator_esl import EslClient, EslError  # noqa: E402
 from operator_readmodel import (  # noqa: E402
-    CDR_FIELDS_13,
-    CDR_FIELDS_18,
     _csv_cell,
 )
 
@@ -77,8 +72,6 @@ EXPORT_LIMIT_MAX = 5000
 EXT_RE = re.compile(r"^[0-9]{2,7}$")
 
 
-
-
 # Column order of the /api/cdr.csv export (same keys as the JSON rows).
 CDR_EXPORT_FIELDS = [
     "start",
@@ -94,8 +87,6 @@ CDR_EXPORT_FIELDS = [
     "accountcode",
     "recording",
 ]
-
-
 
 
 def _normalise_url_prefix(value):
@@ -307,11 +298,13 @@ def parse_basic_auth(header):
         return None
     return user, password
 
+
 def _to_int(value):
     try:
         return int(value or 0)
     except ValueError:
         return 0
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "telephony-operator/0.1"
