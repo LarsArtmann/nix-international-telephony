@@ -180,7 +180,10 @@ Rules that are easy to break and expensive to debug:
 
 - **flake-parts** (`mkFlake { inherit inputs; }`): `flake = { nixosModules,
   nixosConfigurations }` at the top; `packages`/`checks`/`devShells`/`treefmt`
-  in `perSystem`. Use `self'` inside perSystem, `self` only outside.
+  in `perSystem` — since 2026-12-02 those bodies live in `flake/{nixos,pkgs,checks,devshell}.nix`,
+  each a plain function of exactly the args it needs, spliced by flake.nix
+  (drvPath-proven 2026-12-02: 120 SAME / only the `${self}`-embedding checks moved).
+  Use `self'` inside perSystem, `self` only outside.
 - **treefmt-nix** flakeModule provides `formatter` + `checks.format`.
 - **statix + deadnix** as treefmt programs (since 2026-10-07 — the
   standalone `checks.statix`/`checks.deadnix` are gone; treefmt's

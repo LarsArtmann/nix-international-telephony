@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-02 — the flake.nix split)
+
+- **`flake.nix` (1,166 lines) is now a splice hub over four `flake/`
+  files**: `flake/nixos.nix` (the flake-level `lib`, `nixosModules` and
+  `nixosConfigurations`), `flake/pkgs.nix` (`packages`, `apps`,
+  `legacyPackages`), `flake/checks.nix` (`checks`) and
+  `flake/devshell.nix` (`pre-commit.settings`, `treefmt`,
+  `devShells.default`). flake.nix keeps `inputs`, the
+  `mkFlake { inherit inputs; }` call, the two flakeModule imports and the
+  per-system splice; each new file is a plain function taking exactly the
+  names its body needs (`self`/`self'`/`inputs`/`pkgs`/`config`/
+  `telephonyModule`/`webphonePackage` as required) — no `_module.args`
+  forwarding, and the moved code is verbatim modulo `./` → `../` source
+  paths and indentation. Proof (new `scripts/drvpath-baseline.sh`,
+  capture/diff of drvPath+outPath for both NixOS toplevels, every
+  package, legacyPackage, devShell, the formatter and every check, on
+  BOTH systems, with `--no-eval-cache`): 134 attributes = 120 SAME, 14
+  MOVED, 0 ADDED, 0 REMOVED. The 14 are exactly the `${self}`-embedding
+  class (7 names × 2 arches), expected because the flake source tree
+  changed: `doc-counts` (`src = self`), `docs-drift` (`${self}`),
+  `format` and `treefmt` (one shared `config.treefmt.build.check self`
+  drv), `markers-test` (`GATE_REPO_ROOT=${self}`), `rendering-audit`
+  (`--repo-root ${self}`) and git-hooks' `pre-commit` run-over-the-tree
+  check. Both toplevels, all VM suites, `devShells.default` and the
+  formatter are byte-identical. `nix flake check --all-systems
+  --no-build` is green and the doc counts did not drift (56 x86_64
+  checks / 54 aarch64 as derived, FEATURES.md still 56, 652 stdlib
+  tests).
+
 ### Changed (2026-12-02 — the reconciler's WhatsApp From-set lane)
 
 - **`telnyx/desired.json`'s optional `whatsapp_did` became
