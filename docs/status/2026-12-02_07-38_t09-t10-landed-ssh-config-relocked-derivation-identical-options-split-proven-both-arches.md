@@ -66,6 +66,12 @@ success. Pushed tip: `6709641` (bookkeeping only); its CI run
   1,331, `build_plan` in `scripts/telnyx_reconcile.py`) → open; each is
   its own session per the TODO row, each needs the rendered-output
   equality proof plus the 647-test suite.
+  → T11 done at 2026-12-02: `api.py` into the entry plus
+  `operator_esl.py` and `operator_readmodel.py` (commit `0239889`);
+  28 identical rendered outputs, 647 tests green, the `telephony-operator`
+  VM suite green locally (first two build attempts died on a
+  `cache.nixos.org` DNS flap, third ran); CI run `46840630193` in
+  progress at 08:40 CET, unread → open. T12 to T15 → open.
 - T16 `mkMerge` for the webphone settings `//`-chain → open.
 - T17 second half of the option types (`*File` runtime types,
   `monitoring.scrapeJobs` submodule, `nullOr` over empty-string
