@@ -66,15 +66,17 @@ configs = nix_eval(
     ".#nixosConfigurations",
     "cs: builtins.mapAttrs (_: c: "
     "let t = c.config.system.build.toplevel; "
-    "in { drvPath = t.drvPath; outPath = t.outPath; }) cs",
+    "in { drv = t.drvPath; out = t.outPath; }) cs",
     "nixosConfigurations.json",
 )
 for name, v in configs.items():
     result[f"nixosConfigurations.{name}"] = v
 
 DRV_MAP = (
+    # NB: nix eval --json coerces any attrset with an `outPath` attribute to
+    # that string, so the keys must not be named drvPath/outPath.
     "ps: builtins.mapAttrs (_: d: "
-    "{ drvPath = d.drvPath or null; outPath = d.outPath or null; }) ps"
+    "{ drv = d.drvPath; out = d.outPath; }) ps"
 )
 for system in systems:
     for family in FAMILIES:
@@ -83,12 +85,12 @@ for system in systems:
             result[f"{family}.{system}.{name}"] = v
     formatter = nix_eval(
         f".#formatter.{system}",
-        "d: { drvPath = d.drvPath or null; outPath = d.outPath or null; }",
+        "d: { drv = d.drvPath; out = d.outPath; }",
         f"formatter.{system}.json",
     )
     result[f"formatter.{system}"] = formatter
 
-missing = [k for k, v in result.items() if v.get("drvPath") is None]
+missing = [k for k, v in result.items() if v.get("drv") is None]
 if missing:
     raise SystemExit("FAILED: no drvPath for: " + ", ".join(sorted(missing)))
 
@@ -125,8 +127,8 @@ for key in sorted(set(before) | set(after)):
     else:
         verdict = "MOVED"
         print(f"MOVED   {key}")
-        print(f"          before: {b['drvPath']}")
-        print(f"          after:  {a['drvPath']}")
+        print(f"          before: {b['drv']}")
+        print(f"          after:  {a['drv']}")
     counts[verdict] += 1
 
 print()
