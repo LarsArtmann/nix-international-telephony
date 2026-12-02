@@ -792,6 +792,11 @@ one before touching that area. The sharpest traps, inline:
   scrub-patterns).
 - Options: every `mkOption` has `type` + `description`; secret options come
   in plain/`*File` pairs with exactly-one-of assertions.
+- Python daemon policy (ruling 2026-12-02, issue #9): no NEW Python
+  daemons; existing ones may be split for navigability, but a file that
+  needs a rewrite is ported to Go at that moment instead of rewritten in
+  Python (out of scope either way: `scripts/telnyx_reconcile.py`, the
+  engine).
 - Generated XML lives in `modules/freeswitch.nix` (pure function, no module
   system); `modules/telephony/` owns options and service wiring
   (`options.nix`, an import list over `options/`: one file per option
