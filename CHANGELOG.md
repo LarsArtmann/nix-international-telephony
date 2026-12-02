@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-02 — CI: notify lane covers python-tests, `green` tag)
+
+- **`notify-failure` now also `needs` `python-tests`** (issue #2): a red
+  that hits only the stdlib Python suites used to skip the notification
+  entirely. While the `ALERT_WEBHOOK` secret is unset the job no longer
+  exits 0 on a red run: it fails with a warning and a step summary that
+  names the `gh secret set` command. Local dry-run 2026-12-02: unset ->
+  exit 1, set -> the POST reaches the webhook (exit 0).
+- **New last job `publish-green-tag`** (issue #3): on a `main` push it
+  force-moves the mutable `green` tag to the pushed commit, and only when
+  `check`, `python-tests`, `markers-history` and `check-aarch64` all
+  succeeded. A red `main` push leaves `green` where it was; consumers pin
+  `github:LarsArtmann/nix-international-telephony/green`. The `push`
+  trigger is branch-filtered to `main`, so the tag push does not re-run
+  CI. Not yet observed on origin: the first `main` push after this entry
+  is the proof (`git ls-remote --tags origin green`).
+- **Python daemon policy recorded** (issue #9, ruling B): no new Python
+  daemons; a file that needs a rewrite is ported to Go at that moment.
+
 ### Changed (2026-12-02 — the flake.nix split)
 
 - **`flake.nix` (1,166 lines) is now a splice hub over four `flake/`
@@ -88,6 +107,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   applies: no `config.js` producer change (`configjs.go` and
   `hooks/ring.go` are untouched in the delta), and the login DOM
   selectors this repo pins are identical before and after.
+- CI verdict (origin run `46927803442`, event `push`, at `15abce8`,
+  the commit that carries the sweep record and the keypad fix): green
+  on all four jobs that ran — `nix flake check`, the marker history
+  arms, the stdlib Python suites and the aarch64 TCG boot; the browser
+  E2E job was skipped as designed on a push. It had not started at the
+  time of writing the block above.
 
 ### Changed (2026-12-02 — the operator API split)
 

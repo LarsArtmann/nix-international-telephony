@@ -14,9 +14,22 @@ while red** — a workflow-semantics change, not a config edit.
   an `aarch64` runner, and a manual-dispatch browser E2E job.
 - The Option B notification lane is WIRED as the `notify-failure` job:
   it fires on `push`-run failure and posts the run URL to the repo
-  secret `ALERT_WEBHOOK` (no-op while the secret is unset — the owner
-  pastes the same URL the host `alerts.urlFile` units use, once).
-  Remaining owner step: set the secret, or go straight to Option A.
+  secret `ALERT_WEBHOOK` (the owner pastes the same URL the host
+  `alerts.urlFile` units use, once). Since 2026-12-02 (issue #2) the job
+  also `needs` `python-tests`, and an unset secret no longer exits 0 on a
+  red run: the job FAILS with a warning plus a step summary naming the
+  `gh secret set` command, so a silently-off notify lane cannot read as
+  green. Remaining owner steps: set the secret, then run the fire drill
+  (one deliberate red, one message received) and record its date here.
+- The `green` tag (issue #3, 2026-12-02): the last job,
+  `publish-green-tag`, force-moves the mutable tag `green` to the commit
+  of a `main` push ONLY when `check`, `python-tests`, `markers-history`
+  and `check-aarch64` all succeeded (browser-e2e is manual dispatch and
+  deliberately not required). A red `main` push leaves `green` untouched.
+  Consumers pin `github:LarsArtmann/nix-international-telephony/green`
+  instead of `main`; the `push` trigger is branch-filtered, so the tag
+  push does not re-run CI. A lock move onto `green` is a lock move like
+  any other for lock-guard.
 - Known noise class: x86 infra-kills (run cancelled mid-eval, no failed
   step, aarch64 green — the 2026-09-30 ledger; protocol capped at 3
   reruns, beyond that it is a support lane). A verdict is only airtight

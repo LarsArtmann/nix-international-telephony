@@ -197,28 +197,59 @@ jobs:
 
   # Failure notification (docs/ci-posture.md Option B, the minimum):
   # posts one message per failed run to ALERT_WEBHOOK when the repo
-  # secret is set — no-op otherwise, so the workflow stays green-shape
-  # for forks and until the owner wires the secret. The alerts.urlFile
-  # webhook the host units use cannot live in CI as a file; the owner
-  # pastes the same URL once as a repo secret.
+  # secret is set. The alerts.urlFile webhook the host units use cannot
+  # live in CI as a file; the owner pastes the same URL once as a repo
+  # secret.
   notify-failure:
     name: Failure notification
-    needs: [check, check-aarch64, markers-history]
+    needs: [check, python-tests, markers-history, check-aarch64]
     if: failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       # secrets are unavailable in `if:` (actionlint-verified) — the
-      # empty-secret no-op is decided in the script instead.
+      # empty-secret verdict is decided in the script instead.
       - name: Post the failed-run summary to the alert webhook
         env:
           WEBHOOK: ${{ secrets.ALERT_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ -z "$WEBHOOK" ]; then
-            echo "ALERT_WEBHOOK unset — notification skipped (docs/ci-posture.md Option B)"
-            exit 0
+            {
+              echo "ALERT_WEBHOOK is UNSET — failure notification is DISABLED on this red run."
+              echo ""
+              echo "This job fails on purpose: a notification lane that is silently off is the bug."
+              echo "Set the secret once (same URL the host alerts.urlFile units use):"
+              echo ""
+              echo '```console'
+              echo 'gh secret set ALERT_WEBHOOK --repo LarsArtmann/nix-international-telephony --body "<webhook-url>"'
+              echo '```'
+              echo ""
+              echo "Setting the secret silences this failure on future red runs."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::ALERT_WEBHOOK unset — notify lane disabled and this job fails so the gap cannot look green. Set it with: gh secret set ALERT_WEBHOOK --repo LarsArtmann/nix-international-telephony --body \"<webhook-url>\""
+            exit 1
           fi
           payload=$(jq -n \
             --arg text "CI FAILED on main: $RUN_URL (run ${{ github.run_id }}, commit ${{ github.sha }})" \
             '{text: $text}')
           curl -sf -X POST -H 'Content-Type: application/json' -d "$payload" "$WEBHOOK"
+
+  publish-green-tag:
+    name: Move the green tag (all-green main only)
+    # browser-e2e is deliberately NOT in needs: it is workflow_dispatch-only
+    # (skipped on pushes) and a skipped needed job would skip this job.
+    needs: [check, python-tests, markers-history, check-aarch64]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Force-move the green tag to this commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f green "$GITHUB_SHA"
+          git push origin refs/tags/green --force
