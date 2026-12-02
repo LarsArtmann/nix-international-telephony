@@ -1,6 +1,7 @@
 # services.telephony.agent: the Gemini AI voice agent.
 #
-# A loopback stdlib-Python service (voice-agent.py, this directory) that
+# A loopback stdlib-Python service (voice-agent.py and its voice_agent_*
+# sibling modules, this directory) that
 # drives answered calls over the FreeSWITCH event socket: play a
 # TTS-rendered greeting, then loop "record utterance -> transcribe ->
 # chat -> speak" against Google's Gemini API until the model asks for a
@@ -37,6 +38,13 @@ let
   cfg = config.services.telephony;
   shared = import ./shared.nix { inherit config lib; };
   inherit (shared) recordingsDir gatewaysForFs;
+  # The agent's entry plus the five modules it re-exports, in one
+  # directory: the entry puts its own directory on sys.path, so the unit
+  # and the stdlib suite load the same siblings the same way.
+  agentLib = pkgs.runCommand "telephony-agent-lib" { } ''
+    mkdir -p $out
+    install -m 0555 ${./voice-agent.py} ${./voice_agent_config.py} ${./voice_agent_audio.py} ${./voice_agent_gemini.py} ${./voice_agent_esl.py} ${./voice_agent_turns.py} $out
+  '';
 in
 {
   config = lib.mkIf (cfg.enable && cfg.agent.enable) {
@@ -103,7 +111,7 @@ in
         AGENT_GREETINGS_BY_DID = builtins.toJSON cfg.agent.greetingByDid;
       };
       serviceConfig = {
-        ExecStart = "${pkgs.python3}/bin/python3 ${./voice-agent.py}";
+        ExecStart = "${pkgs.python3}/bin/python3 ${agentLib}/voice-agent.py";
         # SIGHUP = `systemctl reload telephony-agent`: re-read the prompt
         # credential and retry the greeting render in the agent's
         # background thread — the event socket and active calls never

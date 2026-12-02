@@ -51,12 +51,17 @@ import signal
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # The sections that moved out of this file live as siblings next to it
 # (the unit runs one directory holding all of them); their module-level
 # names stay re-exported, so callers and the test suite keep one surface.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import urllib.error  # noqa: F401
+import urllib.request  # noqa: F401
+
 from voice_agent_audio import ensure_wav, wav_header  # noqa: F401
 from voice_agent_config import (  # noqa: F401
     CALL_MAX_SECONDS,

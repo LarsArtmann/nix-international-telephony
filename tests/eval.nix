@@ -1942,6 +1942,7 @@ let
             apiPasswordFile = "/run/secrets/operator-password";
             port = 18171;
           };
+          webphone.phoneApi.enable = true;
         };
       }
     ];
