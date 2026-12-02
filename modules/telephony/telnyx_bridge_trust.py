@@ -1,34 +1,20 @@
 """Credentials, bearer secrets and the Ed25519 webhook-signature check."""
 
 import base64
-import datetime
-import errno
 import hashlib
 import hmac
-import http.client
-import ipaddress
-import io
-import json
-import os
 import re
-import secrets
-import select
-import socket
-import ssl
-import threading
 import time
-import traceback
-import urllib.error
-import urllib.parse
-import urllib.request
-from email.parser import BytesParser
-from email.policy import default as email_policy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
-from telnyx_bridge_config import ACTIONABLE_KEY_MALFORMED, ACTIONABLE_KEY_MISSING, CREDENTIALS_DIR, ED25519_SPKI_PREFIX, SIGNATURE_HEADER, SIGNATURE_TOLERANCE_SECONDS, TIMESTAMP_HEADER
-
-
+from telnyx_bridge_config import (
+    ACTIONABLE_KEY_MALFORMED,
+    ACTIONABLE_KEY_MISSING,
+    CREDENTIALS_DIR,
+    ED25519_SPKI_PREFIX,
+    SIGNATURE_HEADER,
+    SIGNATURE_TOLERANCE_SECONDS,
+    TIMESTAMP_HEADER,
+)
 
 
 def credential(name):

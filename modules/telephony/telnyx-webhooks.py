@@ -109,12 +109,9 @@ deployment's ``FROM_NUMBER`` and ``PUBLIC_BASE_URL``):
 
 import base64
 import datetime
-import errno
-import hashlib
-import hmac
 import http.client
-import ipaddress
 import io
+import ipaddress
 import json
 import os
 import re
@@ -122,18 +119,15 @@ import secrets
 import select
 import socket
 import ssl
+import sys
 import threading
 import time
 import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
-from email.parser import BytesParser
-from email.policy import default as email_policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
-import sys
 # The parts that moved out of this file live as siblings next to it (the
 # unit runs one directory holding all of them); their module-level names
 # stay re-exported, so callers and the test suite keep one surface.
@@ -141,11 +135,110 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import urllib.error  # noqa: F401
 import urllib.parse  # noqa: F401
 import urllib.request  # noqa: F401
-from telnyx_bridge_config import ACTIONABLE_FAX_DISABLED, ACTIONABLE_KEY_MALFORMED, ACTIONABLE_KEY_MISSING, ACTIONABLE_OUTCOME_UNKNOWN, ACTIONABLE_SECRET_MISSING, ACTIONABLE_WHATSAPP_DISABLED, BIND, CREDENTIALS_DIR, DRAIN_MAX_BYTES, DRAIN_TIMEOUT_SECONDS, ED25519_SPKI_PREFIX, FAX_CONNECTION_ID, FAX_FROM_NUMBER, FROM_NUMBER, HTTP_RETRIES, LOG_FILE, MAX_BODY, MAX_GATEWAY_BODY, MAX_INBOUND_MEDIA_FILES, MAX_MEDIA_BYTES, MAX_OUTBOUND_MEDIA_BYTES, MAX_RAW_LOG_BYTES, MEDIA_DIR, MEDIA_FETCH_CHUNK, MEDIA_MAX_REDIRECTS, MEDIA_NAME_RE, MEDIA_REQUEST_HEADERS, MEDIA_TTL_SECONDS, MMS_MEDIA_EXTENSIONS, NAT64_WELL_KNOWN_PREFIX, NOTHING_SENT_ERRNOS, PUBLIC_BASE_URL, REDIRECT_STATUSES, SIGNATURE_HEADER, SIGNATURE_TOLERANCE_SECONDS, SITE_LOCAL_PREFIX, SMS_TO_EXTENSION, TELEPHONE_STATUS_DELIVERED, TELEPHONE_STATUS_FAILED, TELNYX_API_BASE, TELNYX_FAXES_API, TELNYX_MESSAGES_API, TELNYX_WHATSAPP_API, TIMESTAMP_HEADER, TRANSPORT_ERRORS, URL_SAFE_CHARACTERS, WEBPHONE_URL, WHATSAPP_ADDRESS_RE, WHATSAPP_CHANNEL, WHATSAPP_FROM, WHATSAPP_FROMS, WHATSAPP_FROM_BY_COUNTRY, WHATSAPP_MAX_CAPTION_BYTES, WHATSAPP_MAX_INBOUND_MEDIA_BYTES, WHATSAPP_MAX_TEXT_BYTES, WHATSAPP_MEDIA_KINDS, WHATSAPP_TAG, WHATSAPP_THREAD_FROMS, WHATSAPP_THREAD_FROMS_MAX  # noqa: F401
-from telnyx_bridge_trust import WebhookKeyError, bearer_token, credential, ed25519_verify, parse_ed25519_public_key, placeholder_or_absent, secret_matches, signature_state, telnyx_api_key, token_valid, verify_webhook_signature, webhook_signature_key, _PUBLIC_KEY_CACHE  # noqa: F401
-from telnyx_bridge_payload import attachment_type_error, dict_list, gateway_oversize_message, honest_part_type, is_whatsapp_payload, message_status_entries, parse_destination, parse_multipart, phone_number, redact_url, remember_whatsapp_thread, resolved_attachment_types, sniff_mime, text_of, whatsapp_from_for, whatsapp_from_set, whatsapp_inbound_content, whatsapp_rejection_guidance, whatsapp_thread_address  # noqa: F401
-from telnyx_bridge_log import append_entry, last_entries  # noqa: F401
 
+from telnyx_bridge_config import (  # noqa: F401
+    ACTIONABLE_FAX_DISABLED,
+    ACTIONABLE_KEY_MALFORMED,
+    ACTIONABLE_KEY_MISSING,
+    ACTIONABLE_OUTCOME_UNKNOWN,
+    ACTIONABLE_SECRET_MISSING,
+    ACTIONABLE_WHATSAPP_DISABLED,
+    BIND,
+    CREDENTIALS_DIR,
+    DRAIN_MAX_BYTES,
+    DRAIN_TIMEOUT_SECONDS,
+    ED25519_SPKI_PREFIX,
+    FAX_CONNECTION_ID,
+    FAX_FROM_NUMBER,
+    FROM_NUMBER,
+    HTTP_RETRIES,
+    LOG_FILE,
+    MAX_BODY,
+    MAX_GATEWAY_BODY,
+    MAX_INBOUND_MEDIA_FILES,
+    MAX_MEDIA_BYTES,
+    MAX_OUTBOUND_MEDIA_BYTES,
+    MAX_RAW_LOG_BYTES,
+    MEDIA_DIR,
+    MEDIA_FETCH_CHUNK,
+    MEDIA_MAX_REDIRECTS,
+    MEDIA_NAME_RE,
+    MEDIA_REQUEST_HEADERS,
+    MEDIA_TTL_SECONDS,
+    MMS_MEDIA_EXTENSIONS,
+    NAT64_WELL_KNOWN_PREFIX,
+    NOTHING_SENT_ERRNOS,
+    PUBLIC_BASE_URL,
+    REDIRECT_STATUSES,
+    SIGNATURE_HEADER,
+    SIGNATURE_TOLERANCE_SECONDS,
+    SITE_LOCAL_PREFIX,
+    SMS_TO_EXTENSION,
+    TELEPHONE_STATUS_DELIVERED,
+    TELEPHONE_STATUS_FAILED,
+    TELNYX_API_BASE,
+    TELNYX_FAXES_API,
+    TELNYX_MESSAGES_API,
+    TELNYX_WHATSAPP_API,
+    TIMESTAMP_HEADER,
+    TRANSPORT_ERRORS,
+    URL_SAFE_CHARACTERS,
+    WEBPHONE_URL,
+    WHATSAPP_ADDRESS_RE,
+    WHATSAPP_CHANNEL,
+    WHATSAPP_FROM,
+    WHATSAPP_FROM_BY_COUNTRY,
+    WHATSAPP_FROMS,
+    WHATSAPP_MAX_CAPTION_BYTES,
+    WHATSAPP_MAX_INBOUND_MEDIA_BYTES,
+    WHATSAPP_MAX_TEXT_BYTES,
+    WHATSAPP_MEDIA_KINDS,
+    WHATSAPP_TAG,
+    WHATSAPP_THREAD_FROMS,
+    WHATSAPP_THREAD_FROMS_MAX,
+)
+from telnyx_bridge_log import append_entry, last_entries  # noqa: F401
+from telnyx_bridge_payload import (  # noqa: F401
+    attachment_type_error,
+    dict_list,
+    gateway_oversize_message,
+    honest_part_type,
+    is_whatsapp_payload,
+    message_status_entries,
+    parse_destination,
+    parse_multipart,
+    phone_number,
+    redact_url,
+    remember_whatsapp_thread,
+    resolved_attachment_types,
+    sniff_mime,
+    text_of,
+    whatsapp_from_for,
+    whatsapp_from_set,
+    whatsapp_inbound_content,
+    whatsapp_rejection_guidance,
+    whatsapp_thread_address,
+)
+from telnyx_bridge_trust import (  # noqa: F401
+    _ED_BASE_POINT,
+    _ED_D,
+    _ED_L,
+    _ED_P,
+    _PUBLIC_KEY_CACHE,
+    WebhookKeyError,
+    _ed_mul,
+    bearer_token,
+    credential,
+    ed25519_verify,
+    parse_ed25519_public_key,
+    placeholder_or_absent,
+    secret_matches,
+    signature_state,
+    telnyx_api_key,
+    token_valid,
+    verify_webhook_signature,
+    webhook_signature_key,
+)
 
 WHATSAPP_MAX_IMAGE_BYTES = 5 << 20  # WhatsApp image cap (video/audio/doc caps sit above the gateway read cap)
 
@@ -154,7 +247,6 @@ HTTP_TIMEOUT = 10
 
 
 MEDIA_FETCH_SECONDS = 30
-
 
 
 # Event ids of inbound messages: those forwarded successfully (and when
@@ -182,15 +274,11 @@ _IN_FLIGHT: dict[str, threading.Event] = {}
 _DELIVERY_LOCK = threading.Lock()
 
 
-
-
 class SendOutcomeUnknown(ConnectionError):
     """A send reached the point where Telnyx may have accepted it, then the transport failed."""
 
     def __init__(self, detail):
         super().__init__(detail)
-
-
 
 
 def reset_caches():
@@ -199,8 +287,6 @@ def reset_caches():
     with _DELIVERY_LOCK:
         _DELIVERED.clear()
         _IN_FLIGHT.clear()
-
-
 
 
 def begin_delivery(event_id):
@@ -238,8 +324,6 @@ def begin_delivery(event_id):
         return "forward"
 
 
-
-
 def settle_delivery(event_id, delivered):
     """Record how the forward that begin_delivery authorized ended.
 
@@ -263,8 +347,6 @@ def settle_delivery(event_id, delivered):
         pending.set()
 
 
-
-
 def bridge_log(event, **fields):
     """One journald line per boundary event (SUPERB error-excellence T05).
 
@@ -275,16 +357,12 @@ def bridge_log(event, **fields):
     print(f"telnyx-webhooks: {event}{' ' + details if details else ''}", flush=True)
 
 
-
-
 def nothing_sent(error):
     """True when a transport error proves the peer received no request bytes."""
     reason = error.reason if isinstance(error, urllib.error.URLError) else error
     if isinstance(reason, socket.gaierror):
         return True
     return isinstance(reason, OSError) and reason.errno in NOTHING_SENT_ERRNOS
-
-
 
 
 def _error_body(error):
@@ -295,8 +373,6 @@ def _error_body(error):
         return b""
     finally:
         error.close()
-
-
 
 
 def http_send(request, safe_to_retry=True, timeout=None):
@@ -331,8 +407,6 @@ def http_send(request, safe_to_retry=True, timeout=None):
     raise ConnectionError(f"{request.full_url} unreachable: {last_error}")
 
 
-
-
 def http_json(method, url, payload=None, headers=None, timeout=None, safe_to_retry=True):
     """JSON request; see http_send for the retry contract."""
     request = urllib.request.Request(
@@ -343,8 +417,6 @@ def http_json(method, url, payload=None, headers=None, timeout=None, safe_to_ret
     for key, value in (headers or {}).items():
         request.add_header(key, value)
     return http_send(request, safe_to_retry=safe_to_retry, timeout=timeout)
-
-
 
 
 def http_post_multipart(url, fields, files, headers=None, timeout=None, safe_to_retry=True):
@@ -372,8 +444,6 @@ def http_post_multipart(url, fields, files, headers=None, timeout=None, safe_to_
     for key, value in (headers or {}).items():
         request.add_header(key, value)
     return http_send(request, safe_to_retry=safe_to_retry, timeout=timeout)
-
-
 
 
 def _is_public_address(text):
@@ -404,8 +474,6 @@ def _is_public_address(text):
     return True
 
 
-
-
 def _connect_public(address, timeout):
     """A connected TCP socket to a host whose EVERY resolved address is public.
 
@@ -431,13 +499,9 @@ def _connect_public(address, timeout):
     raise last_error
 
 
-
-
 def media_tls_context():
     """A fresh TLS client context: the system trust store, certificate and host name verified."""
     return ssl.create_default_context()
-
-
 
 
 def _tls_client_socket(sock, host, deadline):
@@ -473,8 +537,6 @@ def _tls_client_socket(sock, host, deadline):
         raise
 
 
-
-
 class _DeadlineRaw(io.RawIOBase):
     """One recv per read, never longer than the time left before the deadline.
 
@@ -500,8 +562,6 @@ class _DeadlineRaw(io.RawIOBase):
         return self._sock.recv_into(buffer)
 
 
-
-
 class _DeadlineReader:
     """What HTTPResponse reads from: the socket's bytes under a deadline."""
 
@@ -511,8 +571,6 @@ class _DeadlineReader:
 
     def makefile(self, mode):
         return io.BufferedReader(_DeadlineRaw(self._sock, self._deadline))
-
-
 
 
 def media_target(url):
@@ -539,8 +597,6 @@ def media_target(url):
     return parts.hostname, port, selector
 
 
-
-
 def read_capped(response, cap):
     """The whole body, or None when it is empty or larger than cap.
 
@@ -557,8 +613,6 @@ def read_capped(response, cap):
         remaining -= len(chunk)
     content = b"".join(chunks)
     return content if content and len(content) <= cap else None
-
-
 
 
 def _media_hop(target, cap, deadline):
@@ -597,8 +651,6 @@ def _media_hop(target, cap, deadline):
         holder.close()
 
 
-
-
 def fetch_media(url, cap=MAX_MEDIA_BYTES, deadline=None):
     """Fetch one inbound medium, size- and time-capped.
 
@@ -622,8 +674,6 @@ def fetch_media(url, cap=MAX_MEDIA_BYTES, deadline=None):
     return None
 
 
-
-
 def media_name(url, mime):
     """A filesystem-safe display name for an inbound medium."""
     tail = urllib.parse.unquote(url.rsplit("/", 1)[-1].split("?")[0])[:80] if isinstance(url, str) else ""
@@ -631,8 +681,6 @@ def media_name(url, mime):
     if tail:
         return tail
     return "media." + (mime.split("/")[-1] if "/" in mime else "bin")
-
-
 
 
 def store_media(content, mime):
@@ -651,8 +699,6 @@ def store_media(content, mime):
     return f"{PUBLIC_BASE_URL}/mms-media/{token}.{extension}"
 
 
-
-
 def sweep_expired_media():
     """Delete media (sidecar + blob) older than MEDIA_TTL_SECONDS."""
     now = time.time()
@@ -669,8 +715,6 @@ def sweep_expired_media():
         sidecar.unlink(missing_ok=True)
         for blob in MEDIA_DIR.glob(f"{token}.*"):
             blob.unlink(missing_ok=True)
-
-
 
 
 def forward_inbound_message(payload, deadline=None):
@@ -744,8 +788,6 @@ def forward_inbound_message(payload, deadline=None):
     return True, None
 
 
-
-
 def forward_message_status(payload):
     """message.finalized / message.delivery_updated → /hooks/message/status.
 
@@ -797,8 +839,6 @@ def forward_message_status(payload):
     return True, None
 
 
-
-
 def forward_fax_status(payload, event_type):
     """fax.delivered / fax.failed → webphone /hooks/fax/status.
 
@@ -840,8 +880,6 @@ def forward_fax_status(payload, event_type):
     return True, None
 
 
-
-
 def handle_telnyx_event(data):
     """Route one parsed Telnyx webhook envelope. Returns (http_status, payload)."""
     event_type = text_of(data.get("event_type"))
@@ -861,8 +899,6 @@ def handle_telnyx_event(data):
         return 200, {"ok": True, "forwarded": forwarded}
     # Every other event (call.*, message.queued sent, …) stays log-only.
     return 200, {"ok": True}
-
-
 
 
 def receive_inbound_message(data, payload):
@@ -891,8 +927,6 @@ def receive_inbound_message(data, payload):
     return 200, {"ok": True}
 
 
-
-
 def telnyx_rejection(status, body):
     """Humanize a Telnyx API refusal: prefer errors[0].detail (+code) over a
     raw JSON dump — this string rides the bridge's 502 error payload, which
@@ -912,8 +946,6 @@ def telnyx_rejection(status, body):
     return f"telnyx rejected the send (HTTP {status}{suffix}): {detail}"
 
 
-
-
 def send_failure(error):
     """The user-facing error for a Telnyx send that never got an HTTP answer."""
     if isinstance(error, SendOutcomeUnknown):
@@ -921,12 +953,8 @@ def send_failure(error):
     return f"telnyx api unreachable: {error}"
 
 
-
-
 def telnyx_headers(key):
     return {"Authorization": f"Bearer {key}"}
-
-
 
 
 def telnyx_api_send(perform, refusal_text=telnyx_rejection, failure_text=send_failure):
@@ -957,8 +985,6 @@ def telnyx_api_send(perform, refusal_text=telnyx_rejection, failure_text=send_fa
     return provider_ref, None
 
 
-
-
 def telnyx_send_message(to, text, media_urls=()):
     """Send an SMS/MMS via the Telnyx API. Returns (provider_ref, error)."""
     payload = {"from": FROM_NUMBER, "to": to}
@@ -969,8 +995,6 @@ def telnyx_send_message(to, text, media_urls=()):
     return telnyx_api_send(
         lambda key: http_json("POST", TELNYX_MESSAGES_API, payload, telnyx_headers(key), safe_to_retry=False)
     )
-
-
 
 
 def telnyx_send_fax(to, pdf):
@@ -999,8 +1023,6 @@ def telnyx_send_fax(to, pdf):
             safe_to_retry=False,
         )
     )
-
-
 
 
 def build_whatsapp_message(text, files):
@@ -1066,8 +1088,6 @@ def build_whatsapp_message(text, files):
     return {"type": kind, kind: media}, None
 
 
-
-
 def telnyx_send_whatsapp(to, whatsapp_message):
     """Send a WhatsApp message via the Telnyx API. Returns (provider_ref, error)."""
     from_number = whatsapp_from_for(to)
@@ -1079,8 +1099,6 @@ def telnyx_send_whatsapp(to, whatsapp_message):
         refusal_text=lambda status, body: whatsapp_rejection_guidance(telnyx_rejection(status, body)),
         failure_text=lambda failure: whatsapp_rejection_guidance(send_failure(failure)),
     )
-
-
 
 
 def stage_mms_media(files):
@@ -1103,8 +1121,6 @@ def stage_mms_media(files):
     if error_response is not None:
         return None, error_response
     return [store_media(content, mime) for _, mime, content in resolved], None
-
-
 
 
 def handle_gateway_message(fields, files):
@@ -1144,8 +1160,6 @@ def handle_gateway_message(fields, files):
     return 200, {"provider_ref": provider_ref}
 
 
-
-
 def handle_gateway_fax_send(fields, files):
     """webphone /gateway/fax → Telnyx Programmable Fax API. Returns (http_status, payload)."""
     to = (fields.get("to") or "").strip()
@@ -1166,8 +1180,6 @@ def handle_gateway_fax_send(fields, files):
     if provider_ref is None:
         return 502, {"error": error}
     return 200, {"provider_ref": provider_ref}
-
-
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1467,8 +1479,6 @@ class Handler(BaseHTTPRequestHandler):
         print(f"{self.client_address[0]} {fmt % args}", flush=True)
 
 
-
-
 def main():
     sweep_expired_media()
     key, _key_error = telnyx_api_key()
@@ -1487,12 +1497,9 @@ def main():
     ThreadingHTTPServer(BIND, Handler).serve_forever()
 
 
-
-
 if __name__ == "__main__":
     main()
 
 
 if __name__ == "__main__":
     main()
-

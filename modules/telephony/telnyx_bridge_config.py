@@ -1,33 +1,14 @@
 """The bridge's settings: every environment-derived constant and table."""
 
-import base64
-import datetime
 import errno
-import hashlib
-import hmac
 import http.client
 import ipaddress
-import io
-import json
 import os
 import re
-import secrets
-import select
-import socket
-import ssl
-import threading
-import time
-import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
-from email.parser import BytesParser
-from email.policy import default as email_policy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-
-
 
 LOG_FILE = Path("/var/lib/telnyx-webhooks/inbound.jsonl")
 # systemd exposes LoadCredential files at /run/credentials/<unit>.service/

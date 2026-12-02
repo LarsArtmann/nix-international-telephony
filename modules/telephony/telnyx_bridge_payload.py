@@ -1,34 +1,23 @@
 """Reading of Telnyx and gateway payloads: addresses, threads, parts and attachment types."""
 
-import base64
-import datetime
-import errno
-import hashlib
-import hmac
-import http.client
-import ipaddress
-import io
-import json
-import os
-import re
-import secrets
-import select
-import socket
-import ssl
-import threading
-import time
-import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 from email.parser import BytesParser
 from email.policy import default as email_policy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
-from telnyx_bridge_config import MAX_GATEWAY_BODY, MMS_MEDIA_EXTENSIONS, WHATSAPP_ADDRESS_RE, WHATSAPP_CHANNEL, WHATSAPP_FROM, WHATSAPP_FROMS, WHATSAPP_FROM_BY_COUNTRY, WHATSAPP_TAG, WHATSAPP_THREAD_FROMS, WHATSAPP_THREAD_FROMS_MAX
-
-
+from telnyx_bridge_config import (
+    MAX_GATEWAY_BODY,
+    MMS_MEDIA_EXTENSIONS,
+    WHATSAPP_ADDRESS_RE,
+    WHATSAPP_CHANNEL,
+    WHATSAPP_FROM,
+    WHATSAPP_FROM_BY_COUNTRY,
+    WHATSAPP_FROMS,
+    WHATSAPP_TAG,
+    WHATSAPP_THREAD_FROMS,
+    WHATSAPP_THREAD_FROMS_MAX,
+)
 
 
 def sniff_mime(data):

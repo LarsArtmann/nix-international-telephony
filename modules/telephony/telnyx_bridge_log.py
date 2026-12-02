@@ -1,34 +1,8 @@
 """The inbound JSONL log the text agent tails."""
 
-import base64
-import datetime
-import errno
-import hashlib
-import hmac
-import http.client
-import ipaddress
-import io
 import json
-import os
-import re
-import secrets
-import select
-import socket
-import ssl
-import threading
-import time
-import traceback
-import urllib.error
-import urllib.parse
-import urllib.request
-from email.parser import BytesParser
-from email.policy import default as email_policy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
 from telnyx_bridge_config import LOG_FILE
-
-
 
 
 def append_entry(entry):
