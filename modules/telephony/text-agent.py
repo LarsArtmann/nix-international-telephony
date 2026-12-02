@@ -64,7 +64,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import urllib.error  # noqa: F401
 import urllib.request  # noqa: F401
 
-from text_agent_briefing import Briefing  # noqa: F401
+from text_agent_briefing import (
+    Briefing,  # noqa: F401
+    _parse_iso_age,  # noqa: F401
+)
 from text_agent_config import (  # noqa: F401
     DEFAULT_STOP_KEYWORDS,
     DRAFT_PREAMBLE,
