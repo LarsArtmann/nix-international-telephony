@@ -111,7 +111,12 @@
       ];
 
       flake = import ./flake/nixos.nix {
-        inherit inputs nixpkgs self telephonyModule;
+        inherit
+          inputs
+          nixpkgs
+          self
+          telephonyModule
+          ;
       };
 
       perSystem =
@@ -125,7 +130,14 @@
         let
           webphonePackage = inputs'.webphone.packages.webphone;
           pkgOutputs = import ./flake/pkgs.nix {
-            inherit pkgs self' self inputs telephonyModule webphonePackage;
+            inherit
+              pkgs
+              self'
+              self
+              inputs
+              telephonyModule
+              webphonePackage
+              ;
           };
           devshellOutputs = import ./flake/devshell.nix {
             inherit pkgs config;
@@ -134,7 +146,16 @@
         {
           inherit (pkgOutputs) packages apps legacyPackages;
           checks = import ./flake/checks.nix {
-            inherit pkgs self' self inputs config nixpkgs telephonyModule webphonePackage;
+            inherit
+              pkgs
+              self'
+              self
+              inputs
+              config
+              nixpkgs
+              telephonyModule
+              webphonePackage
+              ;
           };
           inherit (devshellOutputs) pre-commit treefmt devShells;
         };
