@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-02 — the reconciler's WhatsApp From-set lane)
+
+- **`telnyx/desired.json`'s optional `whatsapp_did` became
+  `whatsapp_dids`** (a non-empty list, mirroring the module's
+  `messaging.whatsapp.dids`). The engine plans one REPORT-ONLY
+  `VERIFY whatsapp` step per desired number that is not ready:
+  not registered on any WhatsApp Business Account (the portal's
+  embedded signup plus the VOICE OTP are owner legs), registered but
+  not enabled, or registered and enabled yet attached to a messaging
+  profile other than `messaging_profile_name` (or absent from the
+  account's phone numbers) — that last case delivers no inbound
+  WhatsApp message to this stack's webhook, which a plain "registered"
+  read hid. Report-only steps never count as drift for the nightly
+  canary, since `--apply` cannot fix any of them. `REQUIRED_DESIRED_KEYS`
+  is unchanged (the key stays optional). Tests: eight WhatsApp cases
+  in `tests/test_telnyx_reconcile.py` (the whole stdlib suite is 652).
+  The host's `verify-live` carries the matching no-ssh arm.
+
 ### Changed (2026-12-02 — lock sweep: webphone, pbx-lens, nixpkgs, flake-parts; the keypad became a sheet)
 
 - Relock record for lock-guard. Daemon commit `26defe7` (11:04 CET)
