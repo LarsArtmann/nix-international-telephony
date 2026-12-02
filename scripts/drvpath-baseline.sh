@@ -20,7 +20,7 @@ usage() {
   exit 2
 }
 
-[ $# -eq 2 ] || usage
+[ $# -ge 2 ] || usage
 cmd=$1
 file=$2
 
@@ -141,7 +141,13 @@ PYEOF
 }
 
 case "$cmd" in
-  capture) capture "$file" ;;
-  diff) compare "$file" ;;
+  capture)
+    [ $# -eq 2 ] || usage
+    capture "$file"
+    ;;
+  diff)
+    [ $# -eq 3 ] || usage
+    compare "$file" "$3"
+    ;;
   *) usage ;;
 esac
