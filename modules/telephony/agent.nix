@@ -43,7 +43,9 @@ let
   # and the stdlib suite load the same siblings the same way.
   agentLib = pkgs.runCommand "telephony-agent-lib" { } ''
     mkdir -p $out
-    install -m 0555 ${./voice-agent.py} ${./voice_agent_config.py} ${./voice_agent_audio.py} ${./voice_agent_gemini.py} ${./voice_agent_esl.py} ${./voice_agent_turns.py} $out
+    for file in ${./voice-agent.py} ${./voice_agent_config.py} ${./voice_agent_audio.py} ${./voice_agent_gemini.py} ${./voice_agent_esl.py} ${./voice_agent_turns.py}; do
+      install -m 0555 $file $out/$(basename $file | cut -d- -f2-)
+    done
   '';
 in
 {

@@ -52,7 +52,9 @@ let
   # suite load the same siblings the same way.
   textAgentLib = pkgs.runCommand "telephony-textagent-lib" { } ''
     mkdir -p $out
-    install -m 0555 ${./text-agent.py} ${./text_agent_config.py} ${./text_agent_state.py} ${./text_agent_reader.py} ${./text_agent_gemini.py} ${./text_agent_outbound.py} ${./text_agent_lens.py} ${./text_agent_esl.py} ${./text_agent_briefing.py} ${./text_agent_review.py} $out
+    for file in ${./text-agent.py} ${./text_agent_config.py} ${./text_agent_state.py} ${./text_agent_reader.py} ${./text_agent_gemini.py} ${./text_agent_outbound.py} ${./text_agent_lens.py} ${./text_agent_esl.py} ${./text_agent_briefing.py} ${./text_agent_review.py}; do
+      install -m 0555 $file $out/$(basename $file | cut -d- -f2-)
+    done
   '';
 in
 {
