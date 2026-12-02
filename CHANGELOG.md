@@ -15,9 +15,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   sshd config moves; the `telephony-ssh`, `telephony-eval` and
   `telephony-prod-boot` check derivations are byte-identical at the new
   pin (nothing to rebuild). The 90-day staleness gate no longer trips.
-  input's private `home-manager` copy moved with it (4ac5a2ae →
+  The input's private `home-manager` copy moved with it (4ac5a2ae →
   84b10ba48); only upstream's separate `homeManagerModules.ssh` output
   and its own tests consume it, and this stack imports `nixosModules.ssh`.
+
+### Changed (2026-12-02 — the option interface split)
+
+- **`modules/telephony/options.nix` is now an import list over
+  `modules/telephony/options/`**: one file per option group (`core`,
+  `extensions`, `gateways`, `voicemail`, `recording`, `agent`, `textagent`,
+  `messaging`, `operator`, `monitoring`, `webphone`) plus `types.nix`, the
+  one home of the vocabulary types and shared defaults each group
+  inherits. Every option was moved byte-for-byte; the proof is per-check
+  derivation identity on both systems: only the seven checks that embed
+  the flake source moved, all 49 value-level checks and both example
+  hosts' toplevel derivations are unchanged.
 
 ### Changed (2026-12-01 — the WhatsApp From set)
 
