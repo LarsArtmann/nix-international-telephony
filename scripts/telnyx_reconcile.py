@@ -45,8 +45,9 @@ all keys required (see REQUIRED_DESIRED_KEYS):
       "mms_transcoding": true,          # let Telnyx resize oversized MMS
       "outbound_authentication_method": "ip-authentication",
       "outbound_voice_profile_id": "...",
-      "whatsapp_did": "+1555...",        # OPTIONAL: assert this number is
-                                         # registered on a WABA (embedded
+      "whatsapp_dids": ["+1555..."],     # OPTIONAL: assert every number is
+                                         # registered+enabled on a WABA and
+                                         # on the messaging profile (embedded
                                          # signup + VOICE OTP are portal
                                          # steps the API cannot replay)
       "ai_assistants": [                 # OPTIONAL: AI assistants to keep
@@ -157,6 +158,55 @@ REQUIRED_DESIRED_KEYS = [
     "outbound_authentication_method",
     "outbound_voice_profile_id",
 ]
+
+
+def whatsapp_dids():
+    """The desired WhatsApp From set (a non-empty list, else [])."""
+    dids = DESIRED.get("whatsapp_dids") or []
+    return [did for did in dids if did]
+
+
+def whatsapp_steps(state):
+    """Report-only VERIFY steps, one per desired WhatsApp number that is
+    not fully ready: unregistered, registered-but-disabled, or registered
+    on a different messaging profile than the SMS lane's."""
+    steps = []
+    profile_id = str(state.messaging_profile["id"]) if state.messaging_profile else None
+    for did in whatsapp_dids():
+        registered = state.whatsapp_numbers.get(did)
+        if registered is None:
+            detail = (
+                f"{did} is NOT registered on any WABA in the account — "
+                "run the portal's WhatsApp embedded signup and verify the "
+                "number by VOICE OTP (portal: Messaging → WhatsApp)"
+            )
+        elif not registered.get("enabled"):
+            detail = (
+                f"{did} is registered (status {registered.get('status')!r}) "
+                "but NOT enabled — finish the portal-side enablement"
+            )
+        else:
+            number = next(
+                (record for record in state.phone_numbers if record.get("phone_number") == did),
+                None,
+            )
+            if number is not None and str(number.get("messaging_profile_id")) == profile_id:
+                continue
+            detail = (
+                f"{did} is registered and enabled but its inbound WhatsApp "
+                "messages do not reach this stack — attach the number to "
+                f"messaging profile {DESIRED['messaging_profile_name']!r} "
+                "(portal or the phone_number messaging_profile_id PATCH)"
+            )
+        steps.append(
+            Step(
+                "VERIFY whatsapp",
+                detail,
+                lambda client, state: None,
+                report_only=True,
+            )
+        )
+    return steps
 
 
 def load_desired(path):
@@ -293,7 +343,7 @@ class State:
         self.connections = []
         self.messaging_profiles = []
         self.messaging_profile = None
-        self.whatsapp_number = None
+        self.whatsapp_numbers = {}
         self.assistants = []
         self.call_control_apps = []
         self.fax_apps = []
@@ -346,16 +396,15 @@ def discover(client):
         (record for record in profiles if record.get("name") == DESIRED["messaging_profile_name"]),
         None,
     )
-    # WhatsApp lane (optional): one read-only list answers whether the
+    # WhatsApp lane (optional): one read-only list answers whether each
     # configured DID is registered on a WABA and enabled (spec-verified
     # WhatsappPhoneResponse shape: phone_number, enabled, status,
     # waba_id, coexistence_state, ...).
-    if DESIRED.get("whatsapp_did"):
+    if whatsapp_dids():
         whatsapp = client.get_list("/whatsapp/phone_numbers")
-        state.whatsapp_number = next(
-            (record for record in whatsapp if record.get("phone_number") == DESIRED["whatsapp_did"]),
-            None,
-        )
+        state.whatsapp_numbers = {
+            record.get("phone_number"): record for record in whatsapp
+        }
     # AI assistants / call-control applications / OVP whitelists are
     # optional desired-state families (gate discovery on presence so a
     # deployment that codifies none pays no extra API round-trips).
@@ -887,33 +936,9 @@ def build_plan(state):
 
     # WhatsApp lane: registration and enablement are portal actions (Meta
     # embedded signup + VOICE OTP verification — SMS-to-VoIP is Meta
-    # "Not Recommended"), so this is a REPORT-ONLY step: it names the
-    # operator action, never claims API-convergible drift.
-    whatsapp_did = DESIRED.get("whatsapp_did")
-    if whatsapp_did:
-        registered = state.whatsapp_number
-        if registered is None:
-            steps.append(
-                Step(
-                    "VERIFY whatsapp",
-                    f"{whatsapp_did} is NOT registered on any WABA in the account — "
-                    "run the portal's WhatsApp embedded signup and verify the "
-                    "number by VOICE OTP (portal: Messaging → WhatsApp)",
-                    lambda client, state: None,
-                    report_only=True,
-                )
-            )
-        elif not registered.get("enabled"):
-            steps.append(
-                Step(
-                    "VERIFY whatsapp",
-                    f"{whatsapp_did} is registered (status "
-                    f"{registered.get('status')!r}) but NOT enabled — finish the "
-                    "portal-side enablement",
-                    lambda client, state: None,
-                    report_only=True,
-                )
-            )
+    # "Not Recommended"), so every finding is a REPORT-ONLY step: it names
+    # the operator action, never claims API-convergible drift.
+    steps.extend(whatsapp_steps(state))
 
     # AI assistants: presence + model only. The full configuration
     # (instructions, voice, greeting, integrations) is owner taste that
