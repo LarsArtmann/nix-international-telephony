@@ -71,7 +71,10 @@ success. Pushed tip: `6709641` (bookkeeping only); its CI run
   28 identical rendered outputs, 647 tests green, the `telephony-operator`
   VM suite green locally (first two build attempts died on a
   `cache.nixos.org` DNS flap, third ran); CI run `46840630193` in
-  progress at 08:40 CET, unread → open. T12 to T15 → open.
+  progress at 08:40 CET, unread → open → done at 2026-12-02:
+  run `46840630193` success, every job. T12 to T15 → open; the bridge
+  (`telnyx-webhooks.py`) needs its own seam design first: its tests patch
+  about fifty module globals on one file that runs by path.
 - T16 `mkMerge` for the webphone settings `//`-chain → open.
 - T17 second half of the option types (`*File` runtime types,
   `monitoring.scrapeJobs` submodule, `nullOr` over empty-string
