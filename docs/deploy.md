@@ -67,7 +67,19 @@ flake wiring):
       dids = [ "+1…" ]; }` next to the messaging secrets (see the
       commented block in `hosts/pbx-prod`). `whatsapp.dids` is never defaulted — it
       must be a number that COMPLETED signup; enabling without
-      `messaging.enable` warns at eval time.
+      `messaging.enable` warns at eval time. `dids` may list several
+      registered numbers: the FIRST entry is the default From, an
+      inbound thread always answers from the number the customer wrote
+      to, and an optional `fromByCountry` picks a From by the
+      destination's calling code (every value must be in `dids`):
+
+      ```nix
+      whatsapp.dids = [ "+15551230001" "+496912345678" ];
+      whatsapp.fromByCountry = { "+49" = "+496912345678"; };
+      ```
+
+      An unregistered entry fails only its own sends, so the order of
+      work is: signup per number, then add it to `dids`.
    4. Rebuild + restart `telnyx-webhooks`; `GET /telnyx/webhooks/health`
       stays `{"ok": true}` and `/gateway/health` now reports the
       `whatsapp_from` number.
