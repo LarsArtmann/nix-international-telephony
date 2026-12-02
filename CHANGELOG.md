@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-02 — lock sweep: webphone, pbx-lens, nixpkgs, flake-parts; the keypad became a sheet)
+
+- Relock record for lock-guard. Daemon commit `26defe7` (11:04 CET)
+  carried a full `nix flake update`: `webphone` `cefba11fe664` →
+  `e5b9ea163773` (70 commits, past the v2.15.0 tag), `pbx-lens`
+  `5496c1d4efed` → `31d1b23ede6e` (a go-floor commit and its revert, a
+  net-zero tree change), nixpkgs `e713fda5ec9f` → `c555305170f8` and
+  flake-parts `ea2630b74709` → `63bf28d1422c`. No hand-authored commit
+  and no `relock:` marker: who ran the sweep is unidentified (the
+  AGENTS.md sweep class); this entry is the after-the-fact attribution.
+- Gates for the pins (LOCAL): the webphone binary builds through the
+  lock; `nix fmt` and `nix flake check --no-build` are green; the six
+  ladder suites (`telephony-webphone`, `-dynamic-directory`,
+  `-empty-secret`, `telephony-textagent`, `telephony-fax`,
+  `telephony-fax-feed`) are green with `--no-eval-cache`; the browser
+  E2E is green after the fix below. Two earlier E2E reds were the
+  documented load class (host load 200 and 65, stalls at two different
+  markers); the third, at load 8, was real.
+- **The browser E2E opens the keypad before sending its DTMF tone.**
+  Since `e5b9ea163773` the keypad is a sheet inside the focused call
+  card, opened by the card's `.keypad-btn` and closed by the transfer
+  row (one tool per card); it no longer appears on its own once media
+  flows, so the tone click hit a hidden button and the suite stalled
+  before `ICE-PANEL-SHOWN`. `tests/browser-e2e.py` now clicks
+  `.keypad-btn`, waits for `#keypad` to be displayed, sends the tone
+  and closes the sheet again. Login, wrong-password, theme, session
+  resume, reconnect, media, ICE panel, badge, transfer, outage and
+  contacts markers are unchanged at the new pin; every pinned selector
+  is present upstream exactly as before the sweep.
+- The upstream delta touches the auth seam (`internal/server/auth`:
+  an OIDC shell-handoff route and its session mint), so the auth clause
+  applies: no `config.js` producer change (`configjs.go` and
+  `hooks/ring.go` are untouched in the delta), and the login DOM
+  selectors this repo pins are identical before and after.
+
 ### Changed (2026-12-02 — the operator API split)
 
 - **`packages/telephony-operator/api.py` is three files**: the entry
