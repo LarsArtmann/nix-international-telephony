@@ -1,6 +1,7 @@
 # services.telephony.textagent: the supervised text-message agent.
 #
-# A loopback stdlib-Python service (text-agent.py, this directory) that
+# A loopback stdlib-Python service (text-agent.py and its text_agent_*
+# sibling modules, this directory) that
 # gives the AI a presence on SMS while keeping the human in command:
 #
 #   * Conversation state: the messaging bridge's webhook JSONL (both
@@ -46,6 +47,13 @@ let
   inherit (shared) recordingsDir messagingPrivateDir messagingRoDir;
   transcriptsDir = "${recordingsDir}/transcripts";
   transcriptsAvailable = cfg.agent.enable && cfg.recording.enable;
+  # The agent's entry plus the nine modules it re-exports, in one directory:
+  # the entry puts its own directory on sys.path, so the unit and the stdlib
+  # suite load the same siblings the same way.
+  textAgentLib = pkgs.runCommand "telephony-textagent-lib" { } ''
+    mkdir -p $out
+    install -m 0555 ${./text-agent.py} ${./text_agent_config.py} ${./text_agent_state.py} ${./text_agent_reader.py} ${./text_agent_gemini.py} ${./text_agent_outbound.py} ${./text_agent_lens.py} ${./text_agent_esl.py} ${./text_agent_briefing.py} ${./text_agent_review.py} $out
+  '';
 in
 {
   config = lib.mkIf (cfg.enable && agent.enable) {
@@ -145,7 +153,7 @@ in
           TEXTAGENT_BRIEFING_TO = agent.briefing.toAddress;
         };
       serviceConfig = {
-        ExecStart = "${pkgs.python3}/bin/python3 ${./text-agent.py}";
+        ExecStart = "${pkgs.python3}/bin/python3 ${textAgentLib}/text-agent.py";
         StateDirectory = "telephony-textagent";
         DynamicUser = true;
         # Secrets ride $CREDENTIALS_DIRECTORY (systemd sources the files
