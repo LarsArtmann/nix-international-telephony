@@ -119,7 +119,18 @@ function boot() {
     return node;
   };
 
-  for (const name of ["cdr-number", "cdr-limit", "cdr-newer", "cdr-window", "cdr-older", "cdr-export", "sim-dest", "sim-when", "sim-out", "health-pill"]) {
+  for (const name of [
+    "cdr-number",
+    "cdr-limit",
+    "cdr-newer",
+    "cdr-window",
+    "cdr-older",
+    "cdr-export",
+    "sim-dest",
+    "sim-when",
+    "sim-out",
+    "health-pill",
+  ]) {
     el(name);
   }
   byId.get("cdr-limit").value = "50";
@@ -191,7 +202,19 @@ function boot() {
   const bannerFor = (host) =>
     (host.parentNode?.children ?? []).find((c) => c !== host && c.tagName === "P");
 
-  return { byId, calls, respond, bannerFor, cdrHost, cdrTable, smsList, healthCards, cdrFilter, simForm, tabs };
+  return {
+    byId,
+    calls,
+    respond,
+    bannerFor,
+    cdrHost,
+    cdrTable,
+    smsList,
+    healthCards,
+    cdrFilter,
+    simForm,
+    tabs,
+  };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -231,7 +254,10 @@ test("a failed load shows a banner whose Retry re-runs the load and a success cl
 
   const banner = app.bannerFor(app.cdrHost);
   assert.ok(banner, "a banner sits before the table");
-  assert.equal(banner.firstChild.textContent, "Call record refresh failed: HTTP 500. No call data has loaded yet.");
+  assert.equal(
+    banner.firstChild.textContent,
+    "Call record refresh failed: HTTP 500. No call data has loaded yet.",
+  );
   const retry = banner.children.find((c) => c.tagName === "BUTTON");
   assert.equal(retry.textContent, "Retry");
 

@@ -2,9 +2,7 @@
 # options/ split (types and shared defaults live in types.nix; the
 # wiring lives one level up, see default.nix).
 {
-  config,
   lib,
-  pkgs,
   ...
 }:
 
