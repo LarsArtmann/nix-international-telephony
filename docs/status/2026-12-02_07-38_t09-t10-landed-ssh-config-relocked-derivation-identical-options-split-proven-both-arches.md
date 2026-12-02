@@ -56,7 +56,8 @@ success. Pushed tip: `6709641` (bookkeeping only); its CI run
 - CI for the pushed tip `6709641` (run `46822596688`): in progress at
   07:38 CET, unread → open (read `gh run view 46822596688 --json
   status,conclusion` before citing it; the commit is comments and docs
-  only).
+  only) → done at 2026-12-02: run `46822596688` success (every job;
+  the report's own run `46827194949` success too).
 
 ## c) NOT STARTED, NEXT (ordered)
 

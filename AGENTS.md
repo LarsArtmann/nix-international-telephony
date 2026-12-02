@@ -445,6 +445,16 @@ one before touching that area. The sharpest traps, inline:
 - VM probe mechanics (long-form: docs/lessons/vm-testing.md): pipes
   mask exit codes — run verdict probes with output to a file and read
   the rc after (`> /tmp/x.log 2>&1; RC=$?`), never `| tail` a probe.
+  Create the log DIRECTORY in its own statement before any redirect
+  (a `cmd > d/log || mkdir -p d && cmd > d/log` chain opens the missing
+  file first, runs nothing, and still echoes RC=0 — 2026-12-01). Keep
+  session scratch under `~/.cache/`, never `/tmp` (it was wiped
+  mid-session on 2026-12-01/02, taking the splitter script and a
+  baseline with it); recover a lost baseline with
+  `nix eval "git+file://<repo>?rev=<FULL 40-char sha>#attr"` (a short
+  sha is rejected). A module FILE that evaluates to a bare list is not
+  a module ("does not look like a module"): the import-list shape is
+  `{ imports = [ ... ]; }`. `gh api` takes no `--repo`; set `GH_REPO=`.
   `systemctl show -p ExecStart --value` prints a property OBJECT on
   current systemd — extract the binary with `grep -o 'path=[^ ;]*' |
   head -1 | cut -d= -f2` (passkey suite pattern) or read
