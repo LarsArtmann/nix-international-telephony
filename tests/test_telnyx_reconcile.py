@@ -267,19 +267,27 @@ class ReconcilerTests(unittest.TestCase):
         _, steps = self.whatsapp_test(fake, [other])
         self.assertEqual(self.verify_steps(steps), [])
 
-    def test_whatsapp_did_absent_from_account_numbers_still_reports_clean(self):
-        # A WhatsApp-registered number the phone_numbers list does not
-        # carry (pagination, a fresh order) cannot be judged off-profile;
-        # registration + enablement alone decide.
-        fake = self.whatsapp_host([self.whatsapp_phone("+15550100009")])
-        _, steps = self.whatsapp_test(fake, ["+15550100009"])
-        self.assertEqual(self.verify_steps(steps), [])
+    def test_whatsapp_number_missing_from_account_list_reports_verify(self):
+        # Registered + enabled but absent from the phone_numbers list: its
+        # profile attachment cannot be proven, so the lane says so rather
+        # than guessing (a report-only step, never a drift).
+        other = "+15550100009"
+        fake = self.whatsapp_host([self.whatsapp_phone(other)])
+        _, steps = self.whatsapp_test(fake, [other])
+        verify = self.verify_steps(steps)
+        self.assertEqual(len(verify), 1)
+        self.assertTrue(verify[0].report_only)
+        self.assertIn("messaging profile", verify[0].detail)
 
     def test_whatsapp_set_reports_one_step_per_unready_number(self):
         unready = "+15550100002"
         fake = self.whatsapp_host(
             [self.whatsapp_phone("+15550100001"), self.whatsapp_phone(unready, enabled=False)],
-            numbers=[number_record(), dict(number_record(), phone_number=unready)],
+            numbers=[
+                number_record(),
+                dict(number_record(), phone_number=unready),
+                dict(number_record(), phone_number="+15550100001"),
+            ],
         )
         _, steps = self.whatsapp_test(
             fake, ["+15550100001", unready, "+15550100003"]

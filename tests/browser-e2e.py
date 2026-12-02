@@ -1135,6 +1135,16 @@ def main():
             assert callee_bytes > 1000, f"callee received no RTP: {callee_bytes}"  # nosec B101
 
             # --- M11: DTMF keypad sends a tone on the live call ---
+            # Since webphone e5b9ea16 the keypad is a sheet inside the
+            # focused call card, opened by its .keypad-btn (one tool per
+            # card: the transfer row closes it, and vice versa).
+            keypad_toggle = caller.find_element(By.CSS_SELECTOR, ".keypad-btn")
+            keypad_toggle.click()
+
+            def keypad_shown(d):
+                return d.find_element(By.ID, "keypad").is_displayed()
+
+            WebDriverWait(caller, 15).until(keypad_shown)
             caller.find_element(By.CSS_SELECTOR, '#keypad button[data-tone="5"]').click()
 
             def dtmf_logged(d):
@@ -1143,6 +1153,7 @@ def main():
 
             WebDriverWait(caller, 30).until(dtmf_logged)
             say("DTMF-SENT")
+            keypad_toggle.click()
 
             # Keep the call up while the testScript asserts the bridge and
             # media server-side (fs_cli show channels / detailed_calls).
