@@ -986,7 +986,7 @@ Operational surface:
   or mismatched — the error says "Template not found or not approved";
   (3) number not verified on the WABA (embedded signup incomplete) —
   check `GET /v2/whatsapp/phone_numbers` (the reconciler's
-  `whatsapp_did` desired-state key reports this as a `VERIFY whatsapp`
+  `whatsapp_dids` desired-state list reports this as a `VERIFY whatsapp`
   step). The bridge surfaces all three with window/template guidance in
   the 502 payload — read it before touching config.
 - **Window state**: `GET /v2/whatsapp/phone_numbers/{number}/conversation_window`

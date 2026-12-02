@@ -52,13 +52,15 @@ CREDENTIAL_CONNECTION_ID = "3037275614705878285"
 class FakeTelnyx:
     """Scripted API responses + a log of every mutation attempt."""
 
-    def __init__(self, connections, fqdns, number, profiles, whatsapp=None, fail_paths=None):
+    def __init__(
+        self, connections, fqdns, number, profiles, whatsapp=None, fail_paths=None, numbers=None
+    ):
         self.fail_paths = fail_paths or {}
         self.log = []
         self.store = {
             "GET /connections?page[size]=100": {"data": connections},
             "GET /fqdns?page[size]=100": {"data": fqdns},
-            "GET /phone_numbers?page[size]=100": {"data": [number]},
+            "GET /phone_numbers?page[size]=100": {"data": numbers if numbers is not None else [number]},
             "GET /messaging_profiles?page[size]=100": {"data": profiles},
             "GET /whatsapp/phone_numbers?page[size]=100": {"data": whatsapp or []},
             # The retired-profile lane reads every pin-holding list; a test
@@ -174,14 +176,14 @@ class ReconcilerTests(unittest.TestCase):
             step.apply(client, state)
         return steps
 
-    def whatsapp_test(self, fake, whatsapp_did):
-        reconcile.DESIRED["whatsapp_did"] = whatsapp_did
-        self.addCleanup(reconcile.DESIRED.pop, "whatsapp_did", None)
+    def whatsapp_test(self, fake, whatsapp_dids):
+        reconcile.DESIRED["whatsapp_dids"] = whatsapp_dids
+        self.addCleanup(reconcile.DESIRED.pop, "whatsapp_dids", None)
         client = reconcile.TelnyxClient("test-key", sender=fake)
         state = reconcile.discover(client)
         return state, reconcile.build_plan(state)
 
-    def whatsapp_host(self, whatsapp):
+    def whatsapp_host(self, whatsapp, numbers=None):
         return FakeTelnyx(
             connections=[
                 credential_connection(),
@@ -191,29 +193,40 @@ class ReconcilerTests(unittest.TestCase):
             number=number_record(connection_id=CREATED_CONNECTION_ID),
             profiles=[messaging_profile(webhook_url=reconcile.DESIRED["webhook_url"])],
             whatsapp=whatsapp,
+            numbers=numbers,
         )
+
+    @staticmethod
+    def whatsapp_phone(number, enabled=True, status="connected"):
+        return {
+            "record_type": "whatsapp_phone",
+            "phone_number": number,
+            "phone_number_id": "771100000000000",
+            "waba_id": "106540352242922",
+            "status": status,
+            "enabled": enabled,
+        }
 
     def test_whatsapp_registered_and_enabled_plans_nothing(self):
         # Spec-verified WhatsappPhoneResponse shape (openapi spec3.json,
         # fetched 2026-09-30): the E164 phone_number + enabled flag.
+        # An extra account number rides the phone_numbers routing lane
+        # (a real PATCH step, not this lane's business), so each test
+        # judges only the VERIFY steps.
         fake = self.whatsapp_host(
-            [
-                {
-                    "record_type": "whatsapp_phone",
-                    "phone_number": "+15550100001",
-                    "phone_number_id": "771100000000000",
-                    "waba_id": "106540352242922",
-                    "status": "connected",
-                    "enabled": True,
-                }
-            ]
+            [self.whatsapp_phone("+15550100001")],
+            numbers=[number_record(), dict(number_record(), phone_number="+15550100001")],
         )
-        _, steps = self.whatsapp_test(fake, "+15550100001")
-        self.assertEqual(steps, [])
+        _, steps = self.whatsapp_test(fake, ["+15550100001"])
+        self.assertEqual(self.verify_steps(steps), [])
+
+    @staticmethod
+    def verify_steps(steps):
+        return [step for step in steps if step.verb == "VERIFY whatsapp"]
 
     def test_whatsapp_unregistered_reports_verify_not_drift(self):
         fake = self.whatsapp_host([])
-        _, steps = self.whatsapp_test(fake, "+15550100001")
+        _, steps = self.whatsapp_test(fake, ["+15550100001"])
         self.assertEqual(len(steps), 1)
         step = steps[0]
         self.assertTrue(step.report_only)
@@ -225,19 +238,63 @@ class ReconcilerTests(unittest.TestCase):
         self.assertFalse(any(not s.report_only for s in steps))
 
     def test_whatsapp_registered_but_disabled_reports_verify(self):
-        fake = self.whatsapp_host(
-            [
-                {
-                    "record_type": "whatsapp_phone",
-                    "phone_number": "+15550100001",
-                    "status": "pending",
-                    "enabled": False,
-                }
-            ]
-        )
-        _, steps = self.whatsapp_test(fake, "+15550100001")
+        fake = self.whatsapp_host([self.whatsapp_phone("+15550100001", enabled=False, status="pending")])
+        _, steps = self.whatsapp_test(fake, ["+15550100001"])
         self.assertEqual([s.verb for s in steps], ["VERIFY whatsapp"])
         self.assertIn("NOT enabled", steps[0].detail)
+
+    def test_whatsapp_off_profile_number_reports_verify(self):
+        # Registered + enabled, but attached to no messaging profile: its
+        # inbound WhatsApp never reaches this stack's webhook.
+        other = "+15550100002"
+        fake = self.whatsapp_host(
+            [self.whatsapp_phone(other)],
+            numbers=[number_record(), dict(number_record(), phone_number=other, messaging_profile_id=None)],
+        )
+        _, steps = self.whatsapp_test(fake, [other])
+        verify = self.verify_steps(steps)
+        self.assertEqual(len(verify), 1)
+        self.assertTrue(verify[0].report_only)
+        self.assertIn(other, verify[0].detail)
+        self.assertIn("messaging profile", verify[0].detail)
+
+    def test_whatsapp_on_desired_profile_plans_nothing(self):
+        other = "+15550100002"
+        fake = self.whatsapp_host(
+            [self.whatsapp_phone(other)],
+            numbers=[number_record(), dict(number_record(), phone_number=other)],
+        )
+        _, steps = self.whatsapp_test(fake, [other])
+        self.assertEqual(self.verify_steps(steps), [])
+
+    def test_whatsapp_did_absent_from_account_numbers_still_reports_clean(self):
+        # A WhatsApp-registered number the phone_numbers list does not
+        # carry (pagination, a fresh order) cannot be judged off-profile;
+        # registration + enablement alone decide.
+        fake = self.whatsapp_host([self.whatsapp_phone("+15550100009")])
+        _, steps = self.whatsapp_test(fake, ["+15550100009"])
+        self.assertEqual(self.verify_steps(steps), [])
+
+    def test_whatsapp_set_reports_one_step_per_unready_number(self):
+        unready = "+15550100002"
+        fake = self.whatsapp_host(
+            [self.whatsapp_phone("+15550100001"), self.whatsapp_phone(unready, enabled=False)],
+            numbers=[number_record(), dict(number_record(), phone_number=unready)],
+        )
+        _, steps = self.whatsapp_test(
+            fake, ["+15550100001", unready, "+15550100003"]
+        )
+        verify = self.verify_steps(steps)
+        self.assertEqual([s.verb for s in verify], ["VERIFY whatsapp", "VERIFY whatsapp"])
+        self.assertEqual([("NOT enabled" in s.detail) for s in verify], [True, False])
+        self.assertIn("NOT registered", verify[1].detail)
+        self.assertTrue(all(s.report_only for s in verify))
+
+    def test_whatsapp_skips_the_api_read_when_no_did_is_desired(self):
+        fake = self.whatsapp_host([self.whatsapp_phone("+15550100001")])
+        fake.store["GET /whatsapp/phone_numbers?page[size]=100"] = {"data": "unreachable-marker"}
+        _, steps = self.whatsapp_test(fake, [])
+        self.assertEqual(steps, [])
 
     def test_clean_state_plans_five_steps_in_order(self):
         fake = FakeTelnyx(
