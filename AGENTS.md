@@ -768,7 +768,8 @@ one before touching that area. The sharpest traps, inline:
   in plain/`*File` pairs with exactly-one-of assertions.
 - Generated XML lives in `modules/freeswitch.nix` (pure function, no module
   system); `modules/telephony/` owns options and service wiring
-  (`options.nix` interface, `pbx.nix` FreeSWITCH + secrets splice,
+  (`options.nix`, an import list over `options/`: one file per option
+  group plus `types.nix`; `pbx.nix` FreeSWITCH + secrets splice,
   `agent.nix` Gemini voice agent, `lens.nix` pbx-lens index module,
   `messaging.nix` Telnyx messaging bridge, `ring.nix` ring-while-closed
   hook shim (dialplan ring facts -> webphone /hooks/ring),

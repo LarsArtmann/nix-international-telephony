@@ -79,7 +79,7 @@ to the verified sending domain (pbx-artmann
 `-f <envelope-from>` from hand-set let-bindings
 (`voicemailFromHeader` / `voicemailEnvelopeFrom`). Nothing in this
 module surfaces any of that: `services.telephony.voicemail` exposes only
-`mailerCommand` (modules/telephony/options.nix:590), so every consumer
+`mailerCommand` (modules/telephony/options/voicemail.nix), so every consumer
 re-implements the wrapper dance.
 
 Proposed seam (small, typed, no new secrets):

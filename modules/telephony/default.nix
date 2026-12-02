@@ -10,7 +10,7 @@
 #     international calling, all declared as Nix options
 #
 # Layout:
-#   options.nix     — the option interface (types + services.telephony options)
+#   options.nix     — imports options/: one file per option group + types.nix
 #   pbx.nix         — FreeSWITCH service wiring, recordings, SIP TLS
 #   web.nix         — nginx vhost + webphone service wiring, web TLS, config.js rendering
 #   edge.nix        — coturn and firewall exposure
