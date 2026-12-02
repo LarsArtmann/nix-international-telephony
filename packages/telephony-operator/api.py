@@ -52,7 +52,9 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import operator_readmodel as _readmodel  # noqa: E402
 from operator_esl import EslClient, EslError  # noqa: E402
-from operator_readmodel import (  # noqa: E402
+from operator_readmodel import (  # noqa: E402, F401 - the field tables are re-exported for consumers
+    CDR_FIELDS_13,
+    CDR_FIELDS_18,
     _csv_cell,
 )
 
