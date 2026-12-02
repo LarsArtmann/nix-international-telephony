@@ -1928,6 +1928,48 @@ let
     else
       "FAIL: webphone system.db missing from state.sqliteDatabases";
 
+  # services.telephony.operator.port: every consumer follows the option —
+  # the unit's --port, the nginx upstreams and the app's phone_api_url.
+  operatorPortEval = nixpkgs.lib.nixosSystem {
+    system = pkgs.stdenv.hostPlatform.system;
+    modules = [
+      telephonyModule
+      (import ./tls-mode-host.nix)
+      {
+        services.telephony = {
+          operator = {
+            enable = true;
+            apiPasswordFile = "/run/secrets/operator-password";
+            port = 18171;
+          };
+        };
+      }
+    ];
+  };
+
+  operatorPortExecStart =
+    let
+      es = operatorPortEval.config.systemd.services.telephony-operator.serviceConfig.ExecStart;
+    in
+    if builtins.isList es then
+      builtins.concatStringsSep " " (
+        map (entry: if builtins.isList entry then builtins.concatStringsSep " " entry else entry) es
+      )
+    else
+      es;
+  operatorPortNginx = builtins.toJSON operatorPortEval.config.services.nginx.virtualHosts;
+  operatorPortSettings = builtins.toJSON operatorPortEval.config.services.webphone.settings;
+  operatorPortCheck =
+    if
+      hasInfix "--port 18171" operatorPortExecStart
+      && hasInfix "http://127.0.0.1:18171/api/" operatorPortNginx
+      && hasInfix "http://127.0.0.1:18171/" operatorPortSettings
+      && !(hasInfix "8071" operatorPortNginx)
+    then
+      "PASS: operator.port drives the unit, the nginx upstreams and phone_api_url"
+    else
+      "FAIL: operator.port is not followed by every consumer";
+
   # Native OIDC sign-in (pbx-lens -auth-oidc-*): a configured issuer must
   # render all five flags, keep the secret behind a systemd credential
   # (never an ExecStart literal), and carry the group gate.
@@ -2395,6 +2437,7 @@ in
           asrCheck
           asrNegativeCheck
           lensOidcCheck
+          operatorPortCheck
           lensOidcNoAuthCheck
           lensOidcEmptyGroupsCheck
           webEdgeExternalCheck
@@ -2586,7 +2629,7 @@ in
           *) echo "$webEdgeAcmeNegativeCheck"; exit 1 ;;
         esac
         # CRM + file-sourced TURN + messaging + whatsapp + identities + agent + lens wiring must land in the config.
-        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
+        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$operatorPortCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
           case "$check" in
             PASS*) ;;
             *) echo "$check"; exit 1 ;;

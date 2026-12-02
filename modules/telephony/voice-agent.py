@@ -61,6 +61,10 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+
+# ---------------------------------------------------------------- config
+
+
 LOG_PREFIX = "telephony-agent"
 
 # The spoken persona always rides the owner's prompt: these two lines are

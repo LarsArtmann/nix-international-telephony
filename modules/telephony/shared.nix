@@ -276,9 +276,10 @@ in
 
   recordingsHtpasswd = "/var/lib/telephony/recordings.htpasswd";
 
-  # Operator window: loopback port of the read-model API and its
+  # Operator window: loopback port of the read-model API (the
+  # operator.port option) and its
   # runtime state (rendered ESL password, shared htpasswd).
-  operatorPort = 8071;
+  operatorPort = cfg.operator.port;
   operatorDir = "/var/lib/telephony/operator";
 
   # Messaging bridge state (StateDirectory=telnyx-webhooks under a

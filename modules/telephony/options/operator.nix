@@ -20,6 +20,18 @@ in
 
     operator.enable = lib.mkEnableOption "the operator web window: a read-only dashboard (CDR viewer, live health, dialplan simulator) served at /operator/ — it renders runtime state, it never mutates it";
 
+    operator.port = lib.mkOption {
+      type = lib.types.port;
+      default = 8071;
+      description = ''
+        Loopback port of the operator API (the read-model behind /operator/
+        and the webphone's /phone-api proxy; nginx upstreams and the app's
+        phone_api_url follow it). Every other loopback listener of this
+        module defaults to its own port; two enabled listeners on one port
+        are refused by an assertion.
+      '';
+    };
+
     operator.apiUser = lib.mkOption {
       type = lib.types.str;
       default = "admin";
@@ -181,8 +193,9 @@ in
 
     ringhook.port = lib.mkOption {
       type = lib.types.port;
-      # 8073, not 8071: the operator API owns 8071 (shared.nix) and two
-      # loopback listeners on one port crash-loop the second to start.
+      # 8073, not 8071: the operator API defaults to 8071 (operator.port)
+      # and two loopback listeners on one port crash-loop the second to
+      # start.
       default = 8073;
       description = ''
         Loopback port the shim listens on. FreeSWITCH's dialplan posts to
