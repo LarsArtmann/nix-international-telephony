@@ -515,7 +515,13 @@ one before touching that area. The sharpest traps, inline:
   textagent, so it serves `false`), and ended call cards now PERSIST as
   `.wp-ended-card` with an explicit `.close-ended-btn` — they never
   auto-dismiss — so `tests/browser-e2e.py` drives `settle_and_close()`
-  instead of waiting for cards to vanish. The textagent suite waits for
+  instead of waiting for cards to vanish. The 2026-12-02 sweep (upstream
+  `e5b9ea163773`) made the keypad a SHEET inside the focused call card,
+  opened by `.keypad-btn` and closed by the transfer row (one tool per
+  card); it no longer shows on its own once media flows, so the E2E's
+  DTMF step toggles it open first (the red was a stall before
+  `ICE-PANEL-SHOWN` at load 8 after two load-class reds — the third run
+  at a quiet host is what separated them). The textagent suite waits for
   webphone's HTTP port 8080 before bridge POSTs (the listener binds
   only after the read-model boot work; a unit-wait alone raced the
   first webhook into a bridge 503 under a loaded full check). The
