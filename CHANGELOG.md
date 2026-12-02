@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-02 — the operator API split)
+
+- **`packages/telephony-operator/api.py` is three files**: the entry
+  keeps `ApiConfig`, the auth damper, the `Handler` and `main`
+  (1,293 to 897 lines); `operator_esl.py` holds the event-socket client
+  and `operator_readmodel.py` the CDR, voicemail, SMS and health
+  readers, each taking the config it reads as its first argument. The
+  module-level names the Handler and the tests use stay as one-line
+  wrappers that hand the process's `CONFIG` over at call time, so
+  patching `api.CONFIG` or `api.voicemail_rows` keeps working. Proof:
+  the pre-split file and the split file render identical JSON for 28
+  read-model outputs on identical fixtures (seven CDR shapes including
+  paging, filters and a missing file, voicemail rows, probe and missing
+  DB, four SMS shapes, five health states, CSV cells, ESL errors and a
+  refused connection); the 647-test suite is green; bandit, vulture and
+  mypy report nothing on the new files. `default.nix` installs both
+  siblings into `lib/`.
 ### Changed (2026-12-01 — `nix-ssh-config` pin)
 
 - **Relock `nix-ssh-config` 8c083ed1 → 66d7941b** (2026-09-22 → 2026-12-01,

@@ -434,6 +434,13 @@ one before touching that area. The sharpest traps, inline:
   `_FailedTest` case: `countTestCases()` returns 1, not 0 and not an
   error. A count that must detect a missing module checks the class
   name (`_FailedTest`), never the count (`scripts/doc_counts.py`).
+- `packages/telephony-operator/api.py` is the entry (config, auth,
+  Handler, main) and wraps two siblings, `operator_esl.py` and
+  `operator_readmodel.py`, which take the config as their first
+  argument; the tests load it by path and patch `api.CONFIG` and the
+  api-level wrapper names, so patch those, never the sibling. A
+  `ruff check --fix` pass strips a re-export the tests read
+  (`CDR_FIELDS_13`): mark re-exports `F401`.
 - A socket makefile's `close()` blocks while a reader thread holds the
   file's read lock: close the socket first (the reader's blocking read
   fails), join the reader, close the file handle last

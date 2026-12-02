@@ -239,4 +239,5 @@ card; `webphone.retentionDays` policy; sweep executor ownership.
 - T25 → established: 371 unharvested items, two thirds September snapshots, pre-dating the review rounds.
 - T09 → done 2026-12-01: `nix-ssh-config` relocked 8c083ed1 → 66d7941b (past v0.1.6); the module delta is comments only, so the ssh, eval and prod-boot check derivations are byte-identical at the new pin.
 - T10 → done 2026-12-02: `options.nix` split into `options/` (eleven group files plus `types.nix`); on both systems only the seven self-embedding checks moved.
-- T11 to T19, T21 to T24, T26, T27 → open in `TODO_LIST.md`.
+- T11 → done 2026-12-02: `api.py` into the entry plus `operator_esl.py` and `operator_readmodel.py`; the pre-split and split files render 28 identical read-model outputs; 647 tests green.
+- T12 to T19, T21 to T24, T26, T27 → open in `TODO_LIST.md`.
