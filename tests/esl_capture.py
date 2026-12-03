@@ -60,6 +60,17 @@ class EslCapture:
             key = next(candidate for candidate in self.replies if candidate.startswith(key))
         return self.render(self.replies[key][0], **values)
 
+    def reply_text_for(self, received):
+        """Return the captured verdict for a received auth/events line.
+
+        The capture holds one sample of each verb (its own password,
+        ``plain all``); every real ``auth <password>`` and ``events …``
+        is answered with that verb's captured verdict.
+        """
+        verb = received.split()[0]
+        command = next(key for key in self.replies if key.split()[0] == verb)
+        return self.reply_text(command)
+
     def reply_text(self, command):
         """Return the captured ``Reply-Text`` value for a command/reply."""
         for line in self.replies[command_of(command)][0].split("\n"):
