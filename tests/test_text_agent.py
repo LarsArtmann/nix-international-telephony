@@ -27,6 +27,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
+from tests.esl_capture import AUTH
+
 AGENT_PATH = Path(__file__).resolve().parents[1] / "modules" / "telephony" / "text-agent.py"
 
 spec = importlib.util.spec_from_file_location("text_agent", AGENT_PATH)
@@ -1464,11 +1466,16 @@ class StubEslServer:
     rides the Reply-Text HEADER with an EMPTY body. The listener
     checked only the body from birth and refused every login with an
     empty message (found 2026-10-28) — this stub pins the header shape
-    the real socket answers with."""
+    the real socket answers with.
 
-    def __init__(self, auth_reply="+OK accepted", subscribe_reply="+OK events"):
-        self.auth_reply = auth_reply
-        self.subscribe_reply = subscribe_reply
+    Capture: tests/fixtures/esl-auth-exchange.json — FreeSWITCH 1.11.1
+    event socket on a dev-box loopback, 2026-12-03 (raw TCP client,
+    verbatim bytes). Greeting and both replies replay that capture.
+    """
+
+    def __init__(self, auth_reply=None, subscribe_reply=None):
+        self.auth_reply = auth_reply or AUTH.reply_text("auth ClueCon")
+        self.subscribe_reply = subscribe_reply or AUTH.reply_text("events plain all")
         self.commands = []
         self._sock = socket.socket()
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -1480,12 +1487,12 @@ class StubEslServer:
         self._thread.start()
 
     def _reply(self, text):
-        self._conn.sendall(f"Content-Type: command/reply\nReply-Text: {text}\n\n".encode())
+        self._conn.sendall(AUTH.command_reply(text))
 
     def _serve(self):
         self._conn, _ = self._sock.accept()
         handle = self._conn.makefile("rb")
-        self._conn.sendall(b"Content-Type: auth/request\n\n")
+        self._conn.sendall(AUTH.greeting.encode())
         command = b""
         while True:
             line = handle.readline()
