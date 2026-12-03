@@ -65,7 +65,7 @@ class CaptureFixtureSpec(unittest.TestCase):
                 wire = capture.frame(command, **values)
                 self.assertTrue(wire.endswith(b"\n\n"), (command, wire))
                 for placeholder in esl_capture.PLACEHOLDERS:
-                    self.assertNotIn(placeholder, wire)
+                    self.assertNotIn(placeholder.encode(), wire)
 
     def test_frames_keep_the_shapes_the_stubs_once_got_wrong(self):
         auth_reply = AUTH.frame("auth ClueCon")
