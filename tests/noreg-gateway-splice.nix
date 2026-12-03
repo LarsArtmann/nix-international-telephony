@@ -120,10 +120,9 @@ in
         "ls -d /nix/store/*telephony-freeswitch-config-d | head -1"
     ).strip()
     pbx.succeed(f"grep -q '@TELEPHONY_GW_TELNYX-MAIN_PASSWORD@' {confdir}/sip_profiles/external.xml")
-    pbx.succeed(f"grep -rq 'test-gw-splice' {confdir}")
+    pbx.fail(f"grep -rq 'test-gw-splice' {confdir}")
     pbx.fail("grep -rq '@TELEPHONY_' /var/lib/freeswitch/conf/")
     pbx.succeed("grep -q 'test-gw-splice' /var/lib/freeswitch/conf/sip_profiles/external.xml")
-    pbx.fail("! grep -q '@TELEPHONY_GW_TELNYX-MAIN_PASSWORD@' /var/lib/freeswitch/conf/sip_profiles/external.xml")
 
     # --- NOREG: the register=false gateway is live WITHOUT a REG state
     # machine (NOREG is sofia's "no registration, usable for outbound"

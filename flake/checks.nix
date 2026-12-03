@@ -101,6 +101,10 @@ let
     # gateway-challenge anti-spoof check that a bare
     # ";transport=tcp" suffix fails (see tests/noreg-gateway-tcp.nix).
     telephony-noreg-gateway-tcp = plainSuite pkgs.testers.nixosTest ../tests/noreg-gateway-tcp.nix;
+    # Runtime password-splice pin: a gateway keyed unlike its default
+    # name, on passwordFile, with the ITSP accepting the digest (issue
+    # #5; see tests/noreg-gateway-splice.nix).
+    telephony-noreg-gateway-splice = plainSuite pkgs.testers.nixosTest ../tests/noreg-gateway-splice.nix;
     # Split trunk profile: trunkProfilePort moves every gateway
     # to a dedicated outbound sofia profile and the fake ITSP
     # pins the INVITE's SOURCE PORT to it — the 2026-11-18
