@@ -671,13 +671,13 @@ class FakeEslServer(threading.Thread):
         command = self._read_command(conn)
         if command is None:
             return
-        conn.sendall(AUTH.command_reply(AUTH.reply_text(command)))
+        conn.sendall(AUTH.command_reply(AUTH.reply_text_for(command)))
         while not self.stop.is_set():
             command = self._read_command(conn)
             if command is None:
                 break
             if command.startswith(("auth ", "events ")):
-                conn.sendall(AUTH.command_reply(AUTH.reply_text(command)))
+                conn.sendall(AUTH.command_reply(AUTH.reply_text_for(command)))
             elif command.startswith("api "):
                 text = command[4:].strip()
                 body = self.api_error_replies.get(text) or ("+OK " + text)
@@ -836,7 +836,7 @@ class ReacceptingEslPeer(threading.Thread):
                 if command is None:
                     return
                 if command.startswith(("auth ", "events ")):
-                    conn.sendall(AUTH.command_reply(AUTH.reply_text(command)))
+                    conn.sendall(AUTH.command_reply(AUTH.reply_text_for(command)))
                     self.ready.set()
                 elif command.startswith("api "):
                     text = command[4:].strip()
