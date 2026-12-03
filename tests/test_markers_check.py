@@ -79,6 +79,24 @@ class TestMarkersCheckArms(unittest.TestCase):
             hits = markers.unmarked_items(report, SECTIONS)
             self.assertEqual(len(hits), 1)
 
+    def test_every_stub_peer_in_the_tree_names_its_capture(self):
+        # Live sweep (issue #5): every Stub*/_Fake* peer class and every
+        # tests/*_stub.py module carries a Capture: provenance line.
+        self.assertEqual(markers.stub_provenance_findings(REPO_ROOT / "tests"), [])
+
+    def test_a_stub_without_the_capture_line_is_a_finding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tests_dir = Path(tmp)
+            (tests_dir / "test_bare.py").write_text("class StubThing:\n    pass\n", encoding="utf-8")
+            findings = markers.stub_provenance_findings(tests_dir)
+            self.assertEqual(len(findings), 1, findings)
+            self.assertIn("Capture:", findings[0])
+            (tests_dir / "test_bare.py").write_text(
+                'class StubThing:\n    """Peer.\n\n    Capture: tests/fixtures/esl-auth-exchange.json."""\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(markers.stub_provenance_findings(tests_dir), [])
+
     def test_step3_fine_rows_stay_out_of_scope(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan = Path(tmp) / "plan.md"

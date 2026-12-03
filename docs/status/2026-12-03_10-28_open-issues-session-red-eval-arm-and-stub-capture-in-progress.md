@@ -206,3 +206,23 @@ was carried by the auto-commit daemon.
     issue.
 50. Update this report's open items with `→ done` lines as they land
     (recovery-by-append, never rewrite).
+
+## d) Update 2026-12-03 ~16:30 (same session, continued)
+
+- §b #7 red eval arm → done: two wrong needles, not one (`18171`
+  contains `8071`; the settings `phone_api_url` carries no trailing
+  slash). `checks.telephony-eval` green locally; the after-capture ran:
+  `pbx` and `pbx-prod` toplevel drvPaths byte-identical to the baseline.
+- §b #5 capture groundwork → done: both captures under
+  `tests/fixtures/` (real sofia leg with media for `uuid_record`;
+  the earlier misses were three script bugs — CRLF header splitting, a
+  glued originate reply, and the missing `api ` prefix), five ESL peers
+  replay them, `tests/test_esl_capture.py` pins the contract, every
+  stub peer carries a `Capture:` line, `markers_check` gates it, and
+  `checks.telephony-noreg-gateway-splice` is green locally with the
+  eval-level bite proof recorded in CHANGELOG. Dev-box provenance for
+  the captures was my call (no VM capture was taken); flagged in the
+  #5 comment for the owner.
+- §c #5 bullets → done, except the HTTP peers (Telnyx, Gemini): they
+  carry an honest "no wire capture" line; a real capture there is an
+  owner lane.

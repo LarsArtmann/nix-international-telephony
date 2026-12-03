@@ -117,7 +117,9 @@ class EslCapture:
     def command_reply(self, text):
         """Frame a command/reply whose verdict differs from the capture
         (the failure arms); the shape comes from the captured ``auth``."""
-        template = self.replies["auth ClueCon"][0] if "auth ClueCon" in self.replies else AUTH.replies["auth ClueCon"][0]
+        template = (
+            self.replies["auth ClueCon"][0] if "auth ClueCon" in self.replies else AUTH.replies["auth ClueCon"][0]
+        )
         lines = []
         for line in template.split("\n"):
             if line.startswith("Reply-Text: "):

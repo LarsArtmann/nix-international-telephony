@@ -122,6 +122,7 @@ class _FakeFreeSwitch(socketserver.ThreadingTCPServer):
     """Loopback stand-in.
 
     Capture: see _FakeFreeSwitchHandler (tests/fixtures/esl-auth-exchange.json)."""
+
     allow_reuse_address = True
 
     def __init__(self, password):

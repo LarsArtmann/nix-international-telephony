@@ -51,6 +51,7 @@ class _FakeResponse:
 
     Capture: none — an in-process urllib response stand-in, not a network peer;
     the OIDC token JSON it returns is pinned by tests/test_operator_oidc.py."""
+
     def __init__(self, payload):
         self._payload = json.dumps(payload).encode("utf-8")
 

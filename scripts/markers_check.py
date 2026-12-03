@@ -437,6 +437,11 @@ STUB_MODULE_RE = re.compile(r"_stub\.py$")
 def stub_provenance_findings(tests_dir: Path) -> list[str]:
     """Return one finding line per stub peer lacking a ``Capture:`` line."""
     findings: list[str] = []
+    if not tests_dir.is_dir():
+        # The single-file flake check runs this script from the store:
+        # the live sweep lives in checks.markers-test (full source tree).
+        print(f"stub-provenance arm: skipped (no {tests_dir} here)", file=sys.stderr)
+        return findings
     for path in sorted(tests_dir.glob("*.py")):
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -450,7 +455,9 @@ def stub_provenance_findings(tests_dir: Path) -> list[str]:
                 continue
             is_peer = bool(STUB_CLASS_RE.search(node.name)) or node.name in STUB_PEER_EXTRA_NAMES
             if is_peer and not CAPTURE_LINE_RE.search(ast.get_docstring(node) or ""):
-                findings.append(f"{path}:{node.lineno}: stub peer {node.name} without a Capture: provenance docstring line")
+                findings.append(
+                    f"{path}:{node.lineno}: stub peer {node.name} without a Capture: provenance docstring line"
+                )
     return findings
 
 
@@ -758,15 +765,18 @@ def self_test() -> int:
             encoding="utf-8",
         )
         findings = stub_provenance_findings(stub_tests)
-        assert findings == [f"{stub_tests / 'test_x.py'}:11: stub peer EslHarness without a Capture: provenance docstring line"], findings
-        (stub_tests / "peer_stub.py").write_text("\"\"\"A stub.\"\"\n", encoding="utf-8")
+        assert findings == [
+            f"{stub_tests / 'test_x.py'}:11: stub peer EslHarness without a Capture: provenance docstring line"
+        ], findings
+        (stub_tests / "peer_stub.py").write_text('"""A stub.""\n', encoding="utf-8")
         findings = stub_provenance_findings(stub_tests)
         assert len(findings) == 2 and any("peer_stub.py" in line for line in findings), findings
         (stub_tests / "peer_stub.py").write_text(
             '"""A stub.\n\nCapture: none — transcribed from RFC 3261."""\n', encoding="utf-8"
         )
         (stub_tests / "test_x.py").write_text(
-            'class EslHarness:\n    """Peer.\n\n    Capture: tests/fixtures/x.json — peer, date, how."""\n', encoding="utf-8"
+            'class EslHarness:\n    """Peer.\n\n    Capture: tests/fixtures/x.json — peer, date, how."""\n',
+            encoding="utf-8",
         )
         final = stub_provenance_findings(stub_tests)
         assert final == [], f"clean tree flagged: {final}"

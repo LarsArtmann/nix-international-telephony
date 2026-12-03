@@ -136,7 +136,7 @@ in
 
     # Config truth, not runtime luck: the generated XML pins it.
     gw_xml = pbx.succeed(
-        "grep -A12 'gateway name=\"itsp\"' /nix/store/*freeswitch-config-*/sip_profiles/external.xml"
+        "grep -A12 'gateway name=\"telnyx-main\"' /nix/store/*freeswitch-config-*/sip_profiles/external.xml"
     )
     assert 'param name="register" value="false"' in gw_xml, gw_xml
 

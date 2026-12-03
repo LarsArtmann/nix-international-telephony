@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-03 — test peers replay captured FreeSWITCH wire; runtime splice pin; `operator.port` eval arm healed)
+
+- **Event-socket captures live in the tree** (issue #5):
+  `tests/fixtures/esl-auth-exchange.json` and
+  `tests/fixtures/esl-uuid-record-exchange.json`, captured 2026-12-03
+  from FreeSWITCH 1.11.1 (the stack's own store build) on a dev-box
+  loopback with a raw TCP client, bytes verbatim, channel uuid / recording
+  path / hostname replaced by placeholders. `tests/esl_capture.py` replays
+  them and raises `KeyError` for a command the capture never held.
+  `StubEslServer`, `FakeEslServer`, `ReacceptingEslPeer`, the voice-agent
+  E2E peer and the operator's fake FreeSWITCH now take their greeting,
+  auth/subscribe replies and api/response framing from the captures
+  (three of them used to answer `events` with a bare `+OK`; the operator
+  fake spoke CRLF without `Content-Type: command/reply`).
+  Captured facts the stubs had wrong: the api body counts a trailing LF
+  in `Content-Length` and a blank line follows; `uuid_record` answers
+  `+OK Success` and needs a channel with media (a loopback leg answers
+  `-ERR Cannot record session!`); every API verb needs the `api ` prefix.
+- **Stub provenance is gated**: every `Stub*` / `_Fake*` test peer class
+  and every `tests/*_stub.py` module carries a `Capture:` docstring line
+  (a fixture, or an honest "no wire capture" plus its source document).
+  `scripts/markers_check.py` gained the stub-provenance arm (self-tested
+  with negative arms); a stub without the line fails the flake check.
+- **New VM suite `checks.telephony-noreg-gateway-splice`**: a gateway
+  keyed `telnyx-main` (default `name` field left at `itsp`) on
+  `passwordFile`; asserts the store copy carries
+  `@TELEPHONY_GW_TELNYX_MAIN_PASSWORD@`, no `@TELEPHONY_` survives the
+  runtime splice under `/var/lib/freeswitch/conf`, and the scripted ITSP
+  accepts the digest. Local run 2026-12-03: green. Bite proven by eval:
+  with `gatewaysForFs` reverted to the `name`-field token the rendered
+  password reads `@TELEPHONY_GW_ITSP_PASSWORD@`, the exact string the
+  suite's store grep rejects.
+- **`services.telephony.operator.port`** (issue #7): the option drives the
+  unit's `--port`, the nginx upstreams and `phone_api_url`. Default-host
+  toplevel drvPaths byte-identical before/after (`pbx`, `pbx-prod`). The
+  `telephony-eval` arm added with it was red on three pushes (wrong
+  needles: `18171` contains `8071`, and the settings URL carries no
+  trailing slash); healed, `checks.telephony-eval` green locally.
+
 ### Changed (2026-12-02 — the three service splits: voice agent, text agent, messaging bridge)
 
 - **`modules/telephony/voice-agent.py` is six files** (1,331 to 584

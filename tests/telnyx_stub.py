@@ -43,6 +43,7 @@ class StubHandler(BaseHTTPRequestHandler):
     Capture: no wire capture (keyed cloud API) — answer shapes transcribed from the
     Telnyx API reference, docs/providers/telnyx.md; the real webhook SIGNATURE wire is
     pinned by tests/sign_webhook.py and the 40008 window shape by docs/providers/telnyx.md."""
+
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format, *a):
