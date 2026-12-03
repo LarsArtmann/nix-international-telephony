@@ -23,6 +23,8 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
+from tests.esl_capture import AUTH
+
 API_PATH = Path(__file__).resolve().parents[1] / "packages" / "telephony-operator" / "api.py"
 
 spec = importlib.util.spec_from_file_location("telephony_operator_api_hardened", API_PATH)
@@ -38,13 +40,24 @@ sim_spec.loader.exec_module(dialplan_sim)
 
 
 class _FakeFreeSwitchHandler(socketserver.StreamRequestHandler):
-    """Speaks the inbound ESL protocol just enough for EslClient."""
+    """Speaks the inbound ESL protocol just enough for EslClient.
+
+    Capture: tests/fixtures/esl-auth-exchange.json — FreeSWITCH 1.11.1
+    event socket on a dev-box loopback, 2026-12-03 (raw TCP client,
+    verbatim bytes). Greeting, the auth answer and the api/response frame
+    replay it (LF line endings, Content-Type first); reply bodies and
+    the deliberately malformed frames are scripted failure arms.
+    """
 
     def _send_block(self, headers, body=b""):
-        payload = "".join(f"{name}: {value}\r\n" for name, value in headers.items()) + "\r\n"
+        payload = "".join(f"{name}: {value}\n" for name, value in headers.items()) + "\n"
         self.wfile.write(payload.encode())
         if body:
             self.wfile.write(body)
+        self.wfile.flush()
+
+    def _api_response(self, body):
+        self.wfile.write(AUTH.api_response(body))
         self.wfile.flush()
 
     def _read_block(self):
@@ -64,13 +77,14 @@ class _FakeFreeSwitchHandler(socketserver.StreamRequestHandler):
 
     def handle(self):
         state = self.server.state
-        self._send_block({"Content-Type": "auth/request"})
+        self.wfile.write(AUTH.greeting.encode())
+        self.wfile.flush()
         request = self._read_block()
         auth_line = request.get("command", "")
         if not auth_line.startswith("auth ") or auth_line[5:] != state.password:
-            self._send_block({"Reply-Text": "-ERR invalid password"})
+            self.wfile.write(AUTH.command_reply("-ERR invalid password"))
             return
-        self._send_block({"Reply-Text": "+OK accepted"})
+        self.wfile.write(AUTH.command_reply(AUTH.reply_text("auth ClueCon")))
         while True:
             request = self._read_block()
             if not request:
@@ -97,9 +111,11 @@ class _FakeFreeSwitchHandler(socketserver.StreamRequestHandler):
                 body = b"-USAGE <uuid>\n"
             elif command.startswith("boom"):
                 body = b"-ERR command refused\n"
+            elif command == "sofia status gateway nope":
+                body = AUTH.frame(command)
             else:
                 body = f"output of {command}\n".encode()
-            self._send_block({"Content-Type": "api/response", "Content-Length": str(len(body))}, body)
+            self._api_response(body)
 
 
 class _FakeFreeSwitch(socketserver.ThreadingTCPServer):
