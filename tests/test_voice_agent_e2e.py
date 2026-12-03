@@ -38,6 +38,7 @@ import unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from tests.esl_capture import AUTH, RECORD
 from tests.test_voice_agent import WAV_BYTES, voice_agent, wav_file, write_credential
 
 AGENT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/modules/telephony/voice-agent.py"
@@ -148,7 +149,13 @@ class EslHarness(threading.Thread):
     no further bytes, so the agent's energy VAD closes the turn). An
     optional record gate holds the first turn OPEN — a writer thread
     keeps appending loud samples until the gate is released — which
-    makes DTMF/hangup/health timing deterministic."""
+    makes DTMF/hangup/health timing deterministic.
+
+    Capture: tests/fixtures/esl-auth-exchange.json (greeting, auth and
+    events replies) and tests/fixtures/esl-uuid-record-exchange.json (the
+    `api uuid_record ... start|stop` media-bug replies) — FreeSWITCH
+    1.11.1 event socket on a dev-box loopback, 2026-12-03, raw TCP
+    client, verbatim bytes. Only the recorded WAV is synthetic."""
 
     def __init__(self, record_bytes=8192):
         super().__init__(daemon=True)
@@ -175,11 +182,15 @@ class EslHarness(threading.Thread):
                 self._conn.sendall(payload)
 
     def _reply_command(self, text):
-        self._send(f"Content-Type: command/reply\nReply-Text: {text}\n\n".encode())
+        self._send(RECORD.command_reply(text))
 
     def _reply_api(self, text):
         body = ("+OK " + text).encode()
-        self._send(f"Content-Type: api/response\nContent-Length: {len(body)}\n\n".encode() + body)
+        self._send(AUTH.api_response(body))
+
+    def _reply_uuid_record(self, text):
+        parts = text.split()
+        self._send(RECORD.frame(f"api uuid_record <UUID> {parts[2]} <REC-PATH>", uuid=parts[1], rec_path=parts[3]))
 
     def send_event(self, fields):
         body = "".join(f"{key}: {value}\n" for key, value in fields.items()).encode()
@@ -247,24 +258,26 @@ class EslHarness(threading.Thread):
             self._conn, _ = self.sock.accept()
         except OSError:
             return
-        self._send(b"Content-Type: auth/request\n\n")
+        self._send(AUTH.greeting.encode())
         self._read_command()  # auth
-        self._reply_command("+OK accepted")
+        self._reply_command(AUTH.reply_text("auth ClueCon"))
         while not self._stop.is_set():
             command = self._read_command()
             if command is None:
                 break
             if command.startswith("events "):
-                self._reply_command("+OK")
+                self._reply_command(AUTH.reply_text("events plain all"))
                 self.ready.set()
             elif command.startswith("auth "):
-                self._reply_command("+OK accepted")
+                self._reply_command(AUTH.reply_text("auth ClueCon"))
             elif command.startswith("api "):
                 text = command[4:].strip()
                 self.api_commands.append(text)
                 if text.startswith("uuid_record"):
                     self._handle_uuid_record(text)
-                self._reply_api(text)
+                    self._reply_uuid_record(text)
+                else:
+                    self._reply_api(text)
             elif command.startswith("sendmsg "):
                 self._handle_sendmsg(command)
 
