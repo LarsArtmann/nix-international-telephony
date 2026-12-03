@@ -1,0 +1,105 @@
+"""Replay helper for the captured FreeSWITCH event-socket exchanges.
+
+A test peer never invents a wire frame: it asks this module for the frame
+FreeSWITCH sent in a capture that lives under ``tests/fixtures/``. The
+frames keep the captured byte shape (LF line endings, header order, the
+verdict's home: the ``Reply-Text`` header for command/reply, the body for
+api/response), with ``<UUID>``, ``<REC-PATH>`` and ``<HOST>`` filled in per
+reply. A command the capture does not hold raises ``KeyError``, so a stub
+cannot quietly answer a command nobody has ever seen the real peer answer.
+"""
+
+import json
+from pathlib import Path
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+AUTH_CAPTURE = "esl-auth-exchange.json"
+RECORD_CAPTURE = "esl-uuid-record-exchange.json"
+
+PLACEHOLDERS = ("<UUID>", "<REC-PATH>", "<HOST>")
+
+
+def load(fixture):
+    """Return the parsed capture ``fixture`` (a file name under fixtures/)."""
+    with open(FIXTURES / fixture, encoding="utf-8") as handle:
+        capture = json.load(handle)
+    for key in ("capture", "date", "method"):
+        if not capture.get(key):
+            raise ValueError(f"{fixture}: capture provenance lacks {key!r}")
+    return capture
+
+
+def command_of(text):
+    """Normalize a peer-received ``text`` into the capture's command key."""
+    return " ".join(text.split()) if "\n" not in text else text.strip()
+
+
+class EslCapture:
+    """One capture: greeting plus the reply frames per captured command."""
+
+    def __init__(self, fixture):
+        self.fixture = fixture
+        capture = load(fixture)
+        self.provenance = f"{capture['capture']}, {capture['date']}"
+        self.greeting = capture.get("greeting")
+        self.replies = {exchange["command"]: exchange["replies"] for exchange in capture["exchanges"]}
+
+    def has(self, command):
+        return command_of(command) in self.replies
+
+    def frame(self, command, **values):
+        """Return the captured reply to ``command`` as bytes, placeholders filled."""
+        return self.render(self.replies[command_of(command)][0], **values)
+
+    def reply_text(self, command):
+        """Return the captured ``Reply-Text`` value for a command/reply."""
+        for line in self.replies[command_of(command)][0].split("\n"):
+            if line.startswith("Reply-Text: "):
+                return line[len("Reply-Text: ") :].strip()
+        raise ValueError(f"{self.fixture}: {command!r} answered with no Reply-Text header")
+
+    def api_response(self, body):
+        """Frame a dynamic API body on the captured api/response shape.
+
+        The header line order and line endings come from the captured
+        ``api nonsense_command`` answer; only ``Content-Length`` and the
+        body vary.
+        """
+        template = self.replies["api nonsense_command"][0]
+        head = template[: template.index("\n\n") + 2]
+        body = body.encode() if isinstance(body, str) else body
+        lines = []
+        for line in head.split("\n"):
+            if line.startswith("Content-Length: "):
+                line = f"Content-Length: {len(body)}"
+            lines.append(line)
+        return ("\n".join(lines) + body.decode("utf-8", "replace")).encode()
+
+    def command_reply(self, text):
+        """Frame a command/reply whose verdict differs from the capture
+        (the failure arms); the shape comes from the captured ``auth``."""
+        template = self.replies["auth ClueCon"][0]
+        lines = []
+        for line in template.split("\n"):
+            if line.startswith("Reply-Text: "):
+                line = f"Reply-Text: {text}"
+            lines.append(line)
+        return "\n".join(lines).encode()
+
+    def command(self, text):
+        """Return the request wire for ``text`` as captured."""
+        return (command_of(text) + "\n\n").encode()
+
+    @staticmethod
+    def render(wire, **values):
+        for placeholder in PLACEHOLDERS:
+            key = placeholder.strip("<>").replace("-", "_").lower()
+            if placeholder in wire:
+                if key not in values:
+                    raise KeyError(f"capture frame needs {key!r} for {placeholder}")
+                wire = wire.replace(placeholder, values[key])
+        return wire.encode()
+
+
+AUTH = EslCapture(AUTH_CAPTURE)
+RECORD = EslCapture(RECORD_CAPTURE)
