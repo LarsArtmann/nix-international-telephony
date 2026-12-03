@@ -62,8 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and its siblings like the unit does). A full `nix flake check
   --keep-going` at this tree: every check green except
   `telephony-eval`, red on the `operator.port` arm of the in-flight
-  operator-option work (the consumer check fails before and after this
-  change; not touched here). The CI run for the commit that carries
+  operator-option work (the arm compares strings of the operator unit,
+  the nginx vhosts and the webphone settings; none of the files this
+  change touches feeds those strings). The CI run for the commit that carries
   this block had not started at writing.
 
 ### Changed (2026-12-02 — CI: notify lane covers python-tests, `green` tag)
