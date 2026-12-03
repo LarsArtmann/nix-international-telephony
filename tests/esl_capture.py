@@ -48,8 +48,17 @@ class EslCapture:
         return command_of(command) in self.replies
 
     def frame(self, command, **values):
-        """Return the captured reply to ``command`` as bytes, placeholders filled."""
-        return self.render(self.replies[command_of(command)][0], **values)
+        """Return the captured reply to ``command`` as bytes, placeholders filled.
+
+        ``command`` may stop short of the captured command (the agent's
+        ``uuid_record <uuid> start <path>`` against a capture that also
+        carried a limit): the first captured command that starts with it
+        answers.
+        """
+        key = command_of(command)
+        if key not in self.replies:
+            key = next(candidate for candidate in self.replies if candidate.startswith(key))
+        return self.render(self.replies[key][0], **values)
 
     def reply_text(self, command):
         """Return the captured ``Reply-Text`` value for a command/reply."""
