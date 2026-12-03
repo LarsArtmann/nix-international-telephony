@@ -1,0 +1,50 @@
+{
+ "capture": "FreeSWITCH 1.11.1-release (nixpkgs, store path anr1zmihjmx5z0h6yh3cb2rb4h5s2ril-freeswitch-1.11.1) event socket, loopback 127.0.0.1:18021",
+ "date": "2026-12-03",
+ "method": "dev-box throwaway instance (freeswitch -conf <dir> -nc; modules: logfile, event_socket, sofia, dptools, commands, sndfile, tone_stream). One Python client on a raw TCP socket: commands sent verbatim, every byte the socket returned written out, LF line endings untouched. text/event-plain frames are removed; command/reply and api/response frames are verbatim, header order preserved. <UUID>, <REC-PATH> and <HOST> replace the live channel uuid, the recording path and the hostname.",
+ "greeting": "Content-Type: auth/request\n\n",
+ "exchanges": [
+  {
+   "command": "auth ClueCon",
+   "replies": [
+    "Content-Type: command/reply\nReply-Text: +OK accepted\n\n"
+   ]
+  },
+  {
+   "command": "events plain all",
+   "replies": [
+    "Content-Type: command/reply\nReply-Text: +OK event listener enabled plain\n\n"
+   ]
+  },
+  {
+   "command": "api status",
+   "replies": [
+    "Content-Type: api/response\nContent-Length: 336\n\nUP 0 years, 0 days, 0 hours, 1 minute, 53 seconds, 125 milliseconds, 139 microseconds\nFreeSWITCH (Version 1.11.1-release  64bit) is ready\n0 session(s) since startup\n0 session(s) - peak 0, last 5min 0 \n0 session(s) per Sec out of max 30, peak 0, last 5min 0 \n1000 session(s) max\nmin idle cpu 0.00/13.80\nCurrent Stack Size/Max 240K/8192K\n"
+   ]
+  },
+  {
+   "command": "api nonsense_command",
+   "replies": [
+    "Content-Type: api/response\nContent-Length: 41\n\n-ERR nonsense_command Command not found!\n"
+   ]
+  },
+  {
+   "command": "auth wrongpass",
+   "replies": [
+    "Content-Type: command/reply\nReply-Text: -ERR command not found\n\n"
+   ]
+  },
+  {
+   "command": "api sofia status",
+   "replies": [
+    "Content-Type: api/response\nContent-Length: 388\n\n                     Name\t   Type\t                                      Data\tState\n=================================================================================================\n                 internal\tprofile\t             sip:mod_sofia@127.0.0.1:15060\tRUNNING (2)\n=================================================================================================\n1 profile 0 aliases\n"
+   ]
+  },
+  {
+   "command": "api sofia status gateway nope",
+   "replies": [
+    "Content-Type: api/response\nContent-Length: 17\n\nInvalid Gateway!\n"
+   ]
+  }
+ ]
+}
