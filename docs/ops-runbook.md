@@ -182,6 +182,13 @@ unit IS the alert — the journal line names the sick component:
 - `gateway <name> is not REGED` — the ITSP registration is down
   (only gateways with `register = true`; disable the check while
   bringing a trunk up with `monitoring.requireGatewayReg = false`)
+- `telephony-health: webphone /healthz probe failed` — webphone itself
+  is not ready: its database or blob store, its event journal, or a
+  FAILED projection worker (webphone holds `/healthz` at 503 and names
+  the worker; check `journalctl -u webphone` for
+  `projection dead-lettered an event` and the boot-time depth warning).
+  A revoked CRM token also fails this probe (2026-12-03: the check
+  holds no memo for a failure, a success is remembered 10 s)
 
 Point your notifier at the unit: `OnFailure=` of `telephony-health.service`,
 a systemd unit monitor, or a journal shipper. Manual run:
