@@ -1964,7 +1964,7 @@ let
     if
       hasInfix "--port 18171" operatorPortExecStart
       && hasInfix "http://127.0.0.1:18171/api/" operatorPortNginx
-      && hasInfix "http://127.0.0.1:18171/" operatorPortSettings
+      && hasInfix "http://127.0.0.1:18171\"" operatorPortSettings
       && !(hasInfix ":8071" operatorPortNginx)
     then
       "PASS: operator.port drives the unit, the nginx upstreams and phone_api_url"
