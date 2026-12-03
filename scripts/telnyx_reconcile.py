@@ -402,9 +402,7 @@ def discover(client):
     # waba_id, coexistence_state, ...).
     if whatsapp_dids():
         whatsapp = client.get_list("/whatsapp/phone_numbers")
-        state.whatsapp_numbers = {
-            record.get("phone_number"): record for record in whatsapp
-        }
+        state.whatsapp_numbers = {record.get("phone_number"): record for record in whatsapp}
     # AI assistants / call-control applications / OVP whitelists are
     # optional desired-state families (gate discovery on presence so a
     # deployment that codifies none pays no extra API round-trips).

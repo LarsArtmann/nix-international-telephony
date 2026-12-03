@@ -64,38 +64,38 @@ Design, about this repo (all already in the issues):
 
 Ordered by payoff per effort. "Owner" marks steps I must not take.
 
-| # | Task | Issue | Effort | Who |
-|---|------|-------|--------|-----|
-| 1 | Set the `ALERT_WEBHOOK` repo secret | #2 | S | owner |
-| 2 | Add `python-tests` to `notify-failure` `needs` | #2 | S | either |
-| 3 | Fire drill: one deliberate red, one message, date into `docs/ci-posture.md` | #2 | S | owner |
-| 4 | Attribute the red run at `19ae416` (`gh run view <id> --json jobs`) | this report d) 3 | S | either |
-| 5 | Find out why commits after `19ae416` show no run | this report d) 4 | S | either |
-| 6 | Identify the service that should listen on `127.0.0.1:52625`; start or repair it | #4 | S | owner |
-| 7 | Confirm in the pma journal that `committed changes` lines return | #4 | S | either |
-| 8 | File the pma-side cause-on-fallback-line fix in the pma repo | #4 | S | either |
-| 9 | File the 2,827-file `argument list too long` defect in the pma repo | this report d) 2 | S | either |
-| 10 | Rule on the `green` tag (adopt or decline) | #3 | decision | owner |
-| 11 | Add the `green` job to `ci.yml` with `contents: write` | #3 | S | either |
-| 12 | Point pbx-artmann's `telephony.url` at `green`; drop the hand pin and nested override | #3 | S | either |
-| 13 | Add the runtime splice pin (gateway key `telnyx-main` + `passwordFile`) | #5 | S | either |
-| 14 | Capture a raw ESL auth exchange under `tests/fixtures/` | #5 | S | either |
-| 15 | Replay the ESL capture from both `StubEslServer`s and `_FakeFreeSwitch` | #5 | M | either |
-| 16 | Capture and replay the `uuid_record` exchange in the voice-agent E2E stub | #5 | M | either |
-| 17 | Provenance-line marker gate in `scripts/markers_check.py` | #5 | S | either |
-| 18 | Install the nix flake-update logging wrapper and self-test it | #6 | S | owner (home-manager) |
-| 19 | Read the wrapper log at the next lock move; record the executor | #6 | S | either |
-| 20 | `operator.port` option + `shared.nix` rewire | #7 | S | either |
-| 21 | Eval arm asserting `--port 18171` and the nginx upstreams | #7 | S | either |
-| 22 | Rule on the Python policy (A split, B port on rewrite, C port all) | #9 | decision | owner |
-| 23 | Port the drvPath baseline tool from pbx-artmann | #8 | S | either |
-| 24 | Split `flake.nix` into `flake/` files; diff every derivation | #8 | M | either |
-| 25 | Harvest issues 2 to 9 into `TODO_LIST.md` (one row each, or one pointer row) | this report b) 1 | S | either |
-| 26 | Add the dated `CHANGELOG.md` entry for the eight issues | this report b) 1 | S | either |
-| 27 | Explain the extra labels on issues 4, 5 and 9 | this report b) 3 | S | either |
-| 28 | Revisit the two `ThreadingHTTPServer` daemons without a suite-level concurrency test (not checked; verify first) | #9 | M | either |
-| 29 | Settle whether this repo wants `pbx-prod` kept as the public template in `FEATURES.md` wording | dropped idea | S | owner |
-| 30 | Run the docs battery after this report lands | this report b) 4 | S | either |
+| #  | Task                                                                                                             | Issue            | Effort   | Who                  |
+| -- | ---------------------------------------------------------------------------------------------------------------- | ---------------- | -------- | -------------------- |
+| 1  | Set the `ALERT_WEBHOOK` repo secret                                                                              | #2               | S        | owner                |
+| 2  | Add `python-tests` to `notify-failure` `needs`                                                                   | #2               | S        | either               |
+| 3  | Fire drill: one deliberate red, one message, date into `docs/ci-posture.md`                                      | #2               | S        | owner                |
+| 4  | Attribute the red run at `19ae416` (`gh run view <id> --json jobs`)                                              | this report d) 3 | S        | either               |
+| 5  | Find out why commits after `19ae416` show no run                                                                 | this report d) 4 | S        | either               |
+| 6  | Identify the service that should listen on `127.0.0.1:52625`; start or repair it                                 | #4               | S        | owner                |
+| 7  | Confirm in the pma journal that `committed changes` lines return                                                 | #4               | S        | either               |
+| 8  | File the pma-side cause-on-fallback-line fix in the pma repo                                                     | #4               | S        | either               |
+| 9  | File the 2,827-file `argument list too long` defect in the pma repo                                              | this report d) 2 | S        | either               |
+| 10 | Rule on the `green` tag (adopt or decline)                                                                       | #3               | decision | owner                |
+| 11 | Add the `green` job to `ci.yml` with `contents: write`                                                           | #3               | S        | either               |
+| 12 | Point pbx-artmann's `telephony.url` at `green`; drop the hand pin and nested override                            | #3               | S        | either               |
+| 13 | Add the runtime splice pin (gateway key `telnyx-main` + `passwordFile`)                                          | #5               | S        | either               |
+| 14 | Capture a raw ESL auth exchange under `tests/fixtures/`                                                          | #5               | S        | either               |
+| 15 | Replay the ESL capture from both `StubEslServer`s and `_FakeFreeSwitch`                                          | #5               | M        | either               |
+| 16 | Capture and replay the `uuid_record` exchange in the voice-agent E2E stub                                        | #5               | M        | either               |
+| 17 | Provenance-line marker gate in `scripts/markers_check.py`                                                        | #5               | S        | either               |
+| 18 | Install the nix flake-update logging wrapper and self-test it                                                    | #6               | S        | owner (home-manager) |
+| 19 | Read the wrapper log at the next lock move; record the executor                                                  | #6               | S        | either               |
+| 20 | `operator.port` option + `shared.nix` rewire                                                                     | #7               | S        | either               |
+| 21 | Eval arm asserting `--port 18171` and the nginx upstreams                                                        | #7               | S        | either               |
+| 22 | Rule on the Python policy (A split, B port on rewrite, C port all)                                               | #9               | decision | owner                |
+| 23 | Port the drvPath baseline tool from pbx-artmann                                                                  | #8               | S        | either               |
+| 24 | Split `flake.nix` into `flake/` files; diff every derivation                                                     | #8               | M        | either               |
+| 25 | Harvest issues 2 to 9 into `TODO_LIST.md` (one row each, or one pointer row)                                     | this report b) 1 | S        | either               |
+| 26 | Add the dated `CHANGELOG.md` entry for the eight issues                                                          | this report b) 1 | S        | either               |
+| 27 | Explain the extra labels on issues 4, 5 and 9                                                                    | this report b) 3 | S        | either               |
+| 28 | Revisit the two `ThreadingHTTPServer` daemons without a suite-level concurrency test (not checked; verify first) | #9               | M        | either               |
+| 29 | Settle whether this repo wants `pbx-prod` kept as the public template in `FEATURES.md` wording                   | dropped idea     | S        | owner                |
+| 30 | Run the docs battery after this report lands                                                                     | this report b) 4 | S        | either               |
 
 Items 28 and 29 are brainstorm entries, not commitments; 25 to 27 and 30 are the bookkeeping this session left open.
 

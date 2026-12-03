@@ -52,9 +52,7 @@ CREDENTIAL_CONNECTION_ID = "3037275614705878285"
 class FakeTelnyx:
     """Scripted API responses + a log of every mutation attempt."""
 
-    def __init__(
-        self, connections, fqdns, number, profiles, whatsapp=None, fail_paths=None, numbers=None
-    ):
+    def __init__(self, connections, fqdns, number, profiles, whatsapp=None, fail_paths=None, numbers=None):
         self.fail_paths = fail_paths or {}
         self.log = []
         self.store = {
@@ -289,9 +287,7 @@ class ReconcilerTests(unittest.TestCase):
                 dict(number_record(), phone_number="+15550100001"),
             ],
         )
-        _, steps = self.whatsapp_test(
-            fake, ["+15550100001", unready, "+15550100003"]
-        )
+        _, steps = self.whatsapp_test(fake, ["+15550100001", unready, "+15550100003"])
         verify = self.verify_steps(steps)
         self.assertEqual([s.verb for s in verify], ["VERIFY whatsapp", "VERIFY whatsapp"])
         self.assertEqual([("NOT enabled" in s.detail) for s in verify], [True, False])

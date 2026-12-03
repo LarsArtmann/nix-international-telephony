@@ -16,8 +16,8 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 capture <out.json> | $0 diff <before.json> <after.json>" >&2
-  exit 2
+	echo "usage: $0 capture <out.json> | $0 diff <before.json> <after.json>" >&2
+	exit 2
 }
 
 [ $# -ge 2 ] || usage
@@ -27,11 +27,11 @@ file=$2
 SYSTEMS=(x86_64-linux aarch64-linux)
 
 capture() {
-  local out=$1
-  local scratch="${out}.parts.d"
-  mkdir -p "$scratch"
+	local out=$1
+	local scratch="${out}.parts.d"
+	mkdir -p "$scratch"
 
-  python3 - "$out" "$scratch" "${SYSTEMS[@]}" <<'PYEOF'
+	python3 - "$out" "$scratch" "${SYSTEMS[@]}" <<'PYEOF'
 import json
 import pathlib
 import subprocess
@@ -100,9 +100,9 @@ PYEOF
 }
 
 compare() {
-  local before=$1
-  local after=$2
-  python3 - "$before" "$after" <<'PYEOF'
+	local before=$1
+	local after=$2
+	python3 - "$before" "$after" <<'PYEOF'
 import json
 import sys
 
@@ -141,13 +141,13 @@ PYEOF
 }
 
 case "$cmd" in
-  capture)
-    [ $# -eq 2 ] || usage
-    capture "$file"
-    ;;
-  diff)
-    [ $# -eq 3 ] || usage
-    compare "$file" "$3"
-    ;;
-  *) usage ;;
+capture)
+	[ $# -eq 2 ] || usage
+	capture "$file"
+	;;
+diff)
+	[ $# -eq 3 ] || usage
+	compare "$file" "$3"
+	;;
+*) usage ;;
 esac

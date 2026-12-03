@@ -6,21 +6,21 @@
 
 ## a) Fully done
 
-| Item | Verdict | Tier |
-| --- | --- | --- |
-| CI verdict for the sweep commit `15abce8`: run `46927803442`, four jobs green (flake check, marker arms, stdlib suites, aarch64 boot), browser E2E skipped by design; CHANGELOG sweep section appended | done | CI |
-| Push question dissolved: the daemon had already pushed the sibling's flake-split commits and the 18:15 report (0 ahead after fetch) | done | — |
-| `telephony-passkey` at webphone `e5b9ea163773` | RC=0, 105 s | LOCAL |
-| T12 `voice-agent.py` split: entry 1,331 → 584 lines + `voice_agent_{config,audio,gemini,esl,turns}.py`; `agent.nix` runs the entry from one store dir (`agentLib`) | done | LOCAL + VM |
-| T13 `text-agent.py` split: entry 2,320 → 615 lines + nine `text_agent_*.py` siblings (`config, state, reader, gemini, outbound, lens, esl, briefing, review`); `textagent.nix` (`textAgentLib`) | done | LOCAL + VM |
-| T14 `telnyx-webhooks.py` split: entry 2,183 → 1,690 lines + `telnyx_bridge_{tables,trust,payload}.py`; `messaging.nix` (`bridgeLib`); `tests/messaging-signature.nix` copies the four files to `/etc` for the signer | done | LOCAL + VM |
-| Proof script landed: `scripts/split_equality.py` (per-statement AST equality + entry surface + suite-reach arms; control run without siblings fails as it must) | done | LOCAL |
-| AST proof: voice agent 27/27 statements (22 moved), text agent 56/56 (51 moved), bridge 156/156 (74 moved); every `module.X` the suites name still resolves (17, 21, 66) | pass | LOCAL |
-| stdlib: `test_voice_agent`+`_e2e` 87, `test_text_agent` 107, `test_telnyx_bridge` 203, full discovery 652 | green | LOCAL |
-| VM suites at the split: `telephony-agent`, `telephony-textagent`, `telephony-messaging`, `telephony-messaging-signature` | green | LOCAL |
-| `nix fmt`, `nix flake check --no-build`, `doc-counts`, `docs-drift`, `markers-check` (127 files, 0 findings) | green | LOCAL |
-| CHANGELOG section "the three service splits", TODO_LIST splits row rewritten, AGENTS.md split-pattern note (patch-scope rule) | done | — |
-| Pushed `74ac65d..7d3fdc7` | done | — |
+| Item                                                                                                                                                                                                                 | Verdict     | Tier       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------- |
+| CI verdict for the sweep commit `15abce8`: run `46927803442`, four jobs green (flake check, marker arms, stdlib suites, aarch64 boot), browser E2E skipped by design; CHANGELOG sweep section appended               | done        | CI         |
+| Push question dissolved: the daemon had already pushed the sibling's flake-split commits and the 18:15 report (0 ahead after fetch)                                                                                  | done        | —          |
+| `telephony-passkey` at webphone `e5b9ea163773`                                                                                                                                                                       | RC=0, 105 s | LOCAL      |
+| T12 `voice-agent.py` split: entry 1,331 → 584 lines + `voice_agent_{config,audio,gemini,esl,turns}.py`; `agent.nix` runs the entry from one store dir (`agentLib`)                                                   | done        | LOCAL + VM |
+| T13 `text-agent.py` split: entry 2,320 → 615 lines + nine `text_agent_*.py` siblings (`config, state, reader, gemini, outbound, lens, esl, briefing, review`); `textagent.nix` (`textAgentLib`)                      | done        | LOCAL + VM |
+| T14 `telnyx-webhooks.py` split: entry 2,183 → 1,690 lines + `telnyx_bridge_{tables,trust,payload}.py`; `messaging.nix` (`bridgeLib`); `tests/messaging-signature.nix` copies the four files to `/etc` for the signer | done        | LOCAL + VM |
+| Proof script landed: `scripts/split_equality.py` (per-statement AST equality + entry surface + suite-reach arms; control run without siblings fails as it must)                                                      | done        | LOCAL      |
+| AST proof: voice agent 27/27 statements (22 moved), text agent 56/56 (51 moved), bridge 156/156 (74 moved); every `module.X` the suites name still resolves (17, 21, 66)                                             | pass        | LOCAL      |
+| stdlib: `test_voice_agent`+`_e2e` 87, `test_text_agent` 107, `test_telnyx_bridge` 203, full discovery 652                                                                                                            | green       | LOCAL      |
+| VM suites at the split: `telephony-agent`, `telephony-textagent`, `telephony-messaging`, `telephony-messaging-signature`                                                                                             | green       | LOCAL      |
+| `nix fmt`, `nix flake check --no-build`, `doc-counts`, `docs-drift`, `markers-check` (127 files, 0 findings)                                                                                                         | green       | LOCAL      |
+| CHANGELOG section "the three service splits", TODO_LIST splits row rewritten, AGENTS.md split-pattern note (patch-scope rule)                                                                                        | done        | —          |
+| Pushed `74ac65d..7d3fdc7`                                                                                                                                                                                            | done        | —          |
 
 ## b) Partially done
 
