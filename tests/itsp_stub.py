@@ -15,7 +15,10 @@ Log contract (one marker per event, append-only):
   DIGEST-INVITE <call-id>      retry carried Proxy-Authorization
   username="<user>"            the digest username (full header kept)
   ACK <call-id> / BYE <call-id> / UNEXPECTED-REGISTER <call-id>
-"""
+
+Capture: SIP digest challenge per RFC 3261 §22 / RFC 7616 (Proxy-Authenticate 407,
+    qop, fresh nonce); exercised against real FreeSWITCH sofia in the VM suites named
+    in this docstring — no static capture, the peer is live on both ends."""
 
 import socket
 import sys

@@ -28,6 +28,12 @@
    ]
   },
   {
+   "command": "api uuid_transfer <UUID> 1001 XML default",
+   "replies": [
+    "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+   ]
+  },
+  {
    "command": "api uuid_broadcast <UUID> tone_stream://L=1;%(440,440,440) aleg",
    "replies": [
     "Content-Type: api/response\nContent-Length: 17\n\n+OK Message sent\n"
@@ -40,16 +46,11 @@
    ]
   },
   {
-   "command": "api uuid_transfer <UUID> 1001 XML default",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
-   ]
-  },
-  {
    "command": "api uuid_kill <UUID> normal_clearing",
    "replies": [
     "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
    ]
   }
- ]
+ ],
+ "greeting": "Content-Type: auth/request\n\n"
 }

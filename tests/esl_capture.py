@@ -57,8 +57,27 @@ class EslCapture:
         """
         key = command_of(command)
         if key not in self.replies:
-            key = next(candidate for candidate in self.replies if candidate.startswith(key))
-        return self.render(self.replies[key][0], **values)
+            matches = [candidate for candidate in self.replies if candidate.startswith(key)]
+            if not matches:
+                raise KeyError(f"{self.fixture} holds no capture of {command!r}")
+            key = matches[0]
+        return self.terminated(self.replies[key][0], **values)
+
+    @staticmethod
+    def terminated(wire, **values):
+        """Complete a captured frame for the wire: an api/response body of
+        Content-Length bytes is followed by the blank-line terminator
+        FreeSWITCH writes after it; a command/reply frame is complete."""
+        frame = EslCapture.render(wire, **values)
+        if wire.startswith("Content-Type: api/response"):
+            frame += b"\n\n"
+        return frame
+
+    def body(self, command):
+        """Return the captured api/response BODY (no framing) for ``command``."""
+        key = command_of(command)
+        wire = self.replies[key if key in self.replies else "api " + key][0]
+        return wire[wire.index("\n\n") + 2 :]
 
     def reply_text_for(self, received):
         """Return the captured verdict for a received auth/events line.
@@ -93,7 +112,7 @@ class EslCapture:
             if line.startswith("Content-Length: "):
                 line = f"Content-Length: {len(body)}"
             lines.append(line)
-        return ("\n".join(lines) + body.decode("utf-8", "replace")).encode()
+        return ("\n".join(lines) + body.decode("utf-8", "replace")).encode() + b"\n\n"
 
     def command_reply(self, text):
         """Frame a command/reply whose verdict differs from the capture

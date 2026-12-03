@@ -9,7 +9,10 @@ suite can assert WHAT was asked.
 
 Run standalone: python3 textagent_gemini_stub.py [port] (default 8444,
 loopback only).
-"""
+
+Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
+    envelopes are transcribed from the Interactions API docs and OpenAPI spec,
+    request shapes verified against ai.google.dev primary docs 2026-11-14."""
 
 import argparse
 import json

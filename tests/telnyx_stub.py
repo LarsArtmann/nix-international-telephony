@@ -18,7 +18,10 @@ did. Run on loopback only — it is a test double, never a production
 surface:
 
     python3 /etc/telnyx_stub.py --port 4545 --log /tmp/telnyx-stub.jsonl
-"""
+
+Capture: no wire capture (keyed cloud API) — answer shapes transcribed from the
+    Telnyx API reference, docs/providers/telnyx.md; the real webhook SIGNATURE wire is
+    pinned by tests/sign_webhook.py and the 40008 window shape by docs/providers/telnyx.md."""
 
 import argparse
 import json
@@ -35,6 +38,11 @@ counter = [0]
 
 
 class StubHandler(BaseHTTPRequestHandler):
+    """Loopback stand-in.
+
+    Capture: no wire capture (keyed cloud API) — answer shapes transcribed from the
+    Telnyx API reference, docs/providers/telnyx.md; the real webhook SIGNATURE wire is
+    pinned by tests/sign_webhook.py and the 40008 window shape by docs/providers/telnyx.md."""
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format, *a):

@@ -55,7 +55,11 @@ class FakeGeminiHttp(threading.Thread):
     distinguishes the three calls: a response_format means text-to-speech
     (reply with audio), an audio input block means transcription (reply
     with the caller's words), anything else is the chat turn (reply with
-    the scripted answer, which may carry an [ACTION: ...] directive)."""
+    the scripted answer, which may carry an [ACTION: ...] directive).
+
+    Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
+    envelopes are transcribed from the Interactions API docs and OpenAPI spec,
+    request shapes verified against ai.google.dev primary docs 2026-11-14."""
 
     def __init__(
         self,

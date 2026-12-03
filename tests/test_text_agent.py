@@ -38,7 +38,11 @@ spec.loader.exec_module(text_agent)
 
 
 class FakeGemini:
-    """Scripted draft/translate stand-in for autopilot tests."""
+    """Scripted draft/translate stand-in for autopilot tests."
+
+    Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
+    envelopes are transcribed from the Interactions API docs and OpenAPI spec,
+    request shapes verified against ai.google.dev primary docs 2026-11-14."""
 
     def __init__(self, drafts=None, translations=None):
         self.drafts = list(drafts or [])
@@ -62,7 +66,10 @@ class FakeGemini:
 
 
 class StubBridge:
-    """Loopback /gateway/message stand-in with bearer auth."""
+    """Loopback /gateway/message stand-in with bearer auth."
+
+    Capture: none — the messaging bridge's POST /gateway/message answer is this
+    repo's own contract (modules/telephony/telnyx-webhooks.py), pinned by tests/test_telnyx_bridge.py."""
 
     def __init__(self, reply_status=200, reply_body=None, expect_secret="gw-secret"):
         self.requests = []
@@ -127,7 +134,11 @@ def make_config(tmpdir, **overrides):
 
 
 class StubGeminiServer:
-    """Loopback Interactions-API stand-in: one scripted text reply."""
+    """Loopback Interactions-API stand-in: one scripted text reply.
+
+    Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
+    envelopes are transcribed from the Interactions API docs and OpenAPI spec,
+    request shapes verified against ai.google.dev primary docs 2026-11-14."""
 
     def __init__(self, reply, failing_models=None):
         outer = self

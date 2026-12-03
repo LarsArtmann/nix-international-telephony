@@ -40,6 +40,11 @@ WEBPHONE_SECRET = "test-webhook-secret-0123456789"
 
 
 class StubWebphoneHandler(BaseHTTPRequestHandler):
+    """Loopback stand-in.
+
+    Capture: tests/ring-wire-contract.json — the ringhook field-for-field wire
+    contract lock (webphone /hooks/ring, 2026-11-14); the 202 is webphone's inert
+    answer observed in tests/ringhook.nix."""
     protocol_version = "HTTP/1.1"
     seen: ClassVar[list] = []
     status: ClassVar[int] = 202  # webphone's inert 202 posture

@@ -50,7 +50,11 @@ CREDENTIAL_CONNECTION_ID = "3037275614705878285"
 
 
 class FakeTelnyx:
-    """Scripted API responses + a log of every mutation attempt."""
+    """Scripted API responses + a log of every mutation attempt.
+
+    Capture: no wire capture (keyed cloud API) — answer shapes transcribed from the
+    Telnyx API reference, docs/providers/telnyx.md; the real webhook SIGNATURE wire is
+    pinned by tests/sign_webhook.py and the 40008 window shape by docs/providers/telnyx.md."""
 
     def __init__(self, connections, fqdns, number, profiles, whatsapp=None, fail_paths=None, numbers=None):
         self.fail_paths = fail_paths or {}

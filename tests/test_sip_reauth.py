@@ -20,7 +20,10 @@ from tests.sip import SipConnection, SipError, call
 
 
 class FakeSocket:
-    """Scripted duplex socket: recv returns the queued frames in order."""
+    """Scripted duplex socket: recv returns the queued frames in order.
+
+    Capture: none — a scripted duplex socket returning queued SIP frames, not a
+    peer implementation; the frames it plays come from tests/sip.py's digest answers."""
 
     def __init__(self, frames: list[bytes]):
         self.frames = list(frames)

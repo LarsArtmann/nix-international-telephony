@@ -58,6 +58,7 @@ count decreases), 2 = usage/self-test failure.
 from __future__ import annotations
 
 import argparse
+import ast
 import re
 import subprocess
 import sys
@@ -421,6 +422,38 @@ def _git(repo: Path, *args: str) -> str:
     return probe.stdout
 
 
+# Stub-provenance arm: a test peer written from what the code EXPECTS the
+# real peer to send is how three features shipped dead behind green checks
+# (issue #5). Every stub/fake peer class and every ``tests/*_stub.py``
+# module must carry a ``Capture:`` docstring line naming where its wire
+# shape comes from (a capture under tests/fixtures/, or an honest
+# "no wire capture" with the document it was transcribed from).
+STUB_CLASS_RE = re.compile(r"Stub|Fake")
+STUB_PEER_EXTRA_NAMES = frozenset({"EslHarness", "ReacceptingEslPeer"})
+CAPTURE_LINE_RE = re.compile(r"^\s*Capture:\s*\S", re.M)
+STUB_MODULE_RE = re.compile(r"_stub\.py$")
+
+
+def stub_provenance_findings(tests_dir: Path) -> list[str]:
+    """Return one finding line per stub peer lacking a ``Capture:`` line."""
+    findings: list[str] = []
+    for path in sorted(tests_dir.glob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (SyntaxError, OSError) as error:
+            findings.append(f"{path}: stub-provenance arm: unparsable: {error}")
+            continue
+        if STUB_MODULE_RE.search(path.name) and not CAPTURE_LINE_RE.search(ast.get_docstring(tree) or ""):
+            findings.append(f"{path}: stub module without a Capture: provenance docstring line")
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            is_peer = bool(STUB_CLASS_RE.search(node.name)) or node.name in STUB_PEER_EXTRA_NAMES
+            if is_peer and not CAPTURE_LINE_RE.search(ast.get_docstring(node) or ""):
+                findings.append(f"{path}:{node.lineno}: stub peer {node.name} without a Capture: provenance docstring line")
+    return findings
+
+
 def self_test() -> int:
     """Positive and negative arms: the checker must fire on planted
     misses and stay silent on every accepted house style."""
@@ -706,6 +739,38 @@ def self_test() -> int:
             _, items3, archived_index3 = history_marker_stats(repo2, "archived/snapshot.md", sections)
             assert item_monotonicity_findings(items3[archived_index3:]) == [], "repaired post-archive strip flagged"
 
+    # Stub-provenance arm: a peer without the Capture: line is a finding,
+    # a peer with it (and non-peer classes) is not, and stub MODULES are
+    # held to the same line.
+    with tempfile.TemporaryDirectory() as stub_dir:
+        stub_tests = Path(stub_dir) / "tests"
+        stub_tests.mkdir()
+        (stub_tests / "test_x.py").write_text(
+            "class RealThing:\n    pass\n\n\nclass StubEsl:\n    def x(self):\n        return 1\n",
+            encoding="utf-8",
+        )
+        findings = stub_provenance_findings(stub_tests)
+        assert len(findings) == 1 and "StubEsl" in findings[0], findings
+        (stub_tests / "test_x.py").write_text(
+            'class RealThing:\n    """no line needed"""\n\n\n'
+            'class StubEsl:\n    """Peer.\n\n    Capture: tests/fixtures/x.json — peer, date, how."""\n\n\n'
+            "class EslHarness:\n    pass\n",
+            encoding="utf-8",
+        )
+        findings = stub_provenance_findings(stub_tests)
+        assert findings == [f"{stub_tests / 'test_x.py'}:11: stub peer EslHarness without a Capture: provenance docstring line"], findings
+        (stub_tests / "peer_stub.py").write_text("\"\"\"A stub.\"\"\n", encoding="utf-8")
+        findings = stub_provenance_findings(stub_tests)
+        assert len(findings) == 2 and any("peer_stub.py" in line for line in findings), findings
+        (stub_tests / "peer_stub.py").write_text(
+            '"""A stub.\n\nCapture: none — transcribed from RFC 3261."""\n', encoding="utf-8"
+        )
+        (stub_tests / "test_x.py").write_text(
+            'class EslHarness:\n    """Peer.\n\n    Capture: tests/fixtures/x.json — peer, date, how."""\n', encoding="utf-8"
+        )
+        final = stub_provenance_findings(stub_tests)
+        assert final == [], f"clean tree flagged: {final}"
+
     print("self-test: ok")
     return 0
 
@@ -717,6 +782,9 @@ def main(argv: list[str] | None = None) -> int:
             "Exit status: 0 = every scoped item marked and no unrepaired "
             "verdict loss (file-level or per-item); 1 = findings (unmarked "
             "items and/or marker-count decreases); 2 = usage/self-test "
+            "failure."
+            "1 = findings (unmarked items, marker-count decreases, a test "
+            "stub without a Capture: provenance line); 2 = usage/self-test "
             "failure."
         ),
     )
@@ -799,6 +867,9 @@ def main(argv: list[str] | None = None) -> int:
     if mono_skipped:
         print(f"monotonicity arm: skipped ({mono_skipped})")
     total += missing
+    for finding in stub_provenance_findings(REPO_ROOT / "tests"):
+        print(finding)
+        total += 1
     print(f"{len(files)} files checked, {total} finding(s)")
     return 1 if total else 0
 

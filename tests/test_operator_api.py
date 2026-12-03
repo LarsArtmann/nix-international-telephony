@@ -112,13 +112,16 @@ class _FakeFreeSwitchHandler(socketserver.StreamRequestHandler):
             elif command.startswith("boom"):
                 body = b"-ERR command refused\n"
             elif command == "sofia status gateway nope":
-                body = AUTH.frame(command)
+                body = AUTH.body(command)
             else:
                 body = f"output of {command}\n".encode()
             self._api_response(body)
 
 
 class _FakeFreeSwitch(socketserver.ThreadingTCPServer):
+    """Loopback stand-in.
+
+    Capture: see _FakeFreeSwitchHandler (tests/fixtures/esl-auth-exchange.json)."""
     allow_reuse_address = True
 
     def __init__(self, password):

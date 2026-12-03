@@ -12,7 +12,10 @@ identical response envelopes to the sibling E2E stub
                                        call terminates deterministically
 
 Run standalone: python3 gemini_stub.py [port]  (default 8443, loopback).
-"""
+
+Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
+    envelopes are transcribed from the Interactions API docs and OpenAPI spec,
+    request shapes verified against ai.google.dev primary docs 2026-11-14."""
 
 import base64
 import json

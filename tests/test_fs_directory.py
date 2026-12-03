@@ -42,7 +42,11 @@ def basic_header(username, password):
 
 
 class _StubHandler(BaseHTTPRequestHandler):
-    """Webphone stand-in: self.server.mode picks the answer shape."""
+    """Webphone stand-in: self.server.mode picks the answer shape.
+
+    Capture: webphone's GET /internal/directory/<ext> JSON shape — transcribed from
+    the webphone repo's internal directory handler (its AGENTS.md DOM/API contract),
+    cross-checked by tests/fs-directory.nix; no wire capture."""
 
     server_version = "webphone-stub/1.0"
 

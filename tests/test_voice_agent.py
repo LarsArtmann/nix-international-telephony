@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from tests.esl_capture import AUTH, RECORD
+from tests.esl_capture import AUTH
 
 AGENT_PATH = Path(__file__).resolve().parents[1] / "modules" / "telephony" / "voice-agent.py"
 
@@ -43,7 +43,11 @@ def wav_file(content, sample_rate=8000, audio_format=1, bits=16):
 
 
 class FakeGemini:
-    """Scripted stand-in for GeminiClient inside Agent-loop tests."""
+    """Scripted stand-in for GeminiClient inside Agent-loop tests.
+
+    Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
+    envelopes are transcribed from the Interactions API docs and OpenAPI spec,
+    request shapes verified against ai.google.dev primary docs 2026-11-14."""
 
     def __init__(self, replies=None):
         self.replies = list(replies or [])
@@ -71,7 +75,11 @@ class StubEsl:
     record_bytes=0 only a header lands: a silent turn. With `hold_open`
     (a threading.Event) loud bytes keep arriving until the event is
     set, which holds the turn open exactly like a caller who never
-    stops talking."""
+    stops talking."
+
+    Capture: tests/fixtures/esl-uuid-record-exchange.json — FreeSWITCH 1.11.1 event socket,
+    dev-box loopback, 2026-12-03: the real `api uuid_record <uuid> start <path>` answer is
+    `+OK Success` on a channel with media. Only the recorded WAV is synthetic."""
 
     def __init__(self, record_bytes=8192, hold_open=None):
         self.commands = []
@@ -689,7 +697,7 @@ class FakeEslServer(threading.Thread):
                     "Application: playback\nApplication-Data: /tmp/x.wav\n"
                 )
                 conn.sendall(
-                    RECORD.command_reply("+OK")
+                    AUTH.command_reply("+OK")
                     + f"Content-Type: text/event-plain\nContent-Length: {len(body)}\n\n".encode()
                     + body.encode()
                 )
