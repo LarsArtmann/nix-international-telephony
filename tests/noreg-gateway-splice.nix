@@ -17,7 +17,6 @@ let
 in
 {
   name = "telephony-noreg-gateway-splice";
-  name = "telephony-noreg-gateway";
 
   nodes.pbx =
     {
@@ -119,7 +118,7 @@ in
     confdir = pbx.succeed(
         "ls -d /nix/store/*telephony-freeswitch-config-d | head -1"
     ).strip()
-    pbx.succeed(f"grep -q '@TELEPHONY_GW_TELNYX-MAIN_PASSWORD@' {confdir}/sip_profiles/external.xml")
+    pbx.succeed(f"grep -q '@TELEPHONY_GW_TELNYX_MAIN_PASSWORD@' {confdir}/sip_profiles/external.xml")
     pbx.fail(f"grep -rq 'test-gw-splice' {confdir}")
     pbx.fail("grep -rq '@TELEPHONY_' /var/lib/freeswitch/conf/")
     pbx.succeed("grep -q 'test-gw-splice' /var/lib/freeswitch/conf/sip_profiles/external.xml")

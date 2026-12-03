@@ -99,7 +99,7 @@ nix run .#vm               # ephemeral demo VM (root autologin)
 nix build -L .#telephony-demo-wallclock   # extra-arg suites are PACKAGES, not checks (also the browser E2E: .#legacyPackages.x86_64-linux.telephony-browser); the pbx VM suite is the check named `telephony` (tests/pbx.nix)
 nix run .#initrd-audit -- --platform cloud <initrd-or-toplevel>  # driver gate
 gh run view <id> --json headSha,status,conclusion,event,jobs && gh run list -b main --limit 3  # airtight CI verdict: a canceled run is GitHub infra, not code (2026-09-26/29 reds were that). Infra-kill variants: "The operation was canceled" mid-eval AND step exit 143/SIGTERM (2026-09-30 ledger: 10 consecutive x86 kills, aarch64 green throughout, protocol capped at 3 reruns — beyond that it is an owner/support lane). RECLASSIFIED 2026-10-06: the Oct-1→5 22-run cancelled stretch was NOT infra — the cross-arch `--all-systems --no-build` step outgrew the 60-min job timeout (one nix process evaling ~140 derivations across both arches degrades from ~0.2s to ~7min/check; 63/70 checks done at the last kill); fixed by the per-system eval split + 120-min budget in ci.yml. A cancelled run now needs the job-log step timestamps read before calling it infra
-python3 scripts/markers_check.py          # per-item marker gate over archived snapshots + git-history verdict-count monotonicity arm (--self-test covers both); ALSO wired as checks.markers-check
+python3 scripts/markers_check.py          # per-item marker gate over archived snapshots + git-history verdict-count monotonicity arm + the stub-provenance arm (every Stub*/_Fake* test peer and tests/*_stub.py needs a `Capture:` docstring line, 2026-12-03) (--self-test covers all); ALSO wired as checks.markers-check
 python3 scripts/lock_guard.py             # tracked-input lock-move attribution gate (flake.lock webphone + pbx-lens revs must appear in CHANGELOG.md; --self-test seven arms, incl. per-input independence); ALSO wired as checks.lock-guard — a webphone/pbx-lens relock without a CHANGELOG rev mention fails CI
 python3 -m unittest discover -s tests -t .  # 669 stdlib tests (2026-12-03: +17 captured-ESL fixture, stub-replay and stub-provenance-gate specs; 2026-12-02: +5 Telnyx reconciler specs; 2026-12-01: +8 WhatsApp bridge specs; 2026-11-29: +15 recordings-view Range/containment and recording-link specs, 2026-11-28: +74 dialplan-sim, text-agent, reconciler, voice-agent lifecycle and operator-script specs, +71 operator API, OIDC session and directory bridge specs, +113 bridge rewrite specs; 2026-11-14: +1 ring wire-contract lock) — discovery is the SAME walk scripts/doc_counts.py counts, so the documented command can never run fewer suites than the gate counts (the explicit module list it replaced skipped 5 modules / 12 tests — test_oidc_session, test_operator_oidc, test_recordings_view, test_sip_reauth, test_text_agent — fixed 2026-11-10; count re-derived 2026-11-09 from the fax lane's 14 new specs, and `python3 scripts/doc_counts.py` and the wired `checks.doc-counts` gate re-derive — count drift fails the flake check now): messaging-bridge contracts (SMS/MMS + WhatsApp lane incl. string-`to` statuses + 16 MiB cap) + Telnyx reconciler engine (incl. the WABA report lane and the number-level inbound-recording lane) + operator SMS-store flattening + the Gemini voice agent (Interactions-API request shapes verified against ai.google.dev primary docs + OpenAPI spec, ESL client, call loop) + the agent's behavior/E2E specs (tests/test_voice_agent_e2e.py: real-socket ESL peer + real Gemini HTTP stub through Agent.run_forever, and the main() FATAL credential branches in a subprocess) + the marker-gate regression suite (tests/test_markers_check.py: markers_check + rendering_audit arms, ID-header regression, per-item evasion class, incident triangle) + the ringhook shim specs (tests/test_ringhook.py: secret read per request, 202 fire-and-forget forward, malformed-fact 400s, credential-missing 503, and the field-for-field forward lock against tests/ring-wire-contract.json since 2026-11-14)
 PW=$(cat <trunk-password-file>) TELNYX_TRUNK_USER=<user> python3 tests/vantage_probe.py --did <e164-did>  # trunk vantage probe from this IP (exit 0 SUCCESS / 2 BLOCKED_403 / 3 UNEXPECTED / 4 AUTH_LOOP; run from several machines to map the source-tuple discrimination — SUPERSEDED 2026-11-18: the 403 class is the (IP, source-port) tuple, NOT IP screening; pbx-artmann docs/evidence/2026-11-18-trunk-source-port; the fix is services.telephony.trunkProfilePort, machine-proven by tests/noreg-gateway-split.nix)
@@ -803,6 +803,31 @@ one before touching that area. The sharpest traps, inline:
   archived snapshots or the gates. Every newly archived snapshot also
   gets a `check-rows` uniformity pass in the session that archives it.
 - Cite stable names (option names, package/file names), not `file:line`
+- Test peers are written from CAPTURES, never from what the code expects
+  the peer to send (issue #5: three features shipped dead behind green
+  stubs). The FreeSWITCH event-socket wire lives in
+  `tests/fixtures/esl-auth-exchange.json` and
+  `tests/fixtures/esl-uuid-record-exchange.json` (FreeSWITCH 1.11.1, dev-box
+  loopback, 2026-12-03); `tests/esl_capture.py` replays it and REFUSES a
+  command the capture never held (`KeyError`), so extend the capture
+  before extending a stub. Captured shapes the old stubs got wrong: the
+  auth verdict rides the `Reply-Text` HEADER of an empty-bodied
+  command/reply; `api ...` answers arrive as `Content-Type:
+  api/response` frames whose BODY carries the verdict (never a
+  `Reply-Text`), Content-Length COUNTS a trailing LF and a blank line
+  follows; `events plain all` answers `+OK event listener enabled
+  plain`; `api uuid_record <uuid> start <path>` answers `+OK Success`
+  and needs a channel WITH media (a loopback leg answers `-ERR Cannot
+  record session!`); non-API verbs (`auth`, `events`, `sendmsg`) go
+  bare, every API command (`uuid_record`, `originate`, `uuid_kill`)
+  needs the `api ` prefix or the socket says `-ERR command not found`.
+  Every `Stub*`/`_Fake*` peer class and `tests/*_stub.py` module
+  carries a `Capture:` docstring line naming its source (a fixture, or
+  an honest "no wire capture" plus the document it was transcribed
+  from); `scripts/markers_check.py`'s stub-provenance arm fails the
+  flake check without it. HTTP peers for keyed cloud APIs (Telnyx,
+  Gemini) have no wire capture — provenance there is documentation,
+  and a real capture is an owner lane.
   — line numbers rot on every edit.
 - Synthetic DIDs in tests/fixtures come from the reserved fictional
   ranges (+1-555-01xx, e.g. `+15550001111`; +44-1632-960xxx for UK
