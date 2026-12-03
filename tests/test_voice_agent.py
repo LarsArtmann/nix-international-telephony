@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
+from tests.esl_capture import AUTH, RECORD
+
 AGENT_PATH = Path(__file__).resolve().parents[1] / "modules" / "telephony" / "voice-agent.py"
 
 spec = importlib.util.spec_from_file_location("voice_agent", AGENT_PATH)
@@ -644,7 +646,13 @@ class ConfigTest(unittest.TestCase):
 
 class FakeEslServer(threading.Thread):
     """Minimal event-socket stand-in: auth, subscribe, api replies and
-    CHANNEL_EXECUTE_COMPLETE emission for sendmsg executes."""
+    CHANNEL_EXECUTE_COMPLETE emission for sendmsg executes.
+
+    Capture: tests/fixtures/esl-auth-exchange.json — FreeSWITCH 1.11.1
+    event socket on a dev-box loopback, 2026-12-03 (raw TCP client,
+    verbatim bytes). Greeting, the auth answer and the api/response frame
+    shape replay that capture; the per-command bodies are scripted.
+    """
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -659,19 +667,21 @@ class FakeEslServer(threading.Thread):
 
     def run(self):
         conn, _ = self.sock.accept()
-        conn.sendall(b"Content-Type: auth/request\n\n")
-        self._read_command(conn)
-        conn.sendall(b"Content-Type: command/reply\nReply-Text: +OK accepted\n\n")
+        conn.sendall(AUTH.greeting.encode())
+        command = self._read_command(conn)
+        if command is None:
+            return
+        conn.sendall(AUTH.command_reply(AUTH.reply_text(command)))
         while not self.stop.is_set():
             command = self._read_command(conn)
             if command is None:
                 break
             if command.startswith(("auth ", "events ")):
-                conn.sendall(b"Content-Type: command/reply\nReply-Text: +OK\n\n")
+                conn.sendall(AUTH.command_reply(AUTH.reply_text(command)))
             elif command.startswith("api "):
                 text = command[4:].strip()
                 body = self.api_error_replies.get(text) or ("+OK " + text)
-                conn.sendall(f"Content-Type: api/response\nContent-Length: {len(body)}\n\n".encode() + body.encode())
+                conn.sendall(AUTH.api_response(body))
             elif command.startswith("sendmsg "):
                 uuid = command.split()[1]
                 body = (
@@ -679,7 +689,7 @@ class FakeEslServer(threading.Thread):
                     "Application: playback\nApplication-Data: /tmp/x.wav\n"
                 )
                 conn.sendall(
-                    b"Content-Type: command/reply\nReply-Text: +OK\n\n"
+                    RECORD.command_reply("+OK")
                     + f"Content-Type: text/event-plain\nContent-Length: {len(body)}\n\n".encode()
                     + body.encode()
                 )
@@ -790,7 +800,12 @@ class EslClientTest(unittest.TestCase):
 class ReacceptingEslPeer(threading.Thread):
     """A real event-socket peer that COUNTS every accepted connection
     while serving auth/events/api frames, so a reconnect loop cannot
-    hide behind a fresh socket."""
+    hide behind a fresh socket.
+
+    Capture: tests/fixtures/esl-auth-exchange.json — FreeSWITCH 1.11.1
+    event socket on a dev-box loopback, 2026-12-03 (raw TCP client,
+    verbatim bytes); greeting and both replies replay it.
+    """
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -815,19 +830,19 @@ class ReacceptingEslPeer(threading.Thread):
 
     def _serve(self, conn):
         try:
-            conn.sendall(b"Content-Type: auth/request\n\n")
+            conn.sendall(AUTH.greeting.encode())
             while not self._stop.is_set():
                 command = self._read_command(conn)
                 if command is None:
                     return
                 if command.startswith(("auth ", "events ")):
-                    conn.sendall(b"Content-Type: command/reply\nReply-Text: +OK\n\n")
+                    conn.sendall(AUTH.command_reply(AUTH.reply_text(command)))
                     self.ready.set()
                 elif command.startswith("api "):
                     text = command[4:].strip()
                     self.api_commands.append(text)
                     body = ("+OK " + text).encode()
-                    conn.sendall(f"Content-Type: api/response\nContent-Length: {len(body)}\n\n".encode() + body)
+                    conn.sendall(AUTH.api_response(body))
         except OSError:
             return
 
