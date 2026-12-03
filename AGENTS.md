@@ -820,7 +820,7 @@ one before touching that area. The sharpest traps, inline:
   and needs a channel WITH media (a loopback leg answers `-ERR Cannot
   record session!`); non-API verbs (`auth`, `events`, `sendmsg`) go
   bare, every API command (`uuid_record`, `originate`, `uuid_kill`)
-  needs the `api ` prefix or the socket says `-ERR command not found`.
+  needs the `api` prefix or the socket says `-ERR command not found`.
   Every `Stub*`/`_Fake*` peer class and `tests/*_stub.py` module
   carries a `Capture:` docstring line naming its source (a fixture, or
   an honest "no wire capture" plus the document it was transcribed

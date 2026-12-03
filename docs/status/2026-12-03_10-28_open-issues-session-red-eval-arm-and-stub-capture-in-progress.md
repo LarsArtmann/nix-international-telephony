@@ -216,7 +216,7 @@ was carried by the auto-commit daemon.
 - §b #5 capture groundwork → done: both captures under
   `tests/fixtures/` (real sofia leg with media for `uuid_record`;
   the earlier misses were three script bugs — CRLF header splitting, a
-  glued originate reply, and the missing `api ` prefix), five ESL peers
+  glued originate reply, and the missing `api` prefix), five ESL peers
   replay them, `tests/test_esl_capture.py` pins the contract, every
   stub peer carries a `Capture:` line, `markers_check` gates it, and
   `checks.telephony-noreg-gateway-splice` is green locally with the

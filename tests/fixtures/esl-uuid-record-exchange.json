@@ -1,56 +1,56 @@
 {
- "capture": "FreeSWITCH 1.11.1-release (nixpkgs, store path anr1zmihjmx5z0h6yh3cb2rb4h5s2ril-freeswitch-1.11.1) event socket, loopback 127.0.0.1:18021",
- "date": "2026-12-03",
- "method": "dev-box throwaway instance (freeswitch -conf <dir> -nc; modules: logfile, event_socket, sofia, dptools, commands, sndfile, tone_stream). One Python client on a raw TCP socket: commands sent verbatim, every byte the socket returned written out, LF line endings untouched. text/event-plain frames are removed; command/reply and api/response frames are verbatim, header order preserved. <UUID>, <REC-PATH> and <HOST> replace the live channel uuid, the recording path and the hostname.",
- "exchanges": [
-  {
-   "command": "api originate {ignore_early_media=true}sofia/internal/1001@127.0.0.1:15060 &park()",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 41\n\n+OK <UUID>\n"
-   ]
-  },
-  {
-   "command": "api uuid_record <UUID> start <REC-PATH> 3600",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 12\n\n+OK Success\n"
-   ]
-  },
-  {
-   "command": "api uuid_record <UUID> stop <REC-PATH>",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 12\n\n+OK Success\n"
-   ]
-  },
-  {
-   "command": "sendmsg <UUID>\ncall-command: execute\nexecute-app-name: playback\nexecute-app-arg: tone_stream://L=1;%(300,300,300)\nevent-lock: true",
-   "replies": [
-    "Content-Type: command/reply\nReply-Text: +OK\n\n"
-   ]
-  },
-  {
-   "command": "api uuid_transfer <UUID> 1001 XML default",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
-   ]
-  },
-  {
-   "command": "api uuid_broadcast <UUID> tone_stream://L=1;%(440,440,440) aleg",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 17\n\n+OK Message sent\n"
-   ]
-  },
-  {
-   "command": "api uuid_exists <UUID>",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 4\n\ntrue"
-   ]
-  },
-  {
-   "command": "api uuid_kill <UUID> normal_clearing",
-   "replies": [
-    "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
-   ]
-  }
- ],
- "greeting": "Content-Type: auth/request\n\n"
+  "capture": "FreeSWITCH 1.11.1-release (nixpkgs, store path anr1zmihjmx5z0h6yh3cb2rb4h5s2ril-freeswitch-1.11.1) event socket, loopback 127.0.0.1:18021",
+  "date": "2026-12-03",
+  "method": "dev-box throwaway instance (freeswitch -conf <dir> -nc; modules: logfile, event_socket, sofia, dptools, commands, sndfile, tone_stream). One Python client on a raw TCP socket: commands sent verbatim, every byte the socket returned written out, LF line endings untouched. text/event-plain frames are removed; command/reply and api/response frames are verbatim, header order preserved. <UUID>, <REC-PATH> and <HOST> replace the live channel uuid, the recording path and the hostname.",
+  "exchanges": [
+    {
+      "command": "api originate {ignore_early_media=true}sofia/internal/1001@127.0.0.1:15060 &park()",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 41\n\n+OK <UUID>\n"
+      ]
+    },
+    {
+      "command": "api uuid_record <UUID> start <REC-PATH> 3600",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 12\n\n+OK Success\n"
+      ]
+    },
+    {
+      "command": "api uuid_record <UUID> stop <REC-PATH>",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 12\n\n+OK Success\n"
+      ]
+    },
+    {
+      "command": "sendmsg <UUID>\ncall-command: execute\nexecute-app-name: playback\nexecute-app-arg: tone_stream://L=1;%(300,300,300)\nevent-lock: true",
+      "replies": [
+        "Content-Type: command/reply\nReply-Text: +OK\n\n"
+      ]
+    },
+    {
+      "command": "api uuid_transfer <UUID> 1001 XML default",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+      ]
+    },
+    {
+      "command": "api uuid_broadcast <UUID> tone_stream://L=1;%(440,440,440) aleg",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 17\n\n+OK Message sent\n"
+      ]
+    },
+    {
+      "command": "api uuid_exists <UUID>",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\ntrue"
+      ]
+    },
+    {
+      "command": "api uuid_kill <UUID> normal_clearing",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+      ]
+    }
+  ],
+  "greeting": "Content-Type: auth/request\n\n"
 }
