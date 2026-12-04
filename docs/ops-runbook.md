@@ -188,7 +188,12 @@ unit IS the alert — the journal line names the sick component:
   the worker; check `journalctl -u webphone` for
   `projection dead-lettered an event` and the boot-time depth warning).
   A revoked CRM token also fails this probe (2026-12-03: the check
-  holds no memo for a failure, a success is remembered 10 s)
+  holds no memo for a failure, a success is remembered 10 s). So does
+  a dead chat receiver loop (2026-12-04: the `chat-loops` check names
+  the lane, e.g. `chat receiver loop exited: matrix` — journal line
+  `chat receiver loop exited`). That 503 means INTAKE is down (matrix /
+  signal messages are not received); calls, SMS and the web UI keep
+  working, so page on it as a messaging outage, not a phone outage.
 
 Point your notifier at the unit: `OnFailure=` of `telephony-health.service`,
 a systemd unit monitor, or a journal shipper. Manual run:
