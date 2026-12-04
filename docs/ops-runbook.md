@@ -444,6 +444,16 @@ REGISTER — no PBX-side state.
 What each send-failure surface MEANS, for the operator reading logs or
 screenshots — and the rules anyone changing error text must know.
 
+**Probe failures** (2026-12-04; the mirrored home is webphone's
+`docs/error-contract.md` and its README troubleshooting section):
+`/healthz` answers 503 naming the failing check when the database, the
+blob store, the event journal, a projection worker, the CRM seam (token
+revoked) or a chat receiver loop fails. A FAILED PROJECTION WORKER pages:
+it holds `/healthz` at 503 until `webphone.service` restarts, and the
+poison event stays in the dead-letter queue for a deliberate replay
+(fix the handler first). Check `journalctl -u webphone` for
+`projection dead-lettered an event`.
+
 **Status + copy semantics** (message and fax lanes share one ladder in
 webphone's `actions.go`; families drive it since the 2026-09-22 train):
 
