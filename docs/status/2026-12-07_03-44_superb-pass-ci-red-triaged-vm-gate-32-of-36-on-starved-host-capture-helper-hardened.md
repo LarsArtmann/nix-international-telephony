@@ -21,7 +21,7 @@ unless a later sha is named:
   (127 files, 0 findings), `scripts/export-catalog.py --selftest` (OK): all
   RC 0.
 - The CI state: the last 55 push runs on `main` read back with per-step
-  timestamps (`gh run view --json jobs`), five job logs downloaded and read.
+  timestamps (`gh run view --json jobs`), six job logs downloaded and read.
 - The sequential VM gate, CI's own driver
   (`nix run .#check-vm -- --system x86_64-linux`): RC 1 after 4h17m, 32 of
   36 suites green, 4 red on non-assertion causes (see b).
@@ -90,8 +90,9 @@ As found at 21:40:
 4. **Script gates green locally** on HEAD: markers, lock guard, doc counts,
    rendering audit, catalog self-test (all RC 0).
 5. **The VM gate ran in CI's own shape** on HEAD: 32 of 36 suites green,
-   including every suite the earlier reds touched (`telephony-eval` is not a
-   VM suite but rode the same build; `telephony-noreg-gateway-splice` green).
+   among them `telephony-noreg-gateway-splice` (the suite whose duplicate
+   `name` attribute reddened `52eabc8`) and every webphone suite but the two
+   the host starved.
 6. **The capture helper is hardened** (`tests/esl_capture.py`, daemon commit
    `5295114`; specs in `tests/test_esl_capture.py`, `b220f5c` + `cdb3554` +
    `e5cb0cd`):
@@ -170,7 +171,7 @@ As found at 21:40:
 7. `docs/ci-posture.md`: the notification fired on run 47151050256, and the
    2026-12-04 infra cancel (earlier item 27).
 8. `docs/lessons/operating.md`: the push-stall incident (earlier item 40).
-9. `docs/lessons/vm-testing.md`: the `api ` prefix and "loopback legs cannot
+9. `docs/lessons/vm-testing.md`: the `api` command prefix and "loopback legs cannot
    be recorded" long-form (earlier item 24); `docs/ops-runbook.md`: the
    capture recipe (item 25); `tests/fixtures/README.md` (item 37);
    `checks.esl-capture-fresh` (item 38, "consider").
@@ -184,6 +185,10 @@ As found at 21:40:
 13. A real `buildflow` run (full mode) on a quiet host.
 14. The owner halves: #2 `ALERT_WEBHOOK` and the drill, #3 first observed
     `green` move, #4 pma decision, #6 SystemNix deploy.
+15. One pre-existing dprint finding, seen in the format check of this
+    report: `2026-12-03_19-04_...md` holds three `` `api ` `` code spans and
+    dprint trims the trailing space inside a code span (the normalization
+    the earlier session logged as a foreign formatter pass). Fix or accept.
 
 ## d) TOTALLY FUCKED UP
 
@@ -288,7 +293,7 @@ TODO_LIST harvest.
     Documentation.
 13. `docs/lessons/operating.md`: the push-stall incident. Low, S,
     Documentation.
-14. `docs/lessons/vm-testing.md`: the `api ` prefix and the "loopback legs
+14. `docs/lessons/vm-testing.md`: the `api` command prefix and the "loopback legs
     cannot be recorded" facts. Low, S, Documentation.
 15. `docs/ops-runbook.md`: the capture recipe; `tests/fixtures/README.md`:
     what a capture must contain. Low, S, Documentation.
@@ -325,6 +330,8 @@ TODO_LIST harvest.
     push. Medium, S.
 32. Port `scripts/drvpath-baseline.sh` to the fleet's shared place. Low,
     owner lane.
+33. Decide the dprint finding on the 2026-12-03 19:04 report: three code
+    spans with a trailing space (c15). Low, S, Cleanup.
 
 ## g) Questions I cannot answer myself
 
