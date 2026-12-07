@@ -279,3 +279,32 @@ boot — and it refused.
 - curl's `%{redirect_url}` write-out stays EMPTY on curl 8.x when no
   redirect is followed. To read a hop's target, dump the headers
   (`-D <file>`) and take the `Location` line (strip the trailing CR).
+
+## Event-socket wire facts the stubs got wrong (captured 2026-12-03)
+
+Long-form behind the capture fixtures `tests/fixtures/esl-*.json`
+(FreeSWITCH 1.11.1, dev-box loopback, a raw TCP client):
+
+- **The auth verdict is a header, not a body.** `auth ClueCon` answers
+  `Content-Type: command/reply` with an empty body; the verdict is the
+  `Reply-Text` header (+OK or -ERR). A stub that puts `+OK` in the
+  body is not on the wire.
+- **`api` answers are a different frame type.** `api <command>` comes
+  back as `Content-Type: api/response`; there is no `Reply-Text`, the
+  verdict is the BODY (+OK Success, -ERR ...). `Content-Length` counts
+  a trailing LF and one blank line follows the body.
+- **Every API verb needs the `api` prefix.** `uuid_record`, `originate`,
+  `uuid_kill` sent bare answer `-ERR command not found`; the non-API
+  verbs (`auth`, `events`, `sendmsg`) go bare. `events plain all`
+  answers `+OK event listener enabled plain`.
+- **`uuid_record` needs a channel with media.** A loopback leg answers
+  `-ERR Cannot record session!`; `+OK Success` needs a real sofia leg.
+- **A wrong password AFTER a good auth answers "command not found"**,
+  so a second-auth capture cannot be taken that way (open item); a
+  wrong FIRST password is not captured.
+
+Consequences for suite authors: replay `tests/esl_capture.py` (it
+refuses a command the capture never held with `KeyError`), and extend
+the capture before extending a stub. CDR suites have the same shape:
+LOOPBACK channels never reach mod_cdr_csv, so they must drive real
+sofia legs.

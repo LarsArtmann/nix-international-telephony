@@ -696,6 +696,15 @@ one before touching that area. The sharpest traps, inline:
 - Gate FIRST after any nix/python edit (format + eval immediately —
   the daemon commits within minutes; batching gates after other
   verifications is how two of the 2026-10-26 commit races happened).
+  Three shapes of that gate (2026-12-07, all three broken in one
+  session): a multiedit into a Python file gets a `py_compile` before
+  anything else runs (a junk line rode one daemon commit); a test
+  change moves its `671`-style count literal in `AGENTS.md` and its
+  CHANGELOG entry in the SAME edit batch (`checks.doc-counts` is red
+  for as long as the literal lags the tests); and `uptime` before any
+  gate that realizes VM suites (load 77 to 276 turned a one-hour gate
+  into 4h17m and burned three suites on the 45-minute
+  `CHECK_VM_TIMEOUT`).
 - Exit codes are a MUST, not a style: run verdict probes as
   `cmd > /tmp/x.log 2>&1; RC=$?` and read the log after;
   `PIPESTATUS[0]` only when a pipe is truly unavoidable. `cmd | tail`

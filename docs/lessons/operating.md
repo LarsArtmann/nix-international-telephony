@@ -321,3 +321,29 @@ daemon can sweep a fresh lock within ~90 seconds, so the runbook's
 "commit lock+CHANGELOG first" is not politeness — the 2026-11-10
 relock was daemon-committed three times before the hand-authored
 commit landed, each collapsed with `git reset --soft`.
+
+## A dead AI endpoint stalls every daemon push (2026-12-03 to 12-07)
+
+pma (projects-management-automation) gates its push on a build gate that
+needs its AI provider. When that endpoint is down
+(`http://127.0.0.1:52625/v1/chat/completions`, connection refused in the
+daemon journal; nothing listens on 52625), two things follow at once:
+
+- every commit falls back to `heuristicMessage` (`chore: auto-commit N
+  changed file(s) (heuristic)`), so history carries no attribution, and
+- the daemon commits but does NOT push. In this repo `main` grew from
+  7 to 12 unpushed commits between 2026-12-03 and 2026-12-07 while
+  `origin/main` stood at `4522a60`.
+
+Lessons:
+
+- **`git rev-list --count origin/main..main` belongs to the session-start
+  ritual.** An ahead-count above zero with a stale `origin/main` date
+  means no CI verdict exists for anything on the tree; every local
+  green is the weakest proof tier until a push lands.
+- **Do not push by hand to "unblock".** The stall is the gate working
+  as configured; the fix is the owner's choice in issue #4 (re-enable
+  FastFlowLM or point pma at `127.0.0.1:8850`), not a bypass.
+- **Write the CHANGELOG entry at edit time regardless.** The heuristic
+  lane will carry the change with no message; the CHANGELOG is the only
+  attribution it will ever get.

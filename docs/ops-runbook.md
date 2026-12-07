@@ -130,6 +130,31 @@ fs_cli "reloadxml"                             # re-read the (immutable) XML
 Note: the generated config lives in the Nix store and is read-only at
 runtime — never edit it on disk; change the Nix options and rebuild.
 
+## Event-socket captures (test fixtures, 2026-12-03)
+
+The test stubs answer from real captures, `tests/fixtures/esl-*.json`.
+To take a new one:
+
+1. Start a throwaway instance on the dev box, not on a deployed PBX:
+   `freeswitch -conf <dir> -nc` with a minimal `freeswitch.xml`; the
+   loaded modules were logfile, event_socket, sofia, dptools, commands,
+   sndfile and tone_stream, and the event socket bound loopback
+   `127.0.0.1:18021` (not the production 8021). The minimal config is
+   not in the tree yet; write it next to the capture when you take one.
+2. One Python client on a raw TCP socket: send commands verbatim, write
+   every byte the socket returned, leave LF line endings untouched.
+3. Keep `command/reply` and `api/response` frames verbatim with header
+   order; drop `text/event-plain` frames.
+4. Replace the live channel uuid, the recording path and the hostname
+   with `<UUID>`, `<REC-PATH>` and `<HOST>` before committing. Record
+   the FreeSWITCH version and store path, the date and the method in the
+   fixture's `capture` / `date` / `method` fields.
+5. `uuid_record` needs a real sofia leg (a loopback leg answers
+   `-ERR Cannot record session!`); every API verb is sent with the
+   `api` prefix. Long-form: docs/lessons/vm-testing.md.
+6. Extend the capture BEFORE extending a stub: `tests/esl_capture.py`
+   refuses a command the capture never held.
+
 ## Health checks
 
 One-liners for a monitoring script or a post-deploy gate (all must succeed):

@@ -114,3 +114,27 @@ gh api -X PUT repos/LarsArtmann/nix-international-telephony/branches/main/protec
 - README CI badge (pre-existing, verified present).
 - This decision packet; nothing here is applied — applying is F28
   (owner sign-off first).
+
+### 2026-12-03 to 12-07 ledger (attributed; source: `gh run view --json jobs` and job logs)
+
+- Run 47151050256: the failure notification lane fired (the
+  `notify-failure` job ran and reported). That is the first observed
+  delivery of the 2026-12-02 lane.
+- Runs 8959e45, 19ae416, 9455efa, 9703f3f, 67a05ca: five runner deaths
+  at exactly 46 minutes of job lifetime, mid cross-arch eval. Infra,
+  not code (step timestamps read).
+- Run 47320448948 (push, 2026-12-04 10:55Z, `4522a60`): the eval step
+  (7m46s) and the serialized VM phase (56m33s) were green; the step
+  `nix flake check (aggregate verdict)` ended `cancelled` after 1m53s
+  (`##[error]The operation was canceled.`). Infra; CI holds no verdict
+  on `4522a60`. Last green run: 47268485298 at `308c4d7`; the delta to
+  `4522a60` is docs-only.
+- Real reds in the window, all fixed: `telephony-eval`
+  "operator.port is not followed by every consumer" (`7d3fdc7`,
+  `33c4a3b`, `bd1bc8e`); duplicate `name` attribute in
+  `tests/noreg-gateway-splice.nix` (`52eabc8`); `python-tests` red on
+  `7dd67e2`.
+- Since 2026-12-04 09:39 nothing was pushed: the daemon's push is
+  stalled behind its build gate (issue #4), so main carries no green
+  run although the tree is locally green on every gate that was run
+  (status report 2026-12-07 03:44).
