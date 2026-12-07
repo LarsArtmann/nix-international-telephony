@@ -282,6 +282,7 @@ class ProvenanceGateSpec(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 finding(s)", result.stdout)
         # "0 finding(s)" is also what a SKIPPED stub arm prints: the
-        # sweep this spec claims must have run.
-        self.assertNotIn("skipped", result.stderr)
-        self.assertIn("stub peer", ... if False else "", "") if False else None
+        # sweep this spec claims must have run (a repo without tests/
+        # would otherwise pass on the skip notice alone).
+        self.assertTrue((repo / "tests").is_dir(), repo)
+        self.assertNotIn("stub-provenance arm: skipped", result.stderr)
