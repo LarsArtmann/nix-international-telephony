@@ -117,9 +117,7 @@ class CaptureFixtureSpec(unittest.TestCase):
                         "exchanges": [
                             {
                                 "command": "api uuid_exists <UUID>",
-                                "replies": [
-                                    "Content-Type: api/response\nContent-Length: 6\n\n+OK <PEER>\n"
-                                ],
+                                "replies": ["Content-Type: api/response\nContent-Length: 6\n\n+OK <PEER>\n"],
                             }
                         ],
                     }
