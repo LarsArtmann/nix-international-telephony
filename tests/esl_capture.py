@@ -4,19 +4,26 @@ A test peer never invents a wire frame: it asks this module for the frame
 FreeSWITCH sent in a capture that lives under ``tests/fixtures/``. The
 frames keep the captured byte shape (LF line endings, header order, the
 verdict's home: the ``Reply-Text`` header for command/reply, the body for
-api/response), with ``<UUID>``, ``<REC-PATH>`` and ``<HOST>`` filled in per
-reply. A command the capture does not hold raises ``KeyError``, so a stub
-cannot quietly answer a command nobody has ever seen the real peer answer.
+api/response), with every capture placeholder (``<UUID>``, ``<REC-PATH>``,
+``<HOST>``: whichever the wire material holds) filled in per reply. A
+command the capture does not hold raises ``KeyError``, so a stub cannot
+quietly answer a command nobody has ever seen the real peer answer.
 """
 
 import json
+import re
 from pathlib import Path
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 AUTH_CAPTURE = "esl-auth-exchange.json"
 RECORD_CAPTURE = "esl-uuid-record-exchange.json"
+# The one captured command/reply exchange: every command/reply frame a
+# peer sends with a verdict of its own takes this reply's shape.
+COMMAND_REPLY_EXCHANGE = "auth ClueCon"
 
-PLACEHOLDERS = ("<UUID>", "<REC-PATH>", "<HOST>")
+# A placeholder stands in for a live identifier the capture replaced: an
+# upper-case angle-bracket token (<UUID>, <REC-PATH>, <HOST>).
+PLACEHOLDER_RE = re.compile(r"<[A-Z][A-Z0-9_-]*>")
 
 
 def load(fixture):
@@ -29,9 +36,41 @@ def load(fixture):
     return capture
 
 
+def wire_placeholders(capture):
+    """Return every placeholder in a capture's wire material (greeting,
+    commands and reply frames), sorted. The prose fields are not wire and
+    are not scanned."""
+    wires = [capture.get("greeting") or ""]
+    for exchange in capture["exchanges"]:
+        wires.append(exchange["command"])
+        wires.extend(exchange["replies"])
+    found = set()
+    for wire in wires:
+        found.update(PLACEHOLDER_RE.findall(wire))
+    return tuple(sorted(found))
+
+
 def command_of(text):
     """Normalize a peer-received ``text`` into the capture's command key."""
     return " ".join(text.split()) if "\n" not in text else text.strip()
+
+
+def render(wire, placeholders, **values):
+    """Fill a captured ``wire`` frame and return it as bytes.
+
+    ``values`` is keyed by the placeholder's lower-cased name (``uuid``
+    for ``<UUID>``, ``rec_path`` for ``<REC-PATH>``). A placeholder the
+    frame holds but ``values`` does not raises ``KeyError``: an unfilled
+    placeholder never reaches the wire.
+    """
+    for placeholder in placeholders:
+        if placeholder not in wire:
+            continue
+        key = placeholder.strip("<>").replace("-", "_").lower()
+        if key not in values:
+            raise KeyError(f"capture frame needs {key!r} for {placeholder}")
+        wire = wire.replace(placeholder, values[key])
+    return wire.encode()
 
 
 class EslCapture:
@@ -43,6 +82,7 @@ class EslCapture:
         self.provenance = f"{capture['capture']}, {capture['date']}"
         self.greeting = capture.get("greeting")
         self.replies = {exchange["command"]: exchange["replies"] for exchange in capture["exchanges"]}
+        self.placeholders = wire_placeholders(capture)
 
     def has(self, command):
         return command_of(command) in self.replies
@@ -61,14 +101,14 @@ class EslCapture:
             if not matches:
                 raise KeyError(f"{self.fixture} holds no capture of {command!r}")
             key = matches[0]
-        return self.terminated(self.replies[key][0], **values)
+        return self.terminated(self.replies[key][0], self.placeholders, **values)
 
     @staticmethod
-    def terminated(wire, **values):
+    def terminated(wire, placeholders, **values):
         """Complete a captured frame for the wire: an api/response body of
         Content-Length bytes is followed by the blank-line terminator
         FreeSWITCH writes after it; a command/reply frame is complete."""
-        frame = EslCapture.render(wire, **values)
+        frame = render(wire, placeholders, **values)
         if wire.startswith("Content-Type: api/response"):
             frame += b"\n\n"
         return frame
@@ -115,32 +155,30 @@ class EslCapture:
         return ("\n".join(lines) + body.decode("utf-8", "replace")).encode() + b"\n\n"
 
     def command_reply(self, text):
-        """Frame a command/reply whose verdict differs from the capture
-        (the failure arms); the shape comes from the captured ``auth``."""
-        template = (
-            self.replies["auth ClueCon"][0] if "auth ClueCon" in self.replies else AUTH.replies["auth ClueCon"][0]
-        )
+        """Frame a command/reply carrying ``text`` as its verdict (the
+        failure arms). The shape is ``COMMAND_REPLY_TEMPLATE`` whichever
+        capture the peer replays; a template without a ``Reply-Text``
+        header raises ``ValueError`` instead of answering with the
+        capture's own verdict."""
         lines = []
-        for line in template.split("\n"):
+        carried = False
+        for line in COMMAND_REPLY_TEMPLATE.split("\n"):
             if line.startswith("Reply-Text: "):
                 line = f"Reply-Text: {text}"
+                carried = True
             lines.append(line)
+        if not carried:
+            raise ValueError(f"{COMMAND_REPLY_EXCHANGE!r} capture carries no Reply-Text header for {text!r}")
         return "\n".join(lines).encode()
 
     def command(self, text):
         """Return the request wire for ``text`` as captured."""
         return (command_of(text) + "\n\n").encode()
 
-    @staticmethod
-    def render(wire, **values):
-        for placeholder in PLACEHOLDERS:
-            key = placeholder.strip("<>").replace("-", "_").lower()
-            if placeholder in wire:
-                if key not in values:
-                    raise KeyError(f"capture frame needs {key!r} for {placeholder}")
-                wire = wire.replace(placeholder, values[key])
-        return wire.encode()
-
 
 AUTH = EslCapture(AUTH_CAPTURE)
 RECORD = EslCapture(RECORD_CAPTURE)
+# Every placeholder any loaded capture's wire holds.
+PLACEHOLDERS = tuple(sorted(set(AUTH.placeholders) | set(RECORD.placeholders)))
+# The captured ``auth ClueCon`` reply: the command/reply frame shape.
+COMMAND_REPLY_TEMPLATE = AUTH.replies[COMMAND_REPLY_EXCHANGE][0]
