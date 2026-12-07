@@ -26,8 +26,8 @@ unless a later sha is named:
   (`nix run .#check-vm -- --system x86_64-linux`): RC 1 after 4h17m, 32 of
   36 suites green, 4 red on non-assertion causes (see b).
 - The edits this session made: `ruff check` and `ruff format --check` clean on
-  both files; `python3 -m unittest tests.test_esl_capture` 21 OK;
-  `scripts/doc_counts.py` RC 0 at 57 / 675.
+  both files; the full `python3 -m unittest discover` after the edits: 675
+  tests OK, RC 0 (131.5 s); `scripts/doc_counts.py` RC 0 at 57 / 675.
 
 NOT verified here, and why:
 
@@ -109,8 +109,8 @@ As found at 21:40:
      `import threading` moved to the top (item 33); a dead conditional in
      the api-shape spec replaced by its real branch; the stub-sweep spec now
      fails when the sweep skipped (item 32, spec half).
-   - Evidence: `ruff check` / `ruff format --check` clean,
-     `tests.test_esl_capture` 21 OK, `scripts/doc_counts.py` RC 0 at 675.
+   - Evidence: `ruff check` / `ruff format --check` clean; the full discovery
+     after the edits 675 tests OK, RC 0; `scripts/doc_counts.py` RC 0 at 675.
 7. **The daemon's `flake.lock` move is attributed** (earlier report, item
    36): `1546acb` moved only `treefmt-nix` (`36bb2486` to `6a8b297e`); the
    webphone and pbx-lens pins are unchanged, and `checks.format` is green
@@ -147,10 +147,11 @@ As found at 21:40:
    waiting.
 4. **Close-out of the two 2026-12-03 status reports.** This session's
    evidence closes 21, 22, 33 and 36 of the 19:04 report's section f and
-   settles 35 for the pre-edit tree; 5 is partly met (see b1); 31 is judged
-   redundant (the cross-arch eval step already fails in about four minutes
-   on an eval error, run 47151050256). None of this is annotated in the
-   reports yet. Effort S.
+   settles 35 (the discovery ran green before the edits at 671 and after
+   them at 675); 5 is partly met (see b1); 31 is judged redundant (the
+   cross-arch eval step already fails in about four minutes on an eval
+   error, run 47151050256). None of this is annotated in the reports yet.
+   Effort S.
 
 ## c) NOT STARTED
 
