@@ -47,7 +47,16 @@ NOT verified here, and why:
   done.
 
 Report-time HEAD: `5e06902` (daemon commits `5295114`, `b220f5c`, `cdb3554`,
-`e5cb0cd`, `5e06902`, all unpushed).
+`e5cb0cd`, `5e06902`, all unpushed). Appended 06:40: this report itself then
+rode `5c7ddd2`, `b5aec5e` and `a5d6e75` (still unpushed), so the tree's HEAD
+is `a5d6e75`.
+
+Sibling lane, noted not touched: a second session answered a test-coverage
+question in this tree between 03:10 and 04:15 CET and wrote
+`docs/status/2026-12-07_04-07_test-coverage-question-answered-...md` (landed
+with `a5d6e75`). It changed no code. At 06:39 another lane outside this
+session ran `buildflow --fix --build-mode=full` (a full `nix flake check`)
+against this tree; that run is not this report's evidence.
 
 As found at 21:40:
 
