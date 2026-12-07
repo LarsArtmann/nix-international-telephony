@@ -328,6 +328,12 @@ in
         python3 ${../scripts/markers_check.py} --self-test | tee $out
         python3 ${../scripts/markers_check.py} ${../docs/status/archived} ${../docs/planning/archived} | tee -a $out
       '';
+  # Two lanes, on purpose: `markers-check` embeds only the two
+  # archived snapshot dirs, so there its stub-provenance arm finds no
+  # tests/ and prints `stub-provenance arm: skipped`; the live sweep
+  # over this tree rides `markers-test` below (GATE_REPO_ROOT=${self})
+  # and the python-tests CI job. A red stub finding can therefore only
+  # come from those two.
   # Marker-gate REGRESSION suite: the pytest module ports the
   # load-bearing arms into a second lane (the scripts' own
   # --self-test arms run above), including the ID-header

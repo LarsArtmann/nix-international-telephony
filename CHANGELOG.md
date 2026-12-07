@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-07 — the capture helper derives its placeholders from the wire)
+
+- **`tests/esl_capture.py`**: placeholders are no longer a hand-kept
+  list. `<...>` tokens are read from the capture wire material itself
+  (`wire_placeholders`), each capture exposes its own set, and the
+  module-level `render` / `terminated` raise `KeyError` when a
+  placeholder nobody filled would reach the wire. `command_reply` takes
+  its frame from the captured `auth ClueCon` reply and raises
+  `ValueError` when that template carries no `Reply-Text` header, so a
+  stub can no longer answer a command without a verdict. The unused
+  `EslCapture.render` staticmethod is removed.
+- **Four specs pin it** (`tests/test_esl_capture.py`): placeholders
+  derive from the captures, an unfilled placeholder never reaches the
+  wire, every capture shapes a command reply from the captured auth
+  reply, a verdict-less template refuses to answer. The stub-provenance
+  spec now also asserts that `tests/` exists and that the stub arm did
+  not print its skip notice, because "0 finding(s)" is also what a
+  skipped arm prints. Stdlib test count 671 to 675; `AGENTS.md` follows.
+- **`scripts/markers_check.py`**: the `--help` epilog no longer repeats
+  its exit-status sentence, and both the epilog and the docstring name
+  the stub-provenance arm among the exit-1 findings.
+- Local proof (2026-12-07, quiet-host reruns recorded in the status
+  report of that day): `python3 -m unittest discover` 675 tests OK;
+  `ruff check` and `ruff format --check` clean; `scripts/doc_counts.py`
+  at 57 / 675.
+
 ### Changed (2026-12-03 — test peers replay captured FreeSWITCH wire; runtime splice pin; `operator.port` eval arm healed)
 
 - **Event-socket captures live in the tree** (issue #5):
