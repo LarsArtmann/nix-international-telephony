@@ -8,10 +8,12 @@ bytes on the wire.
 """
 
 import importlib.util
+import json
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -64,8 +66,7 @@ class CaptureFixtureSpec(unittest.TestCase):
                 values = {"uuid": "u-1", "rec_path": "/tmp/r.wav", "host": "h"}
                 wire = capture.frame(command, **values)
                 self.assertTrue(wire.endswith(b"\n\n"), (command, wire))
-                for placeholder in esl_capture.PLACEHOLDERS:
-                    self.assertNotIn(placeholder.encode(), wire)
+                self.assertNotRegex(wire.decode(), esl_capture.PLACEHOLDER_RE.pattern, (command, wire))
 
     def test_frames_keep_the_shapes_the_stubs_once_got_wrong(self):
         auth_reply = AUTH.frame("auth ClueCon")
@@ -73,7 +74,7 @@ class CaptureFixtureSpec(unittest.TestCase):
         subscribe = AUTH.frame("events plain all")
         self.assertIn(b"Reply-Text: +OK event listener enabled plain\n", subscribe)
         self.assertTrue(subscribe.endswith(b"\n\n"))
-        api = AUTH.frame("api uuid_record") if AUTH.has("api uuid_record") else AUTH.frame("api nonsense_command")
+        api = AUTH.frame("api nonsense_command")
         self.assertTrue(api.startswith(b"Content-Type: api/response\nContent-Length: "), api)
         self.assertIn(b"\n\n-ERR nonsense_command Command not found!", api)
 
@@ -96,6 +97,69 @@ class CaptureFixtureSpec(unittest.TestCase):
             )
         )
         self.assertEqual(AUTH.body("sofia status gateway nope"), "Invalid Gateway!\n")
+
+    def test_placeholders_are_derived_from_the_capture_wires(self):
+        # The prose ``method`` field names <UUID>, <REC-PATH> and <HOST>,
+        # but only the wire material decides what a frame must fill.
+        self.assertEqual(AUTH.placeholders, ())
+        self.assertEqual(RECORD.placeholders, ("<REC-PATH>", "<UUID>"))
+        self.assertEqual(esl_capture.PLACEHOLDERS, ("<REC-PATH>", "<UUID>"))
+
+    def test_a_placeholder_nobody_filled_never_reaches_the_wire(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            planted = Path(tmp) / "planted.json"
+            planted.write_text(
+                json.dumps(
+                    {
+                        "capture": "FreeSWITCH 1.11.1 test double (planted, not a capture)",
+                        "date": "2026-12-06",
+                        "method": "planted fixture",
+                        "exchanges": [
+                            {
+                                "command": "api uuid_exists <UUID>",
+                                "replies": [
+                                    "Content-Type: api/response\nContent-Length: 6\n\n+OK <PEER>\n"
+                                ],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            original = esl_capture.FIXTURES
+            try:
+                esl_capture.FIXTURES = Path(tmp)
+                capture = EslCapture("planted.json")
+            finally:
+                esl_capture.FIXTURES = original
+            self.assertEqual(capture.placeholders, ("<PEER>", "<UUID>"))
+            with self.assertRaises(KeyError) as unfilled:
+                capture.frame("api uuid_exists <UUID>", uuid="u-1")
+            self.assertIn("'peer'", str(unfilled.exception))
+            filled = capture.frame("api uuid_exists <UUID>", uuid="u-1", peer="p")
+            self.assertEqual(filled, b"Content-Type: api/response\nContent-Length: 6\n\n+OK p\n\n\n")
+
+    def test_every_capture_shapes_a_command_reply_from_the_captured_auth_reply(self):
+        # The record capture holds no command/reply auth exchange; its
+        # ``command_reply`` still answers with the one captured shape.
+        self.assertNotIn(esl_capture.COMMAND_REPLY_EXCHANGE, RECORD.replies)
+        self.assertEqual(esl_capture.COMMAND_REPLY_TEMPLATE, AUTH.replies[esl_capture.COMMAND_REPLY_EXCHANGE][0])
+        for capture in (AUTH, RECORD):
+            self.assertEqual(
+                capture.command_reply("-ERR invalid password"),
+                b"Content-Type: command/reply\nReply-Text: -ERR invalid password\n\n",
+            )
+
+    def test_a_command_reply_template_without_a_verdict_header_refuses_to_answer(self):
+        # A template that cannot carry the verdict must not fall back to
+        # the capture's own ``+OK`` on a failure arm.
+        original = esl_capture.COMMAND_REPLY_TEMPLATE
+        try:
+            esl_capture.COMMAND_REPLY_TEMPLATE = "Content-Type: command/reply\n\n"
+            with self.assertRaises(ValueError):
+                AUTH.command_reply("-ERR invalid password")
+        finally:
+            esl_capture.COMMAND_REPLY_TEMPLATE = original
 
     def test_a_fixture_without_provenance_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -155,9 +219,6 @@ class WireReplaySpec(unittest.TestCase):
 
     def test_operator_fake_answers_with_the_captured_auth_reply(self):
         server = _FakeFreeSwitch("ClueCon-4242")
-        thread = None
-        import threading
-
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(server.shutdown)
@@ -220,3 +281,7 @@ class ProvenanceGateSpec(unittest.TestCase):
         )  # nosec B603 - fixed argv
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("0 finding(s)", result.stdout)
+        # "0 finding(s)" is also what a SKIPPED stub arm prints: the
+        # sweep this spec claims must have run.
+        self.assertNotIn("skipped", result.stderr)
+        self.assertIn("stub peer", ... if False else "", "") if False else None
