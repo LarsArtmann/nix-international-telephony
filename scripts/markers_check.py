@@ -51,8 +51,9 @@ section merge into one key (masking, never false flagging: a merge
 hides losses, it cannot invent them).
 
 Exit status: 0 = every scoped item marked and no unrepaired verdict
-loss (file or per-item), 1 = findings (unmarked items and/or marker-
-count decreases), 2 = usage/self-test failure.
+loss (file or per-item), 1 = findings (unmarked items, marker-count
+decreases, a test stub without a Capture: provenance line), 2 =
+usage/self-test failure.
 """
 
 from __future__ import annotations
@@ -791,11 +792,8 @@ def main(argv: list[str] | None = None) -> int:
         epilog=(
             "Exit status: 0 = every scoped item marked and no unrepaired "
             "verdict loss (file-level or per-item); 1 = findings (unmarked "
-            "items and/or marker-count decreases); 2 = usage/self-test "
-            "failure."
-            "1 = findings (unmarked items, marker-count decreases, a test "
-            "stub without a Capture: provenance line); 2 = usage/self-test "
-            "failure."
+            "items, marker-count decreases, a test stub without a Capture: "
+            "provenance line); 2 = usage/self-test failure."
         ),
     )
     parser.add_argument(
