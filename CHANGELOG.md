@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-08 — the textagent ESL guard could no longer reconnect)
+
+- **`text_agent_esl.py` `_pump_once` propagates protocol failures
+  again.** The per-iteration guard caught every exception, including
+  the `ConnectionError` EOF raise, so a FreeSWITCH restart never
+  reached `run()`'s backoff supervisor: the session loop spun
+  `readline()` on the dead socket at full speed and logged ~330
+  lines/s into journald. Live for 4 days on the production host after
+  the 2026-12-04 13:26 UTC restart (~103 CPU-hours burned, 758k journal
+  lines/30 min, journald suppressing millions of messages, presence
+  stuck `connected=True` so the drop was invisible to /health).
+  `(ConnectionError, OSError, ValueError)` — exactly the classes the
+  supervisor handles — now re-raise and reconnect with backoff; a
+  handler bug still stays guarded (count + log + next frame).
+- **Two specs pin the contract** (`tests/test_text_agent.py`): the pump
+  lets `ConnectionError` through without counting it as a listener
+  error, and a peer close flips `presence.esl_connected` to False (the
+  observable the old guard hid forever). The garbled-`RuntimeError`
+  containment spec is unchanged.
+
 ### Changed (2026-12-07 — the capture helper derives its placeholders from the wire)
 
 - **`tests/esl_capture.py`**: placeholders are no longer a hand-kept

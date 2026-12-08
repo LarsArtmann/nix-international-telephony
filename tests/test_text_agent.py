@@ -1588,6 +1588,32 @@ class EsIListenerTests(unittest.TestCase):
         finally:
             server.close()
 
+    def test_freeswitch_restart_flips_presence_disconnected(self):
+        # The observable the incident hid: with the per-iteration guard
+        # swallowing the EOF, run() never surfaced the drop and
+        # esl_connected stayed True forever while the thread spun a full
+        # core on the dead socket. Now the peer closing the connection
+        # reaches the supervisor, which marks presence disconnected
+        # before scheduling the backoff retry.
+        server = StubEslServer()
+        try:
+            listener, presence = self._listener(server)
+            worker = threading.Thread(target=listener.run, daemon=True)
+            worker.start()
+            deadline = time.monotonic() + 5
+            while not presence.esl_connected and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(presence.esl_connected)
+            server.close()
+            deadline = time.monotonic() + 5
+            while presence.esl_connected and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertFalse(presence.esl_connected)
+            listener.stop.set()
+            worker.join(timeout=5)
+        finally:
+            server.close()
+
 
 class RobustnessTests(unittest.TestCase):
     def test_unparseable_and_future_stamps_are_not_fresh(self):
@@ -1680,6 +1706,27 @@ class RobustnessTests(unittest.TestCase):
         self.assertEqual(handled, [{"Event-Name": "CHANNEL_CREATE", "Unique-ID": "u1"}])
         self.assertEqual(presence.listener_errors, 1)
         self.assertEqual(presence.snapshot()["listener_errors"], 1)
+
+    def test_pump_lets_protocol_failures_reach_the_supervisor(self):
+        # The 2026-12-08 pin: a swallowed EOF made the session loop spin
+        # on the dead socket (one core + a 330-line/s journal flood for
+        # 4 days after a FreeSWITCH restart). Protocol failures — the
+        # exact classes run()'s supervisor handles — must propagate, and
+        # they are not handler errors, so listener_errors stays clean.
+        presence = text_agent.Presence(text_agent.StateStore(tempfile.mkdtemp()))
+        listener = text_agent.EsIListener(
+            make_config(tempfile.mkdtemp(), ESL_PASSWORD="p"),
+            presence,
+            on_missed_call=lambda *_: None,
+        )
+
+        def closed(_file_handle):
+            raise ConnectionError("ESL closed the connection")
+
+        listener._read_frame = closed
+        with self.assertRaises(ConnectionError):
+            listener._pump_once(None)
+        self.assertEqual(presence.listener_errors, 0)
 
     def test_answered_call_removes_inbound_entry(self):
         presence = text_agent.Presence(text_agent.StateStore(tempfile.mkdtemp()))
