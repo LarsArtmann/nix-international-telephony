@@ -91,10 +91,14 @@ class EsIListener:
     def _pump_once(self, file_handle):
         """One read-dispatch iteration of the event loop.
 
-        One unexpected exception (a garbled frame, a handler bug) must
-        never kill the listener thread for the life of the process
-        while /health stays green: catch per iteration, count it, and
-        let the loop continue with the next frame.
+        Protocol failures (EOF, socket errors, a garbled frame) MUST
+        propagate: run()'s supervisor is the reconnect path with the
+        backoff, and swallowing them here turns the session loop into a
+        hot spin on the dead socket (2026-12-08: one FreeSWITCH restart
+        left the thread burning a full core and logging ~330 lines/s
+        into journald for 4 days, with presence stuck connected=True).
+        Only an unexpected handler bug stays guarded: catch, count,
+        continue with the next frame while /health stays green.
         """
         try:
             content_type, _, body = self._read_frame(file_handle)
@@ -106,6 +110,8 @@ class EsIListener:
                     key, value = line.split(": ", 1)
                     event[key.strip()] = value.strip()
             self._handle(event)
+        except (ConnectionError, OSError, ValueError):
+            raise
         except Exception as error:  # noqa: BLE001 - deliberate listener guard
             self.presence.listener_errors += 1
             log(f"event listener iteration failed ({type(error).__name__}): {error}")
