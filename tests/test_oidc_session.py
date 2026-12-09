@@ -169,6 +169,24 @@ class LoginRedirectTest(unittest.TestCase):
         self.assertIn("HttpOnly", cookies[0])
         self.assertIn("_state=", cookies[0])
 
+    def test_required_group_appends_groups_scope(self):
+        # Real Pocket ID emits the groups claim ONLY when the authorize
+        # request carries the groups scope (SystemNix sso-dns.md fleet
+        # fact) - without it the group gate fails every login. The
+        # 2026-12-09 operator lockout (sso_error=group with the member
+        # correctly provisioned) was exactly this gap.
+        mgr = _manager(required_group="pbx-operator")
+        with mock.patch.object(oidc.urllib.request, "urlopen", return_value=_FakeResponse(DISCOVERY_DOC)):
+            url, _ = mgr.login_redirect()
+        self.assertIn("scope=openid+profile+email+groups", url)
+
+    def test_explicit_groups_scope_is_not_duplicated(self):
+        mgr = _manager(required_group="pbx-operator", scope="openid groups")
+        with mock.patch.object(oidc.urllib.request, "urlopen", return_value=_FakeResponse(DISCOVERY_DOC)):
+            url, _ = mgr.login_redirect()
+        self.assertIn("scope=openid+groups", url)
+        self.assertEqual(url.count("groups"), 1)
+
 
 class CallbackTest(unittest.TestCase):
     def _login(self, mgr):
