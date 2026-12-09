@@ -195,7 +195,25 @@ in
         A number with the fax feature is the safe choice — pair it with
         the same number's gateway faxDid so inbound and outbound fax
         identity is one number. Required when messaging.fax.enable is
-        true; never defaulted silently.
+        true; never defaulted silently. This is the DEFAULT identity:
+        destinations no fromByCountry rule matches present it.
+      '';
+    };
+
+    messaging.fax.fromByCountry = lib.mkOption {
+      type = lib.types.attrsOf e164;
+      default = { };
+      example = {
+        "+49" = "+496920085788";
+        "+48" = "+48223106988";
+      };
+      description = ''
+        Destination calling-code → outbound fax From-number, longest
+        prefix wins (a +49 destination faxes from the German DID).
+        Every value must be a voice-capable number of this deployment
+        (a gateway's did or faxDid, or messaging.fax.from itself) — the
+        carrier refuses From-numbers outside the account. Unmatched
+        destinations present messaging.fax.from.
       '';
     };
   };
