@@ -15,7 +15,7 @@ As found at 19:04:
 - Last CI run is 47151050256 at `52eabc8`: RED, on the duplicate `name`
   attribute of the new splice suite, fixed in `3a94d05`.
 - Working tree carries edits I did NOT make: a formatter pass (AGENTS.md
-  wording "`api ` prefix" -> "`api` prefix", FEATURES.md table
+  wording "`api` prefix" -> "`api` prefix", FEATURES.md table
   re-alignment, both ESL fixtures re-serialized, one line in the earlier
   status report) and a `flake.lock` move (one input, rev
   `36bb2486` -> `6a8b297e`, untracked input; lock-guard PASS). Left
@@ -110,7 +110,7 @@ As found at 19:04:
 - **The rule "gate FIRST, immediately" was broken twice in one
   session** — the exact rule AGENTS.md codifies for this failure class.
 - **Wasted cycles on the capture:** three bugs in my own script (CRLF
-  header split, glued originate reply, missing `api ` prefix) plus a
+  header split, glued originate reply, missing `api` prefix) plus a
   loopback leg that cannot be recorded; each cost a round trip.
 - **Python edit via a scripted replace silently did nothing**
   (`reply_text_for` not inserted; a dict with duplicate keys dropped
@@ -188,7 +188,7 @@ As found at 19:04:
     from the fixture.
 23. Status-report housekeeping: archive the two 2026-12-03 snapshots
     once their open items are resolved (check-rows pass).
-24. Update `docs/lessons/vm-testing.md` with the `api ` prefix and the
+24. Update `docs/lessons/vm-testing.md` with the `api` prefix and the
     "loopback legs cannot be recorded" facts.
 25. Update `docs/ops-runbook.md` with the capture recipe (launch
     flags, sofia self-call, codec prefs) so it is repeatable.

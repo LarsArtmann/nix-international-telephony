@@ -48,7 +48,7 @@
 
 ## d) TOTALLY FUCKED UP
 
-1. **The 2026-10-28 native-OIDC flip shipped a login that NEVER worked for group-gated surfaces — 42 days dead.** Every suite was green because the test IdP handed out `groups` for free; the first real login (today) was the first test. The recordings viewer is in the same boat. This is the issue-#5 class (features shipped dead behind green stubs) recurring at the OIDC layer: the "peer from captures" doctrine exists for wire stubs but the OIDC fake was transcribed from what the code *hoped* the IdP sent.
+1. **The 2026-10-28 native-OIDC flip shipped a login that NEVER worked for group-gated surfaces — 42 days dead.** Every suite was green because the test IdP handed out `groups` for free; the first real login (today) was the first test. The recordings viewer is in the same boat. This is the issue-#5 class (features shipped dead behind green stubs) recurring at the OIDC layer: the "peer from captures" doctrine exists for wire stubs but the OIDC fake was transcribed from what the code _hoped_ the IdP sent.
 2. **The error UX gave the user no chance to self-diagnose**: `sso_error=group` reads like "you are not in the group" while the actual state was "the app never asked for groups". A member, correctly provisioned, stared at a lie. (The typed-error design is fail-closed good; its DIAGNOSTIC content is bad.)
 3. **In-session stumbles (small, honest):** two edits failed with "read the file first" because I edited AGENTS.md/CHANGELOG.md from grep output instead of viewing them first (recovered by viewing then editing); the full-suite background job reported "Failed" because the trailing `grep -c` exits 1 on zero matches — the suite itself was OK 679/679 (exit-code discipline caught it); an `xargs` pipeline was blocked under yolo mode and was rewritten without it.
 
@@ -64,6 +64,7 @@
 ## f) Up to 50 things we should get done next (brainstorm — most are ROADMAP fuel, routed honestly)
 
 **Unblock lane (today):**
+
 1. Relock pbx-artmann `telephony.url` to the fix rev (post-push) and deploy.
 2. Live-verify the operator login end-to-end (real Pocket ID dance) — the origin verdict.
 3. Live-verify the recordings viewer login on the same deploy (same bug, same fix).
@@ -141,4 +142,4 @@
 
 ---
 
-*Report by session 2026-12-09 01:59 CET. Verification-neutral daemon commits `43fe5c4`/`22667dc` carry the fix and tests on origin/main; the hand-authored attribution is the CHANGELOG `### Fixed (2026-12-09 …)` entry. No deploy, no relock, no live IdP dance has happened.*
+_Report by session 2026-12-09 01:59 CET. Verification-neutral daemon commits `43fe5c4`/`22667dc` carry the fix and tests on origin/main; the hand-authored attribution is the CHANGELOG `### Fixed (2026-12-09 …)` entry. No deploy, no relock, no live IdP dance has happened._
