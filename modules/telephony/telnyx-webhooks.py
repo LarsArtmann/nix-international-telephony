@@ -298,6 +298,18 @@ FAX_CONNECTION_ID = os.environ.get("FAX_CONNECTION_ID", "")
 FAX_FROM_NUMBER = os.environ.get("FAX_FROM_NUMBER", "")
 
 
+# Destination calling code -> fax From ("+49=+4969…", comma-joined
+# env). The module asserts every value is an account number, so the
+# parser keeps every well-formed rule and drops only malformed shapes.
+FAX_FROM_BY_COUNTRY = {}
+
+
+for rule in os.environ.get("FAX_FROM_BY_COUNTRY", "").split(","):
+    code, sep, from_number = rule.partition("=")
+    if sep and code.startswith("+") and from_number.startswith("+"):
+        FAX_FROM_BY_COUNTRY[code] = from_number
+
+
 WHATSAPP_MAX_IMAGE_BYTES = 5 << 20  # WhatsApp image cap (video/audio/doc caps sit above the gateway read cap)
 
 
@@ -1144,6 +1156,23 @@ def telnyx_send_message(to, text, media_urls=()):
     )
 
 
+def fax_from_for(to):
+    """The outbound fax From for a destination.
+
+    Longest matching calling-code rule wins (a +49 destination faxes
+    from the German DID); destinations no rule covers present the
+    default FAX_FROM_NUMBER (messaging.fax.from).
+    """
+    digits = to.lstrip("+")
+    best = None
+    for code, from_number in FAX_FROM_BY_COUNTRY.items():
+        if digits.startswith(code.lstrip("+")) and (best is None or len(code) > len(best[0])):
+            best = (code, from_number)
+    if best:
+        return best[1]
+    return FAX_FROM_NUMBER
+
+
 def telnyx_send_fax(to, pdf):
     """Send a fax via the Telnyx Programmable Fax API. Returns (provider_ref, error).
 
@@ -1151,13 +1180,15 @@ def telnyx_send_fax(to, pdf):
     (no media staging, no public URL — unlike MMS); the per-fax
     webhook_url override pins the delivered/failed events to this
     stack's receiver independent of portal-side fax application
-    wiring.
+    wiring. The From is destination-aware: the destination country's
+    own number when a fromByCountry rule matches, the default
+    otherwise.
     """
     if not FAX_CONNECTION_ID or not FAX_FROM_NUMBER:
         return None, ACTIONABLE_FAX_DISABLED
     fields = {
         "connection_id": FAX_CONNECTION_ID,
-        "from": FAX_FROM_NUMBER,
+        "from": fax_from_for(to),
         "to": to,
         "webhook_url": PUBLIC_BASE_URL + "/telnyx/webhooks",
     }
@@ -1617,6 +1648,7 @@ class Handler(BaseHTTPRequestHandler):
                     "fax": {
                         "enabled": bool(FAX_CONNECTION_ID and FAX_FROM_NUMBER),
                         "from": FAX_FROM_NUMBER or None,
+                        "from_by_country": FAX_FROM_BY_COUNTRY or None,
                         "connection_id": FAX_CONNECTION_ID or None,
                     },
                 },

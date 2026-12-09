@@ -46,6 +46,14 @@ let
   port = toString cfg.messaging.port;
   publicBaseUrl =
     if cfg.messaging.publicBaseUrl != "" then cfg.messaging.publicBaseUrl else "https://${cfg.domain}";
+  # The voice-capable numbers a country rule may name: every gateway's
+  # own DID and faxDid. The carrier refuses From-numbers outside the
+  # account, so a rule pointing elsewhere is a send that always fails.
+  faxFleetFroms =
+    lib.optionals (cfg.messaging.fax.from != null) [ cfg.messaging.fax.from ]
+    ++ lib.concatMap (
+      gw: [ "+${gw.did}" ] ++ lib.optionals (gw.faxDid != null) [ "+${gw.faxDid}" ]
+    ) (builtins.attrValues cfg.gateways);
   # The bridge's entry plus the three modules it re-exports, in one
   # directory: the entry puts its own directory on sys.path, so the unit,
   # the stdlib suite and the signer load the same siblings the same way.
@@ -113,6 +121,12 @@ in
           message = "services.telephony.messaging.fax.from must be set when messaging.fax.enable is true (an E.164 number, ideally the same number as the gateway's faxDid).";
         }
         {
+          assertion = builtins.all (from: from == cfg.messaging.fax.from || builtins.elem from faxFleetFroms) (
+            builtins.attrValues cfg.messaging.fax.fromByCountry
+          );
+          message = "services.telephony.messaging.fax.fromByCountry must map to voice-capable numbers of this deployment (a gateway's did or faxDid, or messaging.fax.from) — the carrier refuses From-numbers outside the account.";
+        }
+        {
           # Parity with the app's own exactly-one-of secret-source
           # rejection (config.gateway_secret_sources): the bridge wires
           # webhook_secret_file below, so an inline webhook_secret must
@@ -164,6 +178,13 @@ in
           FAX_CONNECTION_ID = if cfg.messaging.fax.enable then cfg.messaging.fax.connectionId else "";
           FAX_FROM_NUMBER =
             if cfg.messaging.fax.enable && cfg.messaging.fax.from != null then cfg.messaging.fax.from else "";
+          # The per-calling-code fax From selection (longest prefix
+          # wins), comma-joined: one env line, no secret. The module
+          # assertion keeps every value inside the account, so the
+          # bridge parses the shape and keeps all well-formed rules.
+          FAX_FROM_BY_COUNTRY = lib.concatStringsSep "," (
+            lib.mapAttrsToList (code: from: "${code}=${from}") cfg.messaging.fax.fromByCountry
+          );
           PUBLIC_BASE_URL = publicBaseUrl;
           PORT = port;
         };
