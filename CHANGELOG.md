@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (2026-12-09 — the outbound fax From follows the destination's calling code)
+
+- **`messaging.fax.fromByCountry`** (options + bridge + health): destination
+  calling-code → fax From-number, longest prefix wins (a +49 destination
+  faxes from the German DID), unmatched destinations keep
+  `messaging.fax.from` as the default — the same selection shape the
+  WhatsApp lane shipped 2026-12-01, minus the thread memory (a fax has no
+  inbound binding). The module assertion keeps every value inside the
+  deployment's voice-capable numbers (a gateway's did or faxDid, or
+  `messaging.fax.from` itself — the carrier refuses From-numbers outside
+  the account), the env rides one comma-joined `FAX_FROM_BY_COUNTRY`
+  line, and `/gateway/health` reports the rules under
+  `fax.from_by_country`. Pinned by six bridge specs
+  (`FaxFromSelectionTest`) and the eval-time refusal
+  (`fax-from-by-country-outside-fleet`).
+
 ### Fixed (2026-12-09 — the operator/recordings OIDC login requested no groups scope)
 
 - **A required group now appends the `groups` scope to the authorize
