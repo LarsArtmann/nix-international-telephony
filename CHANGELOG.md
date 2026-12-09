@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-09 — the operator/recordings OIDC login requested no groups scope)
+
+- **A required group now appends the `groups` scope to the authorize
+  request** (`modules/telephony/oidc_session.py`). The manager defaulted
+  `scope="openid profile email"`, but Pocket ID emits the `groups` claim
+  ONLY when the client requests the `groups` scope (SystemNix sso-dns.md
+  fleet fact: absent, never empty, otherwise) — so the group gate
+  (`required_group not in identity["groups"]`) failed EVERY login with
+  `sso_error=group` even for a correctly-provisioned member. Proven live
+  on pbx.artmann.tech 2026-12-09: the callback rode `scope=openid
+  profile email`, Pocket ID group `pbx-operator` has the user as member,
+  the login still answered the group denial. Both consumers are fixed in
+  one place — the operator window (`api.py`) and the recordings viewer
+  (`recordings_view.py`) construct the shared manager identically. The
+  vm suites never saw it because the tests' fake IdP emitted `groups`
+  unconditionally; the specs now pin the scope derivation at the
+  manager level (append when a group is required, never duplicate an
+  explicit one), which is the real wire shape.
+- **Two specs pin the contract** (`tests/test_oidc_session.py`).
+
 ### Fixed (2026-12-08 — the textagent ESL guard could no longer reconnect)
 
 - **`text_agent_esl.py` `_pump_once` propagates protocol failures
