@@ -189,6 +189,8 @@ class OidcSessionManager:
         self.redirect_url = redirect_url
         self.required_group = required_group
         self.cookie_name = cookie_name
+        if required_group and "groups" not in scope.split():
+            scope = f"{scope} groups"
         self.scope = scope
         self.ttl_seconds = ttl_seconds
         self.discovery = _Discovery(issuer_url, timeout_seconds)
