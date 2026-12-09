@@ -444,6 +444,7 @@ class BridgeCase(unittest.TestCase):
         bridge.TELNYX_FAXES_API = f"{upstream_url}/v2/faxes"
         bridge.FAX_CONNECTION_ID = ""  # fax lane disabled unless a test enables it
         bridge.FAX_FROM_NUMBER = ""
+        bridge.FAX_FROM_BY_COUNTRY = {}
         bridge.WHATSAPP_FROM = ""  # WhatsApp lane disabled unless a test enables it
         bridge.WHATSAPP_FROMS = ()
         bridge.WHATSAPP_FROM_BY_COUNTRY = {}
@@ -1961,6 +1962,69 @@ class BridgeTest(BridgeCase):
             self.assertEqual(sent["body"]["body"], "photo incoming")
             events = [call.args[0] for call in logged.call_args_list]
             self.assertIn("inbound mms media fetch failed", events)
+
+
+class FaxFromSelectionTest(BridgeCase):
+    """Destination-based outbound fax From: the calling-code rules."""
+
+    PDF_BYTES = b"%PDF-1.4 fake fax document bytes"
+
+    def configure(self, default_from, by_country=None):
+        bridge.FAX_CONNECTION_ID = "234423"
+        bridge.FAX_FROM_NUMBER = default_from
+        bridge.FAX_FROM_BY_COUNTRY = by_country or {}
+
+    def post_fax(self, destination="+15550100002"):
+        body, content_type = multipart(
+            {"kind": "fax", "owner": "1000", "to": destination},
+            (("fax.pdf", self.PDF_BYTES, "application/pdf"),),
+            file_field="document",
+        )
+        return http(
+            "POST",
+            f"{self.base}/gateway/fax",
+            body,
+            {
+                "Authorization": f"Bearer {WEBPHONE_SECRET}",
+                "Content-Type": content_type,
+            },
+        )
+
+    def sent_from(self, destination):
+        status, _ = self.post_fax(destination)
+        self.assertEqual(status, 200)
+        wire = StubUpstreamHandler.seen[-1]["body"]
+        return wire.split(b'name="from"\r\n\r\n', 1)[1].split(b"\r\n", 1)[0].decode()
+
+    def test_country_rule_sends_from_the_destination_country_number(self):
+        self.configure("+18885120192", {"+49": "+496920085788"})
+        self.assertEqual(self.sent_from("+49603183912119"), "+496920085788")
+
+    def test_unmatched_destination_keeps_the_default_from(self):
+        self.configure("+18885120192", {"+49": "+496920085788"})
+        self.assertEqual(self.sent_from("+13127367276"), "+18885120192")
+
+    def test_longest_calling_code_wins(self):
+        self.configure("+18885120192", {"+1": "+15550100001", "+1242": "+12425550100"})
+        self.assertEqual(self.sent_from("+12425550199"), "+12425550100")
+        self.assertEqual(self.sent_from("+13127367276"), "+15550100001")
+
+    def test_no_rules_is_the_legacy_single_from(self):
+        self.configure("+18885120192")
+        self.assertEqual(bridge.fax_from_for("+49603183912119"), "+18885120192")
+
+    def test_disabled_lane_still_answers_actionable_502(self):
+        self.configure("", {})
+        status, payload = self.post_fax()
+        self.assertEqual((status, payload["error"]), (502, bridge.ACTIONABLE_FAX_DISABLED))
+        self.assertEqual(StubUpstreamHandler.seen, [])  # nothing reached upstream
+
+    def test_health_reports_the_country_rules(self):
+        self.configure("+18885120192", {"+49": "+496920085788"})
+        status, payload = http("GET", f"{self.base}/gateway/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["fax"]["from"], "+18885120192")
+        self.assertEqual(payload["fax"]["from_by_country"], {"+49": "+496920085788"})
 
 
 class WhatsAppFromSelectionTest(BridgeCase):

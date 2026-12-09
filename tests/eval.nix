@@ -939,6 +939,39 @@ let
       message = "fax.enable without any gateways.<n>.faxDid renders a fax extension no PSTN number reaches";
     }
     {
+      # A country rule pointing outside the fleet would present a From
+      # the carrier refuses on every faxed page in that country — the
+      # whole lane looks broken in exactly the destinations the rule
+      # was meant to serve.
+      name = "fax-from-by-country-outside-fleet";
+      extra = {
+        services.telephony.gateways.itsp = {
+          proxy = "sip.provider.example";
+          username = "acct";
+          passwordFile = "/run/secrets/gw";
+          did = "441632960961";
+          didDestination = "1000";
+        };
+        services.telephony.messaging = {
+          enable = true;
+          did = "+15550100000";
+          gatewaySecretFile = "/run/secrets/gw-secret";
+          telnyxApiKeyFile = "/run/secrets/telnyx-key";
+          webhookTokenFile = "/run/secrets/webhook-token";
+          fax = {
+            enable = true;
+            connectionId = "234423";
+            from = "+15550100001";
+            fromByCountry = {
+              "+49" = "+496920085788";
+              "+48" = "+48600600700";
+            };
+          };
+        };
+      };
+      message = "services.telephony.messaging.fax.fromByCountry must map to voice-capable numbers of this deployment";
+    }
+    {
       name = "messaging-gateway-inline-secret";
       extra = {
         services.telephony.messaging = {
