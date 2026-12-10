@@ -77,15 +77,14 @@ Raw ideas:
 - Simulator depth: IVR menu modeling, `--when` datetime picker,
   `--tz`/UTC-anchored mode, per-leg recording links, host-side unit
   tests for the pure logic
-- Fax depth: mailer notification on received TIFF, T.38 posture note in
-  deploy docs, TIFF/page-count validation helper
+- Fax depth: a T.38-capable trunk (DIDWW market a fax product, see
+  `docs/providers/`) plus a dedicated fax DID routed to the fax extension
+  and outbound `txfax` (nixpkgs' FreeSWITCH already ships `mod_spandsp`);
+  mailer notification on received TIFF, T.38 posture note in deploy docs,
+  TIFF/page-count validation helper. Receive-to-file and the webphone fax
+  feed already ship (`fax.enable`, `fax.feed.*`)
 - DB-backed directory (mod_pgsql + PostgreSQL) for large extension counts
 - CDR to database; sounds at 16 kHz for better prompt quality
-- Fax (T.38): nixpkgs' FreeSWITCH already ships `mod_spandsp`
-  (`rxfax`/`txfax`/`t38gateway`) — receive-to-file plus mailer
-  notification follows the voicemail/recordings patterns; needs a
-  T.38-capable trunk (DIDWW market a fax product, see
-  `docs/providers/`) and a dedicated fax DID routed to it
 - Operator MMS media tab: the MMS lane itself SHIPPED via the Telnyx
   messaging bridge (2026-09-26/29 — media fetched, capped, staged under
   `/mms-media/<token>`, delivered to the webphone hook; posture held:
@@ -141,12 +140,11 @@ Raw ideas:
   smoke for contexts where full VM suites are overkill
 - Three-browser attended-transfer E2E (RFC 5589 heavy leg); a demo
   video of the UI (website-launch pattern) once visual QA lands
-- Push seam (the audit's highest-scoring gap): ntfy/FCM facade +
-  `/hooks/ring` + the dialplan ring hook upstream explicitly waits on —
-  owner scope decision gates it (facade-only-first, transport pick
-  later); recorded as the standing open gap in AGENTS.md
-- ASR transcription facade: owner provider decision pending
-  (whisper.cpp loopback vs Google STT v2 EU vs defer)
+- Push go-live (owner): the `webphone.push.*` facade and the
+  `ringhook.*` dialplan ring hook ship; only the transport pick
+  (ntfy vs FCM) and the token on a live host remain
+- ASR go-live (owner): `webphone.asr.*` ships dark; the decision is the
+  provider (whisper.cpp loopback vs Google STT v2 EU vs none)
 - M12 summarize-button states pin in the browser E2E if `agent=true`
   is ever wired (the contract currently pins only Close)
 
@@ -192,8 +190,7 @@ Raw ideas:
   VM-testable again
 - Repo plumbing: split CI into an eval/lint matrix vs the VM job for
   faster bisect; BuildFlow ergonomics (`watch`/`diff` in the dev loop);
-  a drift-alarm-style check failing when `flake.lock` changes without a
-  CHANGELOG line; flake-update automation for the `webphone` input;
+  flake-update automation for the `webphone` input;
   a runtime `nix.nixPath` assert; ruff as the single Python formatter
   (treefmt); a pre-commit `*-DEBUG`-print ban under `packages/`;
   ahead-check wired into a timer or shell prompt; an advisory CI check
@@ -209,8 +206,6 @@ Raw ideas:
   different vulnerability scanner wired into BuildFlow; a tiny
   `scripts/doctor-host.sh` for the known host breakage classes (binfmt
   dir, store-path sandbox pins, buildflow binary staleness)
-- ~~Scheduled `nix flake update` PR cadence~~ done: monthly
-  `.github/workflows/flake-update.yml` opens a reviewable refresh PR
 - nixpkgs lock fencing: `TRACKED_INPUTS` deliberately excludes nixpkgs
   (ride-along moves are expected) — decide whether a softer signal
   (warn-only, or a CHANGELOG-mention nudge for nixpkgs rides) is worth
@@ -218,6 +213,16 @@ Raw ideas:
 - webphone staleness alarm: warn/fail when upstream webphone HEAD
   outruns the pinned rev by N commits (stale-pin visibility, decoupled
   from lock-guard)
+- Operator-API → Go port (ruling 2026-12-02, issue #9): port the
+  `modules/telephony` services first and the operator API second, only
+  when a module needs a rewrite-sized change rather than a split; sketch
+  the Go shape against the fleet stack (cqrs-htmx/httputil) in a
+  STACK.md-grade record before any code; re-run `scc` after the port and
+  update the Python-row baseline in docs; `dialplan_sim.py` stays Python
+  until then
+- Markdown corpus census (the 2026-12-09 `scc` table: 43.5k Markdown
+  lines dwarf the code) — derive the per-directory split once, then
+  decide whether any doc-class prune follows; not urgent
 - Upstream webphone: propose splitting the daemon's bulk heuristic
   commits (the 10-file `27adf4e` mixed three contract moves in one
   commit — attribution archaeology cost a whole session)
