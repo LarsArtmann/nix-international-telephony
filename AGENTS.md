@@ -518,9 +518,12 @@ The sharpest traps, inline:
   tests/nat.nix; 5090 as eval.nix's `kTestPort` and the split-trunk
   suite's `trunkProfilePort`) plus its infos (sounds.nix pinned hashes,
   the hosts/pbx 443 re-declaration); (2) `docs-gates --audit-all`
-  red on the ARCHIVED corpus, 371 unharvested items that pre-date the
-  review rounds (two thirds are September snapshots), a ratchet, not a
-  new gap; (3) `vulnix`, ~15 advisories on BUILD-closure toolchain
+  measured over the OPEN corpus only (`.docs-gates.json` sets
+  `audit_corpus: "unarchived"`: archived snapshots are closed history,
+  and scoping to them inflated the count to 506 on 2026-12-11), with the
+  pin `audit_max: 122` = the measured unharvested count at that pass —
+  a ratchet that may only fall as the "Pre-review status snapshots" TODO
+  row drains; (3) `vulnix`, ~15 advisories on BUILD-closure toolchain
   derivations (binutils, gcc, bison), not the deployed surface, and it
   can exit 2 under load. Bandit's B324 is gone from the error class
   since the test peers mark their SIP-digest MD5 `usedforsecurity=False`
