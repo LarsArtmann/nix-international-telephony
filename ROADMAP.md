@@ -23,19 +23,22 @@ Raw ideas:
   per-user keys, per-host key selection, rotation procedure, host-key
   persistence — is documented in `docs/security.md`; the remaining work
   needs the real host)
-- ~~NAT advertisement runtime test (two-NIC VM topology for
-  `natAddress`)~~ done: `checks.telephony-nat` proves the full
-  advertisement contract behind a port-forwarding router (2026-09-24)
 - `nix.gc.automatic` on prod (small disk, growing closures); a
   trusted-users/substituter posture pass; an explicit FS
   `StateDirectoryMode` pin (documented 0750); a FreeSWITCH
   sound-compat drill before each nixpkgs bump (rides the monthly PR)
+- OIDC lockout resilience (2026-12-09): a break-glass path for the
+  native-OIDC surfaces (a time-boxed loopback/allowlist bypass), a
+  surface-health probe that distinguishes "app up" from "login
+  functional" (a synthetic login against the stub IdP — `/operator/healthz`
+  stayed green through 42 dead days), and an alarm on `sso_error=group`
+  occurrences in the operator/recordings journals
 
 Shipped from this theme: fail2ban SIP + nginx/443 scanner jails, the
 security hardening guide (`docs/security.md`), the deeper edge
 verification (5061 TLS handshake, loopback-only 8021, wsprobe as suite
 assertions, manual-TLS runtime test, RTP port-range enforcement), and
-the NAT runtime suite.
+the NAT advertisement runtime suite (`checks.telephony-nat`, 2026-09-24).
 
 ### 2. PBX feature depth
 

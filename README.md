@@ -63,10 +63,17 @@ from them; the diagram maps one-to-one onto the units in
 | SIP registrations     | FreeSWITCH `internal` profile: UDP/TCP 5060, TLS 5061, WebSocket via nginx 443                                                                                                                                       |
 | International calls   | E.164 dialling routed through declarative ITSP gateways (`services.telephony.gateways`)                                                                                                                              |
 | SMS & WhatsApp        | Telnyx messaging bridge: inbound SMS/MMS and WhatsApp land in the webphone Messages tab; outbound rides the Telnyx API, and `whatsapp:+<number>` destinations use the WhatsApp channel (`messaging.whatsapp.enable`) |
+| Text agent (autopilot) | `services.telephony.textagent`: supervised SMS agent that drafts replies in the contact's language with Gemini (confidence-scored, English gloss) behind a shared-secret review API (approve/edit/discard), plus an after-hours autopilot mode with an honest identity signature, STOP suppression, VIP protection and a daily briefing |
 | AI voice agent        | Gemini voice agent (`services.telephony.agent`) answers designated DIDs and drives the call over the event socket — per-DID language, transcript + recording, health watchdog                                        |
 | Call-history index    | [pbx-lens](https://github.com/LarsArtmann/pbx-lens) (`services.telephony.pbx-lens`): searchable call/transcript index over CDRs + messaging, with backups and retention purge                                        |
+| Off-host backups      | `services.telephony.backups.*`: restic snapshots of recordings, voicemail, CDR/JSONL state and the identity DBs; `state.paths` / `state.sqliteDatabases` are the inventory the backup job rides                       |
+| Failure alerting      | `services.telephony.alerts.*`: an `OnFailure` webhook unit that fires when any telephony unit fails (`url` or `urlFile`, exactly-one-of asserted)                                                                    |
 | Inbound numbers (DID) | Gateway DID routed to an extension or ring group                                                                                                                                                                     |
 | Simultaneous ring     | Ring groups + multi-device registration per extension                                                                                                                                                                |
+| Ring + push hooks     | `ringhook.*` forwards per-extension ring/end facts from the dialplan to the webphone's `/hooks/ring`; `webphone.push.*` is the ntfy/FCM facade for missed-call and ring pushes (a transport token is owner-gated)   |
+| Dynamic SIP directory | `directory.mode = "xml_curl"`: mod_xml_curl answers REGISTER-time lookups from the webphone's derived per-session credentials, with a static fallback set for outages                                                 |
+| Trunk profile         | `trunkProfilePort` hosts the gateways on a dedicated outbound sofia profile, so an outbound INVITE egresses a socket the carrier cannot attribute to the inbound connection                                           |
+| Call detail records   | `cdr.enable` appends one CSV row per call leg to `/var/lib/freeswitch/cdr-csv/Master.csv` (read by pbx-lens and the operator window)                                                                                 |
 | Call recording        | `record_session` WAV files under `/var/lib/telephony/recordings` (browsable over HTTPS, see below)                                                                                                                   |
 | Voicemail             | Per-extension boxes, check with `*98` from your phone                                                                                                                                                                |
 | NAT traversal         | coturn STUN/TURN, credentials handed to the webphone via `config.js`                                                                                                                                                 |
@@ -233,6 +240,37 @@ All options live under `services.telephony`:
   seconds; a timer (`sweepInterval`, default 5 min) retries anything
   that failed conversion or posting, so nothing is lost to a transient
   webphone outage
+- `textagent.*` — supervised SMS agent: per-contact conversation state from
+  the bridge's webhook JSONL, Gemini drafts (confidence threshold + English
+  gloss) behind a shared-secret review API, `autopilot.mode` with
+  `workingStart`/`workingEnd`, `signature`, `vipNumbers`, `optOutKeywords`,
+  `briefing.*` and `missedCall.*` follow-ups
+- `messaging.*` — the Telnyx bridge (loopback service): inbound SMS/MMS and
+  WhatsApp into the webphone, outbound through the Telnyx API;
+  `webhookPublicKeyFile` verifies the Ed25519 webhook signature, `did` and
+  `whatsapp.dids` pick the From-numbers, `fax.from`/`fax.fromByCountry` pick
+  the fax From, `ownerExtension` scopes SMS to a mailbox
+- `backups.*` / `alerts.*` — restic repository + password (plain or `*File`)
+  with `calendar`/`pruneOpts`/`paths`, and the `OnFailure` alert webhook
+  (`url` or `urlFile`)
+- `pbx-lens.*` — call/transcript index: poll cadence and source paths
+  (`cdrFile`, `webhookLog`, `transcriptsDir`, `recordingsDir`), backup
+  staging, retention purge, native passkey/OIDC login
+- `directory.mode` — `static` (default) or `xml_curl` for session-derived
+  extension credentials via the webphone's `directory.bridge`, with
+  `staticFallbackExtensions` for outages
+- `trunkProfilePort` — host the gateways on a dedicated outbound sofia
+  profile (the carrier-side source-tuple fix)
+- `cdr.enable` — CSV call detail records (also feeds pbx-lens and the
+  operator window)
+- `ringhook.*` — dialplan ring/end facts to the webphone's `/hooks/ring`
+- `webphone.push.*` / `webphone.asr.*` / `webphone.crm.*` — settings facades
+  that ship dark until a host is given a transport token, a transcription
+  provider or a CRM machine token
+- `voicemail.*` — `mailerCommand` (voicemail-to-email) and `diskQuota`
+- `state.*` — read-only backup inventory (`state.paths`,
+  `state.sqliteDatabases`, `messagingMediaDir`) derived from what the stack
+  writes
 - `monitoring.enable` — timer-driven health check whose failing unit names the sick component (event socket dead, sofia profile down, gateway not REGED); `requireGatewayReg`, `intervalSec` tune it
 - `fail2ban.enable` — ban sources of repeated SIP auth failures (source-verified journal filter; digest auth stays the real gate — see the runbook)
 - `opsTools.enable` — operator tooling baseline on the host shell (default
@@ -351,10 +389,11 @@ transport.
 ## Development
 
 ```console
-nix flake check   # evaluates, builds packages and runs the NixOS VM test
-nix develop       # treefmt (nixfmt + prettier) + nil + the lint binaries
-                  # ruff/bandit/mypy/dprint/prettier/vulnix + vulture and gh,
-                  # all pinned to this flake's nixpkgs; installs pre-commit hooks
+nix flake check   # evaluates, builds packages, runs the VM suites, lint and doc gates
+nix develop       # treefmt (nixfmt + statix + deadnix + prettier) + nil + the
+                  # lint binaries: ruff/bandit/mypy/dprint/prettier/vulnix +
+                  # vulture and gh, all pinned to this flake's nixpkgs;
+                  # installs pre-commit hooks
 nix fmt           # treefmt, wired via flake-parts
 ```
 
@@ -384,25 +423,42 @@ location on disk, a sibling directory is only a convention:
 Layout:
 
 ```
-flake.nix                 outputs: module, demo host, packages, VM checks
-tests/                    NixOS VM tests: common.nix fixtures + dialplan /
-                          webphone / tls-turn / secrets / boot / ssh / ivr /
-                          conference / voicemail / monitoring / fail2ban /
-                          operator / fax / backup / nat / prod-boot /
-                          metal-boot suites, pbx (multi-node integration) and
-                          the browser E2E
-                          (legacyPackages.telephony-browser)
+flake.nix                 inputs, nixosModules, nixosConfigurations
+flake/{nixos,pkgs,checks,devshell}.nix
+                          the perSystem bodies: packages, checks, devShell,
+                          treefmt
+tests/                    one NixOS VM suite per feature (agent, backup, boot,
+                          browser, cdr-visibility, conference, demo-wallclock,
+                          dialplan, eval, fail2ban, fax, fax-feed,
+                          file-secrets-host, fs-cert-renewal, ivr, lens,
+                          messaging, messaging-signature, metal-boot,
+                          monitoring, native-oidc-recordings, nat,
+                          noreg-gateway{,-split,-splice,-tcp}, operator,
+                          passkey, pbx, prod-boot, secrets, ssh, textagent,
+                          theme-e2e, time-routing, tls-mode-host, tls-turn,
+                          voicemail, webphone{,-dashboard,-dynamic-directory,
+                          -empty-secret,-sso-only}), the browser E2E
+                          (legacyPackages.telephony-browser) and the stdlib
+                          Python specs run by unittest discovery
 modules/telephony/        NixOS module (services.telephony.*): options.nix
-                          interface, pbx/web/edge wiring, shared.nix derived
+                          interface over options/ (one file per group),
+                          pbx/web/edge wiring, the run-by-path Python services
+                          (voice agent, text agent, messaging bridge, ringhook,
+                          fs-directory, OIDC session), shared.nix derived
+                          values
 modules/freeswitch.nix    pure generator: Nix options -> FreeSWITCH XML config
 webphone (flake input)    the UI's dedicated repo: github:LarsArtmann/webphone
                           (v2 Go service + its services.webphone NixOS module;
                           default for webphone.package)
-packages/sounds.nix       FreeSWITCH prompts + music on hold
+packages/                 sounds.nix (prompts + music on hold),
+                          telephony-operator, telephony-recordings-view,
+                          initrd-audit
 scripts/                  operator + gate scripts: scrub-check, ahead-check,
-                          markers_check (archive-marker gate), lock-doctor,
+                          markers_check (archive-marker gate), rendering_audit,
+                          doc_counts, lock_guard + lock_move_hook (relock
+                          attribution), lock-doctor, relock-ladder (gates 2-6),
                           verify-live (deploy §5 probe), heal-pre-commit-hook,
-                          telnyx_reconcile (Telnyx account reconciler)
+                          export-catalog, telnyx_reconcile
 hosts/pbx/                demo host (QEMU-shaped, throwaway secrets)
 hosts/pbx-prod/           production host template (file secrets, ACME, CDR)
 docs/deploy.md            zero-to-first-call deployment runbook
