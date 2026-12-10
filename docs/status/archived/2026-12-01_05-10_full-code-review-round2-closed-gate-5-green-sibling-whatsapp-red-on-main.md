@@ -1,5 +1,9 @@
 # Full code review round 2 closed: gate 5 green, closing pass landed, main's CI red is a sibling's in-flight WhatsApp rename
 
+> **Live remainder:** open items live in TODO_LIST.md (Blocked (owner),
+> High/Medium Impact and the Low Impact rows) and ROADMAP.md (Operator-API
+> Go port, OIDC lockout resilience); this snapshot is closed history.
+
 _A point-in-time snapshot. Open items live in TODO_LIST.md; once every
 open item below carries a resolution marker this file moves to
 `docs/status/archived/`._

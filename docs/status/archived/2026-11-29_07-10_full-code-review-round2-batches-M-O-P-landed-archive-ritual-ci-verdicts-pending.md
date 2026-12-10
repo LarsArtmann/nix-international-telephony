@@ -1,5 +1,9 @@
 # Full code review round 2: batches M, O, P landed, archive ritual done, CI verdicts pending
 
+> **Live remainder:** open items live in TODO_LIST.md (Blocked (owner),
+> High/Medium Impact and the Low Impact rows) and ROADMAP.md (Operator-API
+> Go port, OIDC lockout resilience); this snapshot is closed history.
+
 _Point-in-time snapshot, 2026-11-29 07:10 CET. Annotate, never rewrite — when stale, route corrections inline per the marker convention. This report covers the session of 2026-11-29 05:30 to 07:10 CET (resumed after the owner's "get it all done"); it follows `2026-11-28_20-00_full-code-review-round2-main-green-again-batch-N-landed-five-slices-in-scratch.md`._
 
 ## a) Fully done (work state)

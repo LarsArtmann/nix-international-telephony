@@ -269,9 +269,11 @@ Long-form lessons live in `docs/lessons/` — **freeswitch.md** (XML
 escaping, dialplan anti-action, DTMF, mod_voicemail, sofia bind race),
 **vm-testing.md** (clock jumps, initrd gaps, TCG, interactive driver,
 eval-check patterns), **webrtc-browser.md** (SIP.js bundling, the
-four-reason browser postmortem, Selenium traps), **operating.md**
-(systemd hardening, SSH, ACME CAA, history surgery). Read the relevant
-one before touching that area. The sharpest traps, inline:
+four-reason browser postmortem, Selenium traps), **oidc-peers.md** (a
+test peer must be no more permissive than the wire; the 42-day
+groups-scope lockout), **operating.md** (systemd hardening, SSH, ACME
+CAA, history surgery). Read the relevant one before touching that area.
+The sharpest traps, inline:
 
 - In-VM stub upstreams for the messaging bridge: the bridge's Telnyx API
   base is env-overridable (`TELNYX_API_BASE`, default the real host) —
@@ -635,6 +637,18 @@ one before touching that area. The sharpest traps, inline:
   — lesson in docs/lessons/vm-testing.md ("An eval-level pin can
   bless an unbootable config"); `tests/webphone-sso-only.nix` is the
   suite that boots the lane.
+- **A Pocket ID client must request the `groups` scope.** Pocket ID
+  emits the `groups` claim only when the authorize URL asks for it, so a
+  client with a required group whose scope list omits `groups` gets a
+  valid token with no claim and every login bounces with
+  `sso_error=group` — while unit suites stay green behind an IdP fake
+  that answers claims unconditionally. `/operator/` and `/recordings/`
+  were dead that way for 42 days (2026-10-28 → 2026-12-09;
+  `/operator/healthz` never touches the login path, so it stayed green
+  throughout). `OidcSessionManager` now appends the scope when a group is
+  required: a new OIDC surface must do the same, assert the authorize
+  `Location` at the app layer, and gate its test fake on the request's
+  scope (docs/lessons/oidc-peers.md).
 - The webphone RELOCK RITUAL is codified in docs/ops-runbook.md
   ("Lock-bump runbook" — read it there): binary build first, fast
   gates, webphone suites, browser E2E on markup/bundle deltas, then a

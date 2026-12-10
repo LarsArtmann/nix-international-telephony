@@ -68,7 +68,7 @@
 1. Relock pbx-artmann `telephony.url` to the fix rev (post-push) and deploy.
 2. Live-verify the operator login end-to-end (real Pocket ID dance) — the origin verdict.
 3. Live-verify the recordings viewer login on the same deploy (same bug, same fix).
-4. Push `c1fec1d` (docs commit) if the daemon has not by report-read time.
+4. ~~Push `c1fec1d` (docs commit) if the daemon has not by report-read time.~~ done at `c1fec1d`
 5. Watch the next CI `nix flake check` run for the OIDC suites (`gh run view` with step timestamps; airtight verdict rule).
 
 **Peer/UX fidelity lane:**
@@ -84,25 +84,25 @@
 13. Audit pbx-lens's `pbx-history` OIDC login for the same groups-scope gap (its own repo).
 14. Audit the webphone `oauth2` twin (`services.webphone.oauth2.*`) for scope/claim parity with its group assumptions.
 15. Inventory EVERY client in `pbx-artmann/pocket-id/desired.json` that relies on a group claim and verify each one's requested scopes (pbx-operator, pbx-history, pbx-recordings, netbird, pbx-mail-*).
-16. Record the "groups scope must be requested" fleet fact in THIS repo's AGENTS.md (currently it lives only in pbx-artmann's archived plan) so the next OIDC consumer starts from truth.
+16. ~~Record the "groups scope must be requested" fleet fact in THIS repo's AGENTS.md (currently it lives only in pbx-artmann's archived plan) so the next OIDC consumer starts from truth.~~ done — AGENTS.md carries the fleet fact (2026-12-11)
 
 **Doc/memory lane:**
-17. HARVEST this report's (f) list into `TODO_LIST.md` / `ROADMAP.md` (docs-health, on your word).
-18. Add the mock-divergence lesson to `docs/lessons/` (the "green stubs, dead surface" OIDC variant).
-19. Update `docs/DOMAIN_LANGUAGE.md` if the operator OIDC surfaces get new vocabulary (e.g. "group gate", "scope-gated claim").
+17. ~~HARVEST this report's (f) list into `TODO_LIST.md` / `ROADMAP.md` (docs-health, on your word).~~ done (docs-health pass 2026-12-10)
+18. ~~Add the mock-divergence lesson to `docs/lessons/` (the "green stubs, dead surface" OIDC variant).~~ done — docs/lessons/oidc-peers.md
+19. ~~Update `docs/DOMAIN_LANGUAGE.md` if the operator OIDC surfaces get new vocabulary (e.g. "group gate", "scope-gated claim").~~ done — DOMAIN_LANGUAGE.md group gate / scope-gated claim / auth-functional probe
 
 **Deploy/ops hardening lane:**
 20. Design a break-glass for native-OIDC surfaces (loopback/allowlist bypass or an app-local operator account, time-boxed) so the next IdP-side bug does not lock the operator out for a deploy cycle.
 21. Add a surface-health probe that can DISTINGUISH "app up" from "OIDC login functional" (e.g. a synthetic login against the stub IdP) — today only `/operator/healthz` is probed, which stayed green for 42 dead days.
 22. Alarm on `sso_error=group` occurrences in the operator/recordings journals (a lockout signal nobody pages on today).
-23. Verify the daemon's pushed fix commit (`43fe5c4`) renders correctly on origin (heuristic message carries no verdict — the CHANGELOG entry must be the attribution; confirm it survived the push).
+23. ~~Verify the daemon's pushed fix commit (`43fe5c4`) renders correctly on origin (heuristic message carries no verdict — the CHANGELOG entry must be the attribution; confirm it survived the push).~~ done — verified on origin/main (43fe5c4 is an ancestor; the CHANGELOG entry renders)
 
 **Python→Go lane (policy-gated, from this session's scc discussion):**
 24. Decide the Go-port order per the 2026-12-02 ruling: `modules/telephony` services first, operator API second.
 25. Sketch the operator-API Go shape against the fleet HTTP stack (cqrs-htmx/httputil) — STACK.md-grade decision record before any code.
 26. When the operator API needs its next rewrite-sized change, port that piece to Go INSTEAD of extending Python (the ruling's trigger).
-27. Re-run `scc` after the port lands and update the Python-row baseline in docs.
-28. Keep `dialplan_sim.py` in Python until the operator API port forces the decision (it is offline tooling, lowest urgency).
+27. Re-run `scc` after the port lands and update the Python-row baseline in docs. **→ routed to ROADMAP "Operator-API → Go port"**
+28. ~~Keep `dialplan_sim.py` in Python until the operator API port forces the decision (it is offline tooling, lowest urgency).~~ **NOT-DO — ruling 2026-12-02 (issue #9), dialplan_sim.py stays Python until the operator-API port forces it.**
 
 **Test-infrastructure lane:**
 29. Grep the whole tree for other fake IdP/peers that emit claims unconditionally (same divergence class, different surface).
@@ -111,20 +111,20 @@
 32. Consider pinning the recordings-view app-level dance against the scope-gating fake once it exists.
 
 **CI/gate lane:**
-33. Confirm `checks.doc-counts` stays green after the docs commit lands on CI.
+33. Confirm `checks.doc-counts` stays green after the docs commit lands on CI. **→ routed to TODO_LIST "CI verdict for the OIDC scope fix"**
 34. Re-derive the flake-check verdict for the fix rev when CI finishes (workflow-filter verdict rule: event + job list, not just "success").
 35. If CI red: reproduce locally with `--no-eval-cache` before blaming the pin (eval-cache doctrine).
 
 **Housekeeping lane (noticed, not acted):**
-36. `packages/telephony-operator/__pycache__/` exists in the working tree — ensure it stays gitignored (it is invisible to the flake tree only if ignored; verify).
-37. The `scc` HTML/Markdown totals (43.5k Markdown lines) dwarf code — a docs-census is ROADMAP fuel, not urgent.
-38. The 2026-10-12 SSO plan is archived and carries the fleet fact — consider surfacing the fact into a live doc so archives stop being the only home for load-bearing truths (duplicates item 16's intent at the fleet level).
+36. ~~`packages/telephony-operator/__pycache__/` exists in the working tree — ensure it stays gitignored (it is invisible to the flake tree only if ignored; verify).~~ done — git check-ignore confirms __pycache__/ is ignored
+37. The `scc` HTML/Markdown totals (43.5k Markdown lines) dwarf code — a docs-census is ROADMAP fuel, not urgent. **→ routed to ROADMAP "Markdown corpus census"**
+38. ~~The 2026-10-12 SSO plan is archived and carries the fleet fact — consider surfacing the fact into a live doc so archives stop being the only home for load-bearing truths (duplicates item 16's intent at the fleet level).~~ done — AGENTS.md + DOMAIN_LANGUAGE.md now carry the fact
 39. `pbx-artmann` AGENTS.md: record that the operator/recordings lockout of 2026-12-09 was a stack-side scope bug (prevents a future "fix the IdP config" wild goose chase).
 40. Verify `surface-health`'s operator probe kept paging correctly through the outage window (if it probed only `/operator/healthz`, it did NOT page — that is item 21's gap made real).
 
 **Bigger arcs (ROADMAP fuel, mentioned in-session):**
-41. The Go/Zig question settled in-session (Go incremental, Zig no) — encode the verdict where the next session looks (AGENTS.md already carries the 2026-12-02 ruling; nothing new to write unless you accelerate).
-42. Operator API Go port architecture (items 24-28) as a ROADMAP row, not a TODO.
+41. ~~The Go/Zig question settled in-session (Go incremental, Zig no) — encode the verdict where the next session looks (AGENTS.md already carries the 2026-12-02 ruling; nothing new to write unless you accelerate).~~ **NOT-DO — AGENTS.md already carries the 2026-12-02 ruling.**
+42. Operator API Go port architecture (items 24-28) as a ROADMAP row, not a TODO. **→ routed to ROADMAP "Operator-API → Go port"**
 43. Evaluate whether `operator_esl.py`'s tiny ESL client should share the captured-ESL fixture contract from `tests/esl_capture.py` (it predates the capture fixtures).
 44. Consider a change-log RSS/release note for the stack when consumer-visible fixes land (pbx-artmann's relock ritual would benefit from a diff summary).
 45. Time-box: revisit the ASR/oauth2/CRM owner-gated webphone decisions only after the OIDC deploy lane closes (per the adoption audit's refresh rule).
@@ -132,7 +132,7 @@
 47. Re-run `nix flake check` locally once, post-deploy, to retire the "cheap gates only" caveat in this report.
 48. Schedule the `docs/status/` archive ritual for this report once its items are all resolved (annotate → `git mv` to archived/ + MANIFEST row).
 49. Verify nothing else consumed the default-scope manager between 2026-10-28 and today (grep git history for `OidcSessionManager(` introductions) — belt-and-braces that recordings/operator were the only two dead surfaces.
-50. Decide whether the scope-append behavior should become an explicit option (`operator.oidc.extraScopes`) or stay implicit in the manager — keep implicit unless a non-Pocket-ID IdP appears (no YAGNI option today).
+50. ~~Decide whether the scope-append behavior should become an explicit option (`operator.oidc.extraScopes`) or stay implicit in the manager — keep implicit unless a non-Pocket-ID IdP appears (no YAGNI option today).~~ **NOT-DO — keep implicit, no extraScopes option today.**
 
 ## g) Three questions I cannot figure out myself
 
