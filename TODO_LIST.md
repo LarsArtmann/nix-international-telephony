@@ -58,7 +58,7 @@
 | OIDC diagnostic surfaces: log the received scope/groups at the group-gate branch (journald, operator-safe detail level) and enrich the `sso_error=group` page (requested scope + received groups or an explicit "none received") for operator AND recordings | 🔴 `TODO` | Medium | S | 2026-12-09 report §f 8/9/12 |
 | VM suite: a scope-gating stub IdP dances the operator OIDC path end-to-end inside `nix flake check` (not just unit specs), then pin the recordings-view app-level dance against it | 🔴 `TODO` | Medium | M | 2026-12-09 report §f 11/32 |
 | App-level scope assert in `test_operator_oidc.py`: pin the authorize Location header's full scope string at the app layer (the manager-level specs already cover the append) | 🔴 `TODO` | Medium | S | 2026-12-09 report §f 31 |
-| Sibling OIDC audits for the same groups-scope gap: pbx-lens's `pbx-history` login (repo: pbx-lens), the webphone `oauth2` twin's scope/claim parity (repo: webphone), and every group-claim client in pbx-artmann's `pocket-id/desired.json` (repo: pbx-artmann) | 🔴 `TODO` | Medium | M | 2026-12-09 report §f 13-15; the fleet fact now recorded in AGENTS.md |
+| Sibling OIDC audits for the same groups-scope gap: pbx-lens's `pbx-history` login (repo: pbx-lens), the webphone `oauth2` twin's scope/claim parity (repo: webphone), and every group-claim client in pbx-artmann's Pocket ID desired-state file (repo: pbx-artmann) | 🔴 `TODO` | Medium | M | 2026-12-09 report §f 13-15; the fleet fact now recorded in AGENTS.md |
 | Alarm on `sso_error=group` occurrences in the operator/recordings journals — today a lockout is silent (the `sso_error` page is the only signal, and nobody pages on it) | 🔴 `TODO` | Medium | S | 2026-12-09 report §f 21/22 |
 
 ## Low Impact

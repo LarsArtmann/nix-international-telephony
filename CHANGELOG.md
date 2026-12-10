@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-11 — docs-health pass: the living docs stopped lying and the doc-gate battery is green)
+
+- **README sells what the stack actually ships.** Seven missing capability
+  rows (text agent, off-host backups, failure alerting, ring/push hooks,
+  dynamic SIP directory, trunk profile, CDR) and twelve missing option
+  groups in the options tour; the `tests/`, `scripts/`, `flake/` and
+  `treefmt` inventories were stale (18 of 50+ suites named, statix/deadnix
+  omitted, `flake/{nixos,pkgs,checks,devshell}.nix` unmentioned).
+- **The text agent had no row anywhere.** `services.telephony.textagent`
+  (supervised Gemini SMS drafting, review API, autopilot with STOP
+  suppression/VIP protection, briefing, missed-call follow-ups) is now in
+  README and FEATURES; the shipped-dark push/ASR/CRM facades are FEATURES
+  rows under a new `DISABLED` legend entry (code correct, externally
+  switched off), which the vocabulary gate accepts.
+- **ROADMAP pruned of shipped work:** the fax raw idea (receive + feed ship),
+  the push seam (facade + ringhook ship; only the transport pick is
+  owner-gated), the ASR "facade pending" line (the facade ships dark), the
+  lock-drift check (shipped as `checks.lock-guard` + the commit-msg hook),
+  and two struck "done" bullets (CHANGELOG owns history). New bullets: the
+  operator-API Go port order, OIDC lockout resilience (break-glass,
+  auth-functional probe, `sso_error=group` alarm), the Markdown corpus
+  census.
+- **The docs-gate battery is green** (`docs-gates run .`): freshness passed
+  after harvesting the 2026-12-09 report (12 new TODO rows, 15 inline
+  verdicts), cadence passed after archiving three fully-resolved
+  2026-11-29/12-01 snapshots (banner + row gates before `git mv`), and
+  audit-all is now scoped to the OPEN corpus (`audit_corpus:
+  "unarchived"`, pin `audit_max: 122` = the measured count) instead of
+  replaying 111 archived snapshots the skill says never to open — the 506
+  "unharvested" items that number produced were mostly closed history.
+- **New memory:** `docs/lessons/oidc-peers.md` (a test peer must be no more
+  permissive than the wire — the 42-day groups-scope lockout class), the
+  Pocket ID "request the `groups` scope" fact in AGENTS.md, and three
+  DOMAIN_LANGUAGE terms (group gate, scope-gated claim, auth-functional
+  probe). A malformed table row there (an unescaped pipe swallowed the
+  webhook-signature definition) was repaired.
+
 ### Added (2026-12-09 — the outbound fax From follows the destination's calling code)
 
 - **`messaging.fax.fromByCountry`** (options + bridge + health): destination
