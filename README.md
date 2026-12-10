@@ -5,8 +5,8 @@
 A complete open-source telephony stack for NixOS, expressed in one flake:
 **FreeSWITCH** PBX with browser-based WebRTC calling, voicemail, call recording,
 simultaneous-ring groups, STUN/TURN traversal, and an ITSP gateway for
-international numbers — all declared as Nix options and verified by a NixOS VM
-test.
+international numbers — all declared as Nix options and verified by NixOS VM
+suites, eval checks and lint gates.
 
 > This flake implements the Nix-native equivalent of the commonly recommended
 > "FusionPBX + WebRTC" stack. FusionPBX/FreePBX themselves (PHP applications
