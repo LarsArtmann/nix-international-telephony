@@ -51,9 +51,9 @@ let
   # account, so a rule pointing elsewhere is a send that always fails.
   faxFleetFroms =
     lib.optionals (cfg.messaging.fax.from != null) [ cfg.messaging.fax.from ]
-    ++ lib.concatMap (
-      gw: [ "+${gw.did}" ] ++ lib.optionals (gw.faxDid != null) [ "+${gw.faxDid}" ]
-    ) (builtins.attrValues cfg.gateways);
+    ++ lib.concatMap (gw: [ "+${gw.did}" ] ++ lib.optionals (gw.faxDid != null) [ "+${gw.faxDid}" ]) (
+      builtins.attrValues cfg.gateways
+    );
   # The bridge's entry plus the three modules it re-exports, in one
   # directory: the entry puts its own directory on sys.path, so the unit,
   # the stdlib suite and the signer load the same siblings the same way.
@@ -121,9 +121,9 @@ in
           message = "services.telephony.messaging.fax.from must be set when messaging.fax.enable is true (an E.164 number, ideally the same number as the gateway's faxDid).";
         }
         {
-          assertion = builtins.all (from: from == cfg.messaging.fax.from || builtins.elem from faxFleetFroms) (
-            builtins.attrValues cfg.messaging.fax.fromByCountry
-          );
+          assertion = builtins.all (
+            from: from == cfg.messaging.fax.from || builtins.elem from faxFleetFroms
+          ) (builtins.attrValues cfg.messaging.fax.fromByCountry);
           message = "services.telephony.messaging.fax.fromByCountry must map to voice-capable numbers of this deployment (a gateway's did or faxDid, or messaging.fax.from) — the carrier refuses From-numbers outside the account.";
         }
         {
