@@ -64,6 +64,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   rows must be inserted as whole lines and the section re-read after
   formatting (this pass lost three TODO rows that way before it was caught).
 
+- **The archive ritual is THREE gates, not two.** `docs-gates rows --strict`
+  and `rows --bare` classify TABLES only; two 2026-12-02 snapshots passed both
+  and were archived, then `scripts/markers_check.py` found 25 unmarked prose
+  §f items in EACH. Both were `git mv`'d back (byte-identical to HEAD,
+  verified) and AGENTS.md now states the rule: row gates (tables) plus the
+  marker gate (prose) before any `git mv`.
+- **Status snapshot** `docs/status/2026-12-11_05-38_docs-health-living-docs-truthful-agents-pruned-doc-gates-green.md`
+  records this pass, its evidence, and the honest state: 9 of 10 doc gates
+  green, `cadence` RED because the live corpus is 16 reports against a
+  threshold of 15 — the archive debt is real and the drain is rowed.
+
 ### Added (2026-12-09 — the outbound fax From follows the destination's calling code)
 
 - **`messaging.fax.fromByCountry`** (options + bridge + health): destination

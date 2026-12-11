@@ -350,7 +350,10 @@ touching that area. The sharpest traps, inline:
   every item carries an inline marker (`~~…~~ done at`, `Won't implement`,
   a `→ routed` arrow; `<del>` in the HTML-era files), `git mv` the file to
   `docs/status/archived/` (or `docs/planning/archived/`) in the SAME session
-  that ran a `check-rows` uniformity pass on it. Verdicts scope to the
+  that passed THREE gates on it: `docs-gates rows --strict` and `rows --bare`
+  (tables) AND `scripts/markers_check.py` over the file (prose items — the
+  row gates never see them; archiving on the row gates alone re-dirtied two
+  2026-12-02 snapshots on 2026-12-11 and had to be reverted). Verdicts scope to the
   open-work sections (§b/§c/§f/§g; planning `## Step 2` M-tables); §a/§d/§e
   stay bare. An unstruck row carrying a routed verdict beats the
   row-uniformity heuristic; a stale marker gets a `→ corrected` append,
