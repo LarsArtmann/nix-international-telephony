@@ -201,6 +201,23 @@ in
         python3 ${../tests/drift_alarm.py} --self-test | tee $out
         python3 ${../tests/drift_alarm.py} ${../TODO_LIST.md} ${../FEATURES.md} ${self} | tee -a $out
       '';
+  # Live-corpus cadence tripwire. The docs-gates `cadence` gate counts
+  # the unarchived status snapshots; no native check here covered that
+  # rule, so on 2026-12-11 the corpus reached 16 against a threshold of
+  # 15 and only a full host battery saw it. The check interpolates the
+  # status dir (not ${self}), so its drvPath moves with the corpus, not
+  # on every tree edit. The age arm is off by default: a result that
+  # moves with the wall clock is not reproducible.
+  docs-cadence =
+    pkgs.runCommand "docs-cadence"
+      {
+        meta.description = "Live status-report cadence: at most 15 unarchived reports under docs/status";
+        nativeBuildInputs = [ pkgs.python3 ];
+      }
+      ''
+        python3 ${../scripts/live_reports.py} --self-test | tee $out
+        python3 ${../scripts/live_reports.py} ${../docs/status} | tee -a $out
+      '';
   # Caddy scanner failregex proof (L1-09, decision D4): the
   # telephony-caddy-scanner filter must MATCH caddy JSON
   # scanner lines (4xx + scanner path) and REFUSE the

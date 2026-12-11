@@ -300,9 +300,9 @@ workflows and config (about 830).
 4. Same file: unauthenticated malformed payloads crash the handler
    (non-dict `data`, non-list `media`, non-ASCII bearer or URL). Type
    guards at the boundary, catch-all to a 400.
-5. Same file: outbound SMS, WhatsApp and fax sends RETRY on 5xx and on
-   timeout, which can deliver a customer's message twice. Retry only
-   when no bytes were sent.
+5. ~~Same file: outbound SMS, WhatsApp and fax sends RETRY on 5xx and on~~ done — `http_send(..., safe_to_retry=False)` for SMS, WhatsApp and the multipart send, gated on `nothing_sent(error)`; the retry contract is pinned in `tests/test_telnyx_bridge.py`
+   ~~timeout, which can deliver a customer's message twice. Retry only~~
+   ~~when no bytes were sent.~~
 6. Every stdlib HTTP client in the tree (bridge, ringhook,
    fs-directory, text agent, voice agent, reconciler) catches
    `(URLError, TimeoutError, OSError)`; `http.client.HTTPException`

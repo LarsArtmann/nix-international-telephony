@@ -32,6 +32,10 @@
 4. **`ROADMAP.md` pruned of shipped work:** fax raw idea (receive + webphone feed ship), push seam (facade + ringhook ship), ASR "facade pending" (ships dark), the lock-drift check (shipped as `checks.lock-guard` + commit-msg hook), and two struck "done" bullets. Three new bullets: operator-API Go port order (with the `scc`/baseline follow-up), OIDC lockout resilience, Markdown corpus census.
 5. **The 2026-12-09 report harvested:** 12 new TODO rows (Blocked/High/Medium/Low) and 15 inline verdicts applied with `docs-health/assets/annotate.go prose` (push commit, fleet fact, docs pass, lesson, DOMAIN_LANGUAGE, origin render, routed items, decisions).
 6. **The doc battery was driven green across all ten gates** at 13 live reports — audit-all was being measured over ALL 128 snapshots (506 phantom "unharvested" items from closed history); it now runs `audit_corpus: "unarchived"` with a measured ratchet pin (117 → 122 → **119**). Creating THIS report takes the live count to 16, so `cadence` is RED again until two more snapshots pass the archive gates (see d7).
+   → corrected later the same session: three snapshots were annotated and archived
+   (2026-12-01 15:23, 2026-12-02 07:38, 2026-12-02 10:43), so `cadence` is GREEN at
+   13 live reports and `docs-gates run .` passes 10/10; `audit_max` stays 119 (the
+   measured count) and the count arm is now a native check (`checks.docs-cadence`).
 7. **Three snapshots archived for real** (2026-11-29 07-10, 2026-12-01 05-10, 2026-12-01 05-23): each had every item struck or routed, a `> **Live remainder:**` banner, and the `rows --strict`/`--bare` gates passed BEFORE `git mv`. Live reports: 18 → 15 before this report. **Two further archives (2026-12-02 07-38 and 10-43) were attempted on the row gates alone and REVERTED — see d7.**
 8. **New memory landed:** `docs/lessons/oidc-peers.md` (a test peer must be no more permissive than the wire), `docs/lessons/nix-flake-visibility.md` (eval-cache traps, drvPath proofs, mkForce precedence), `docs/lessons/inline-traps.md` (the full trap set), the Pocket ID `groups`-scope fact in AGENTS.md, and three DOMAIN_LANGUAGE terms (group gate, scope-gated claim, auth-functional probe).
 9. **A malformed DOMAIN_LANGUAGE row repaired** (an unescaped `|` inside `<timestamp> | <raw body>` had split the webhook-signature cell and dropped its "Where used" column).
@@ -86,10 +90,10 @@
 
 **Docs gates in CI (highest leverage):**
 
-1. Wire `docs-gates run .` into the flake `checks` (or a CI step) so the battery cannot rot — M, Quality/Cleanup.
-2. Add a living-doc rendering/table-integrity arm to `scripts/rendering_audit.py` or `tests/drift_alarm.py` — M, Quality.
-3. Run `dprint check` over the living docs inside the same gate, after formatting — S, Quality.
-4. Add a table pipe-count self-test to `scripts/rendering_audit.py --self-test` (the dprint drop class) — S, Quality.
+1. Wire `docs-gates run .` into the flake `checks` (or a CI step) so the battery cannot rot — M, Quality/Cleanup. **→ open (owner dependency decision) — TODO row `docs-gates adoption`; the count arm is native today as `checks.docs-cadence`**
+2. ~~Add a living-doc rendering/table-integrity arm to `scripts/rendering_audit.py` or `tests/drift_alarm.py` — M, Quality.~~ done — landed in `tests/drift_alarm.py` (orphaned row, header-width mismatch) and wired through `checks.docs-drift`
+3. ~~Run `dprint check` over the living docs inside the same gate, after formatting — S, Quality.~~ **NOT-DO — dprint fetches its WASM plugins over the network, so it cannot run inside a hermetic flake check; the new table-integrity arm covers the damage class.**
+4. ~~Add a table pipe-count self-test to `scripts/rendering_audit.py --self-test` (the dprint drop class) — S, Quality.~~ done — four self-test cases in `tests/drift_alarm.py` (well-formed, escaped pipe, blank-line split, overflow cell) — in drift_alarm, not rendering_audit
 
 **The existing TODO queue (already rowed; do not re-mint):**
 
@@ -107,9 +111,9 @@
 
 **Drain + ratchet:**
 
-16. Annotate the twelve remaining older live reports (2026-11-27 round-1/2, 2026-12-03 sessions) item by item, then archive with the banner + row gates — L, Documentation.
-17. After the drain, ratchet `audit_max` down to the new measured count (never up) — S, Cleanup.
-18. Re-measure `annotate_max` and record its derivation in `.docs-gates.json` (or delete the key) — S, Cleanup.
+16. Annotate the twelve remaining older live reports (2026-11-27 round-1/2, 2026-12-03 sessions) item by item, then archive with the banner + row gates — L, Documentation. **→ open — TODO row `Archive the twelve older live snapshots`; three landed 2026-12-11, nine remain**
+17. After the drain, ratchet `audit_max` down to the new measured count (never up) — S, Cleanup. **→ open — TODO row `Re-measure the docs-gates pins`; the count rose to 121 as living-doc growth demoted tokens below the quorum, so the ratchet waits for the drain**
+18. Re-measure `annotate_max` and record its derivation in `.docs-gates.json` (or delete the key) — S, Cleanup. **→ open — same TODO row (`annotate_max` 43, derivation unrecorded)**
 
 **Living-doc shape:**
 

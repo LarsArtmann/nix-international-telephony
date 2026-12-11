@@ -91,6 +91,7 @@ nix run .#initrd-audit -- --platform cloud <initrd-or-toplevel>  # driver gate
 gh run view <id> --json headSha,status,conclusion,event,jobs && gh run list -b main --limit 3  # airtight CI verdict (event + job list; a cancel is not a verdict)
 python3 scripts/markers_check.py          # per-item marker gate over archived snapshots + git-history verdict-count monotonicity arm + the stub-provenance arm (every Stub*/_Fake* test peer and tests/*_stub.py needs a `Capture:` docstring line, 2026-12-03) (--self-test covers all); ALSO wired as checks.markers-check
 python3 scripts/lock_guard.py             # tracked-input lock-move attribution gate (flake.lock webphone + pbx-lens revs must appear in CHANGELOG.md; --self-test seven arms, incl. per-input independence); ALSO wired as checks.lock-guard — a webphone/pbx-lens relock without a CHANGELOG rev mention fails CI
+python3 scripts/live_reports.py docs/status  # live-report cadence tripwire: more than 15 unarchived reports fails (deterministic; `--max-age-days N --today YYYY-MM-DD` adds the age arm for a manual run); ALSO wired as checks.docs-cadence — the one docs-health gate no native check covered before 2026-12-11
 python3 -m unittest discover -s tests -t .  # the whole suite: 685 stdlib tests (scripts/doc_counts.py re-derives the number, checks.doc-counts fails on drift). Discovery is the SAME walk doc_counts.py counts, so the documented command can never run fewer suites than the gate counts — the explicit module list it replaced skipped 5 modules. Covers the messaging bridge (SMS/MMS + WhatsApp), the Telnyx reconciler, the operator API + SMS store + OIDC session + recordings view, the Gemini voice agent and its socket/HTTP E2E, the marker/rendering/doc gates, the ringhook shim (incl. the wire-contract lock) and the captured-ESL fixtures
 PW=$(cat <trunk-password-file>) TELNYX_TRUNK_USER=<user> python3 tests/vantage_probe.py --did <e164-did>  # trunk vantage probe from this IP (exit 0 SUCCESS / 2 BLOCKED_403 / 3 UNEXPECTED / 4 AUTH_LOOP; run from several machines to map the source-tuple discrimination — SUPERSEDED 2026-11-18: the 403 class is the (IP, source-port) tuple, NOT IP screening; pbx-artmann docs/evidence/2026-11-18-trunk-source-port; the fix is services.telephony.trunkProfilePort, machine-proven by tests/noreg-gateway-split.nix)
 TELNYX_API_KEY=$(cat <key>) TELNYX_WEBHOOK_TOKEN=$(cat <token>) python3 tests/whatsapp_probe.py --from <wa-did> --to <mobile> --bridge https://<host>  # WhatsApp round-trip smoke probe (exit 0 ROUND_TRIP / 2 SEND_FAILED / 3 NO_ECHO / 4 UNREACHABLE; replies on the phone close the loop)
@@ -291,6 +292,15 @@ touching that area. The sharpest traps, inline:
 - Read-only probe discipline: CI logs are for TRIAGE, local
   reproduction is for VERDICTS — prefer reproducing the failing
   artifact locally whenever it is reproducible.
+- Archive snapshots through `scripts/archive_snapshot.py` (annotate →
+  content gate → row gate → `git mv` → post-move gates, in one
+  command), never by hand-ordering the gates: the 2026-12-02 revert
+  and the 2026-12-11 hand run both re-derived the order from memory.
+- A NEW gate must be proven RED once — a crafted corpus or an
+  `--expect-fail` fixture, recorded in the check comment. A gate whose
+  failing polarity was never exercised is a build that never reached
+  its assertion (`checks.docs-cadence` shipped green-only on
+  2026-12-11; the script self-test is the only red proof so far).
 
 **Lanes and probes:**
 
@@ -378,7 +388,10 @@ touching that area. The sharpest traps, inline:
   `dprint fmt`. Insert rows as whole lines, then format the touched living
   docs and RE-READ the section (the 2026-12-11 docs pass lost three TODO
   rows this way). Never run `dprint fmt` over `docs/status/` snapshots — it
-  re-wraps verdict markers.
+  re-wraps verdict markers. `checks.docs-drift` now fails both damage
+  shapes in `TODO_LIST.md`/`FEATURES.md` (an orphaned row split off by a
+  blank line, and a row whose cell count differs from its header), so the
+  class is a gate error rather than a silent loss.
 - Test peers are written from CAPTURES, never from what the code expects
   the peer to send (issue #5: three features shipped dead behind green
   stubs). The FreeSWITCH event-socket wire lives in

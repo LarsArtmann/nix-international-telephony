@@ -1,5 +1,10 @@
 # Session closed after T09, T10 and T11: pin moved, option interface split, operator API split, CI green on the final tip
 
+> **Live remainder:** open items live in TODO_LIST.md (Blocked (owner):
+> `TRACKED_INPUTS`; Medium: the option-interface splits, option types,
+> the operator RC=1 run; Low: BuildFlow full, the runbook clause, the
+> round-1/round-2 archives); this snapshot is closed history.
+
 _A point-in-time snapshot. Open items live in TODO_LIST.md; once every
 open item below carries a resolution marker this file moves to
 `docs/status/archived/`. Scope: the 2026-12-01 19:00 to 2026-12-02 10:45
@@ -57,23 +62,36 @@ at minute 46 of the flake-check job; no step failed, the job log is gone
 ## b) PARTIALLY DONE
 
 - CI for the pushed tip `368240a` (run `46851535453`, a docs-only commit):
-  in progress at 10:43 CET, unread → open.
+  in progress at 10:43 CET, unread.
+  **→ superseded — no later record reads that run; the same tree's runs
+  `46840630193` and `46842473460` were green.**
 
 ## c) NOT STARTED
 
-- T12 `modules/telephony/telnyx-webhooks.py` (2,183 lines) → open. Scoped
-  only: it runs as one file by path from `messaging.nix`, and
+- T12 `modules/telephony/telnyx-webhooks.py` (2,183 lines). Scoped only:
+  it runs as one file by path from `messaging.nix`, and
   `tests/test_telnyx_bridge.py` patches about fifty module globals
   (`bridge.LOG_FILE`, `bridge.WHATSAPP_FROM`, `bridge.socket`,
   `bridge.http_send`, `bridge.fetch_media`, the `_ED_*` curve constants
-  and more), so the T11 wrapper seam does not carry over; a design is
+  and more), so the T11 wrapper seam did not carry over; a design was
   needed first.
+  **→ done 2026-12-02 — four modules (`telnyx_bridge_payload`,
+  `telnyx_bridge_tables`, `telnyx_bridge_trust`), stdlib suite green.**
 - T13 `text-agent.py` (2,320), T14 `voice-agent.py` (1,331), T15
-  `build_plan` in `scripts/telnyx_reconcile.py` → open.
-- T16 `lib.mkMerge` for the webphone settings chain → open.
-- T17 option types, second half → open.
-- T19 to T27 as listed in TODO_LIST.md → open.
-- BuildFlow full run after T10 and T11 → open (not run this session).
+  `build_plan` in `scripts/telnyx_reconcile.py`.
+  **→ T13/T14 done 2026-12-02 (eleven and six sibling modules); T15 is
+  out of scope by the issue #9 ruling (a Python module that needs a
+  REWRITE is ported to Go).**
+- T16 `lib.mkMerge` for the webphone settings chain.
+  **→ open — TODO row `Structural splits of the large files` (b).**
+- T17 option types, second half.
+  **→ open — TODO row `Option types, second half` (`scrapeJobs` is still
+  `listOf attrs`).**
+- T19 to T27 as listed in TODO_LIST.md.
+  **→ T22/T24/T26/T27 open in TODO_LIST; T19 covered by the marker
+  gates; T21 dropped as a second home; T23 done for DOMAIN_LANGUAGE.**
+- BuildFlow full run after T10 and T11 (not run this session).
+  **→ open — TODO row `BuildFlow full run after the T10/T11 splits`.**
 
 ## d) WHAT WENT WRONG
 
@@ -134,45 +152,89 @@ at minute 46 of the flake-check job; no step failed, the job log is gone
 
 - Unchanged: the webhook-signature fail-closed default, the `/metrics`
   consumer card, `webphone.retentionDays`, the ASR decision, the
-  whispercpp flip, the Kith machine token → open (owner).
-- Should `nix-ssh-config` join `TRACKED_INPUTS` → open (owner).
+  whispercpp flip, the Kith machine token.
+  **→ still open (owner) — TODO_LIST Blocked (owner).**
+- Should `nix-ssh-config` join `TRACKED_INPUTS`.
+  **→ open (owner) — TODO row in Blocked (owner).**
 - BuildFlow full run after the two splits: wanted now, or is CI green
-  plus the local builds enough → open (owner).
+  plus the local builds enough.
+  **→ answered 2026-12-02 — not run; tracked as the TODO row `BuildFlow
+  full run after the T10/T11 splits`.**
 
 ## g) NEXT (ranked)
 
 1. Read CI `46851535453` for `368240a`; record the verdict.
+   **→ superseded — no later record reads it; the same tree's runs
+   `46840630193` and `46842473460` were green.**
 2. Design the T12 bridge seam before any edit (which globals the tests
    patch, which are env-derived constants, which are caches).
+   **→ done 2026-12-02 — the seam was taken as the three sibling
+   modules rather than a package rewrite.**
 3. T12 split along that seam, with the before/after render script and
    both messaging VM suites.
+   **→ done 2026-12-02 — `telnyx_bridge_payload`, `telnyx_bridge_tables`
+   and `telnyx_bridge_trust`; stdlib suite green.**
 4. T13 `text-agent.py` split.
+   **→ done 2026-12-02 — eleven `text_agent_*` modules.**
 5. T14 `voice-agent.py` split.
+   **→ done 2026-12-02 — six `voice_agent_*` modules.**
 6. T15 `build_plan` split.
+   **NOT-DO — out of scope by the 2026-12-02 ruling (issue #9): the
+   reconciler engine is excluded from the split lane.**
 7. T16 `lib.mkMerge` chain.
+   **→ open — TODO row `Structural splits of the large files` (b).**
 8. T17 `*File` runtime option types.
+   **→ open — TODO row `Option types, second half`.**
 9. T17 `monitoring.scrapeJobs` submodule.
+   **→ open — still `listOf attrs`; TODO row `Option types, second
+   half`.**
 10. T17 `nullOr` over empty-string sentinels.
+    **→ open — TODO row `Option types, second half`.**
 11. Decide the `TRACKED_INPUTS` question; implement if yes.
+    **→ open (owner) — TODO row in Blocked (owner).**
 12. BuildFlow full run after T10 and T11.
+    **→ open — TODO row `BuildFlow full run after the T10/T11 splits`.**
 13. T20 operator RC=1 rerun with the log saved.
+    **→ open — TODO row `One telephony-operator VM run under load above
+    100`.**
 14. T19 archived snapshot re-verification.
+    **→ done — covered by the marker gates (130 archived files, 0
+    findings) and the ratchet (`audit_corpus: unarchived`, `audit_max:
+    119`).**
 15. Keep the api.py equality proof under `scripts/` if T12 to T15
     reuse the pattern (it lives only in the session cache now).
+    **NOT-DO — the T12 to T15 splits used per-statement AST equality;
+    no proof script was kept.**
 16. Add "run format and tests before the daemon's window" to the
     process rules.
+    **→ done — AGENTS Process rules: gate FIRST after any nix/python
+    edit, because the daemon commits within minutes.**
 17. Add "read CI after every push" to the session ritual.
+    **→ done — AGENTS Process rules: read CI after EVERY push.**
 18. Note the infra-red run `46841048626` in the CI ledger.
+    **→ done — recorded in this snapshot §d; no separate CI ledger
+    exists.**
 19. vulture hint: `api.py` `log_request` (60 percent) is whitelisted
     through the base class; nothing to do unless vulture config moves.
+    **→ no action needed — whitelisted by design.**
 20. Refresh FEATURES wording if the api.py line count is quoted anywhere.
+    **→ done — no living doc quotes the line count.**
 21. Re-run `tests/operator_js_harness.mjs` unused-variable hint
     cleanup (`healthCards`, line 136).
+    **→ done — `healthCards` is used at lines 196 and 213; the hint was
+    stale.**
 22. T21 to T27 per TODO_LIST.md.
+    **→ T22/T24/T26/T27 open in TODO_LIST; T21 dropped as a second home;
+    T23 done for DOMAIN_LANGUAGE.**
 23. `docs-gates --audit-all`: the 371 archived items (ratchet).
+    **→ done — superseded by the audit-scope change (`audit_corpus:
+    unarchived`, `audit_max: 119`).**
 24. Runbook clause: a comment-only upstream delta means identical
     derivations.
+    **→ open — TODO row `Runbook clause`.**
 25. Next webphone tag: refresh the deep-dive.
+    **→ the deep-dive belongs to pbx-lens; its refresh trigger lives in
+    AGENTS.md (access-render landing or next lens tag).**
 
 ## Questions for the owner (cannot be derived from the tree)
 

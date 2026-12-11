@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-11 — archive drain: cadence green, the count gate wired, table damage gated)
+
+- **Three more snapshots archived, `cadence` green.** The 2026-12-01 15:23,
+  2026-12-02 07:38 and 2026-12-02 10:43 reports carry a dated verdict on
+  every scoped item and now live under `docs/status/archived/`: T09 and
+  T11 to T14 closed, T15 recorded as NOT-DO by the issue #9 ruling (a
+  Python module that needs a rewrite is ported to Go), and T16/T17/T20/T22/
+  T24/T26/T27 plus the BuildFlow and runbook remainders routed to TODO
+  rows. 13 live reports against a threshold of 15; the archived corpus
+  stays at 0 findings for both gates (133 files).
+- **`checks.docs-cadence` (new) + `scripts/live_reports.py`.** The
+  docs-health `cadence` count was the one gate no native check covered, so
+  the corpus grew to 16 against a threshold of 15 while every wired check
+  stayed green. The check reads `docs/status` only (no `${self}`), is
+  deterministic, and keeps the age arm behind `--max-age-days` because a
+  result that moves with the wall clock is not reproducible.
+- **`checks.docs-drift` grew a table-integrity arm.** An orphaned row (a
+  blank line splits the table) and a row whose cell count differs from its
+  header both fail now, in `TODO_LIST.md` and `FEATURES.md`, with four
+  self-test cases. This is the dprint overflow-cell class that lost three
+  TODO rows in the previous pass and left two rows orphaned; both damage
+  shapes were repaired here.
+- **TODO_LIST: six rows added, one removed.** Added the `nix-ssh-config`
+  `TRACKED_INPUTS` owner decision, the BuildFlow full run after the splits,
+  the runbook comment-only-delta clause, the webphone styled-404 note, the
+  lint-noise triage and the round-1/round-2 review archive; removed the
+  "whole-suite verdict for the closing pass" row (closed 2026-12-01). The
+  `TRACKED_INPUTS` row and the two restored rows had also been left split
+  off by blank lines, which the new arm now catches.
+- **`docs/DOMAIN_LANGUAGE.md`: post-split citations repaired.** The
+  Extension, `usermgmt.db` and IPv4 CIDR rows still cited
+  `modules/telephony/options.nix`, which is an import list since
+  2026-12-02; they now name `options/extensions.nix`, `options/webphone.nix`
+  and `options/types.nix`. New `E.164 number` row for the `e164` option
+  type.
+- **AGENTS:** a process rule earned the hard way (read CI after EVERY push;
+  the 2026-12-02 infra-red run sat unread for an hour), the
+  `scripts/live_reports.py` command, and the table-damage gate noted next
+  to the dprint trap.
+
 ### Changed (2026-12-11 — docs-health pass: the living docs stopped lying and the doc-gate battery is green)
 
 - **README sells what the stack actually ships.** Seven missing capability
@@ -34,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   verdicts), cadence passed after archiving three fully-resolved
   2026-11-29/12-01 snapshots (banner + row gates before `git mv`), and
   audit-all is now scoped to the OPEN corpus (`audit_corpus:
-  "unarchived"`, pin `audit_max: 122` = the measured count) instead of
+  "unarchived"`, pin `audit_max: 119` = the measured count) instead of
   replaying 111 archived snapshots the skill says never to open — the 506
   "unharvested" items that number produced were mostly closed history.
 - **New memory:** `docs/lessons/oidc-peers.md` (a test peer must be no more

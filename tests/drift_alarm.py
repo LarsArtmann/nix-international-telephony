@@ -4,7 +4,7 @@
 Doc drift in this repo historically needed archaeology to notice (a feature
 shipped, its TODO row survived, and sessions re-did or re-triaged finished
 work, see the 2026-08-27 docs-health audit). This script makes the drift a
-gate error instead. Four failure classes:
+gate error instead. Five failure classes:
 
 1. Duplication: a TODO task whose stable identifiers (backtick-quoted
    spans, e.g. option or file names) overlap a FULLY_FUNCTIONAL FEATURES
@@ -21,6 +21,13 @@ gate error instead. Four failure classes:
 4. Ghost citation: a cited repo-relative path that does not exist in
    the source tree the gate runs against (the 2026-09-18 round-4
    rebuild repaired two of these by hand; the gate catches the class).
+5. Table damage: a markdown table row must sit in one contiguous block
+   with its header and carry the header's cell count. `dprint fmt`
+   reflows a table to the HEADER's width and SILENTLY DROPS overflow
+   cells, and a row appended without its leading newline lands inside
+   the previous row or after a blank line that splits the table (the
+   2026-12-11 docs pass lost three TODO rows this way, then left two
+   orphaned rows behind when they were restored).
 
 Usage: drift_alarm.py TODO_LIST.md FEATURES.md [repo-root]
        drift_alarm.py --self-test
@@ -53,6 +60,10 @@ GLOB_CHARS = set("*?[]")
 # but never in the flake source this gate sees (the committed *.example
 # template is the in-repo contract).
 LOCAL_ONLY_PATHS = {"secrets/scrub-patterns.txt"}
+# A separator row is the `| --- | --- |` line under a table header; a
+# data row sitting alone with no separator under it was split off by a
+# blank line.
+TABLE_SEPARATOR = re.compile(r"^\|[\s:*=|-]+$")
 
 
 def table_rows(text: str):
@@ -181,9 +192,55 @@ def features_status_failures(features_text: str) -> list[str]:
     return failures
 
 
+def table_integrity_failures(text: str, label: str) -> list[str]:
+    """Row-shape arm: every table row must sit in one contiguous block with
+    its header and carry the header's cell count.
+
+    This is the formatter-damage class. `dprint fmt` reflows a table to
+    the HEADER's column count and silently drops overflow cells, and a
+    row appended without its leading newline lands inside the previous
+    row or after a blank line that splits the table.
+    """
+    failures: list[str] = []
+    lines = text.splitlines()
+    total = len(lines)
+    index = 0
+    while index < total:
+        if not lines[index].startswith("|"):
+            index += 1
+            continue
+        block: list[tuple[int, str]] = []
+        while index < total and lines[index].startswith("|"):
+            block.append((index + 1, lines[index]))
+            index += 1
+        if len(block) == 1 and not TABLE_SEPARATOR.match(block[0][1]):
+            failures.append(
+                f"FAIL: {label} table row is orphaned (line {block[0][0]})\n"
+                f"  row: {block[0][1].strip()[:140]}\n"
+                "  (a blank line split the table; append rows as whole"
+                " lines with their leading newline)"
+            )
+            continue
+        header_width = block[0][1].replace("\\|", "").count("|")
+        for line_number, row in block[1:]:
+            row_width = row.replace("\\|", "").count("|")
+            if row_width != header_width:
+                failures.append(
+                    f"FAIL: {label} table row has {row_width} pipe(s), its"
+                    f" header has {header_width} (line {line_number})\n"
+                    f"  row: {row.strip()[:140]}\n"
+                    "  (a formatter reflows to the header width and drops"
+                    " overflow cells; a literal pipe in a cell needs `\\|`)"
+                )
+    return failures
+
+
 def collect_failures(todo_text: str, features_text: str, repo_root: Path) -> list[str]:
     """Return one report block per gate violation (empty list = pass)."""
     failures: list[str] = []
+
+    failures.extend(table_integrity_failures(todo_text, "TODO_LIST.md"))
+    failures.extend(table_integrity_failures(features_text, "FEATURES.md"))
 
     shipped: list[tuple[str, set[str]]] = []
     for line in features_text.splitlines():
@@ -323,6 +380,33 @@ def self_test() -> int:
                 print(f"SELF-TEST FAIL ({label}): expected a report containing {expected!r}")
             else:
                 print(f"self-test ok (arm fires): {label}")
+
+    # Table-integrity arm: a split table and an overflow cell must fire,
+    # a well-formed table (and a cell holding an escaped pipe) stays clean.
+    good_table = "| Task | Status |\n| --- | --- |\n| one | TODO |\n| two | TODO |\n"
+    if table_integrity_failures(good_table, "fixture"):
+        broken += 1
+        print("SELF-TEST FAIL (table integrity): a well-formed table was flagged")
+    else:
+        print("self-test ok (control clean): table integrity")
+    escaped_pipe = "| Task | Status |\n| --- | --- |\n| `a \\| b` | TODO |\n"
+    if table_integrity_failures(escaped_pipe, "fixture"):
+        broken += 1
+        print("SELF-TEST FAIL (table integrity): an escaped pipe was counted as a cell")
+    else:
+        print("self-test ok (control clean): escaped pipe in a cell")
+    split_table = "| Task | Status |\n| --- | --- |\n| one | TODO |\n\n| two | TODO |\n"
+    if not any("orphaned" in block for block in table_integrity_failures(split_table, "fixture")):
+        broken += 1
+        print("SELF-TEST FAIL (table integrity): a blank-line split was not flagged")
+    else:
+        print("self-test ok (arm fires): blank-line split")
+    overflow = "| Task | Status |\n| --- | --- |\n| one | TODO | extra |\n"
+    if not any("pipe(s)" in block for block in table_integrity_failures(overflow, "fixture")):
+        broken += 1
+        print("SELF-TEST FAIL (table integrity): an overflow cell was not flagged")
+    else:
+        print("self-test ok (arm fires): overflow cell")
 
     # Legend-vs-usage arm: a status outside the document's own legend
     # must fire; a legend label next to it must stay clean. The fixture

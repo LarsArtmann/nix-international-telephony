@@ -1,5 +1,10 @@
 # T09 and T10 landed: nix-ssh-config relocked with unchanged derivations, the option interface split into options/ proven by derivation identity on both systems
 
+> **Live remainder:** open items live in TODO_LIST.md (Blocked (owner):
+> `TRACKED_INPUTS`; Medium: the option-interface splits, option types,
+> the operator RC=1 run; Low: BuildFlow full, the runbook clause, the
+> round-1/round-2 archives); this snapshot is closed history.
+
 _A point-in-time snapshot. Open items live in TODO_LIST.md; once every
 open item below carries a resolution marker this file moves to
 `docs/status/archived/`. Scope: the 2026-12-01 evening and 2026-12-02
