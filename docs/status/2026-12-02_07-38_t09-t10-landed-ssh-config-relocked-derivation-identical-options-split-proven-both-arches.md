@@ -147,45 +147,91 @@ success. Pushed tip: `6709641` (bookkeeping only); its CI run
 ## g) NEXT (ranked)
 
 1. Read CI `46822596688` for `6709641` and record the verdict.
+   **→ done — run `46822596688` success, every job (§b).**
 2. Decide the `TRACKED_INPUTS` question above; if yes, extend
    `scripts/tracked_inputs.py`, `lock_guard.py` self-test and the
    commit-msg hook together.
+   **→ open (owner) — TODO row in Blocked (owner).**
 3. T11 `packages/telephony-operator/api.py` split with the equality
    proof (three test modules load it by path; keep the entry file).
+   **→ done 2026-12-02 (`0239889`) — 28 identical rendered read-model
+   outputs, 647 tests, operator VM suite, CI green.**
 4. T12 `telnyx-webhooks.py` split (bridge core, WhatsApp lane, guidance
    tables).
+   **→ done 2026-12-02 — four modules (`telnyx_bridge_payload`,
+   `telnyx_bridge_tables`, `telnyx_bridge_trust`), stdlib suite green.**
 5. T13 `text-agent.py` split (conversation state, drafting, review API,
    autopilot gates).
+   **→ done 2026-12-02 — eleven `text_agent_*` modules, stdlib suite
+   green.**
 6. T14 `voice-agent.py` split (ESL client, Gemini request shapes, call
    loop).
+   **→ done 2026-12-02 — six `voice_agent_*` modules, stdlib suite
+   green.**
 7. T15 `build_plan` in `scripts/telnyx_reconcile.py`.
+   **NOT-DO — out of scope by the 2026-12-02 ruling (issue #9): a Python
+   module that needs a REWRITE is ported to Go, and the reconciler engine
+   is excluded.**
 8. T16 `lib.mkMerge` for the webphone settings chain.
+   **→ open — TODO row `Structural splits of the large files` (b).**
 9. T17 `*File` option types (runtime existence and readability).
+   **→ open — TODO row `Option types, second half`.**
 10. T17 `monitoring.scrapeJobs` submodule type.
+    **→ open — still `listOf attrs`; TODO row `Option types, second
+    half`.**
 11. T17 `nullOr` instead of empty-string sentinels, with a deprecation
     path.
+    **→ open — TODO row `Option types, second half`.**
 12. T20 rerun the operator RC=1 gate with the log saved first.
+    **→ open — TODO row `One telephony-operator VM run under load above
+    100`.**
 13. T19 archived snapshot re-verification.
+    **→ done — covered by the marker gates (130 archived files, 0
+    findings) and the ratchet (`audit_corpus: unarchived`, `audit_max:
+    119`).**
 14. T21 to T24, T26, T27 as listed in TODO_LIST.md.
+    **→ T22/T24/T26/T27 open in TODO_LIST; T21 dropped as a second home
+    (the round-2 review report plus CHANGELOG carry the record); T23 done
+    for DOMAIN_LANGUAGE (`e164` defined, IPv4 CIDR cite fixed).**
 15. Move session scratch out of `/tmp` for good (AGENTS command note).
+    **→ done — AGENTS command note: session scratch under `~/.cache/`,
+    never `/tmp`.**
 16. Add the "log directory first, then redirect" and the `rev=<full
     sha>` facts to AGENTS.md hard-won knowledge.
+    **→ done — recorded in `docs/lessons/inline-traps.md`.**
 17. Add "a module file that is a bare list is not a module" to the
     mkForce audit notes.
+    **→ done — recorded in `docs/lessons/inline-traps.md` (a module FILE
+    that evaluates to a bare list is not a module).**
 18. Keep the splitter (rewritten from this report's description) under
     `scripts/` only if another Nix split is planned.
+    **NOT-DO — no further Nix split is planned; the splitter was session
+    scratch by design.**
 19. `docs-gates freshness --audit-all`: drain the 371 archived items
     below the ratchet (owner call per item).
+    **→ done — superseded by the audit-scope change (`audit_corpus:
+    unarchived`, `audit_max: 119`); the archived corpus is gated by
+    `markers_check` instead.**
 20. BuildFlow full run after the split (the format and nix-build steps
     re-run on the new files).
+    **→ open — TODO row `BuildFlow full run after the T10/T11 splits`.**
 21. Rerun `tests/operator_js_harness.mjs` lint hint: unused
     `healthCards` at line 136 (editor hint, harmless).
+    **→ done — `healthCards` is used at lines 196 and 213; the hint was
+    stale.**
 22. Re-derive the FEATURES check count wording if T16/T17 add checks.
+    **→ done — no check was added by T16/T17; `doc_counts.py` derives 57
+    checks.**
 23. Re-read `docs/ops-runbook.md` relock table for a "comment-only
     delta means identical derivations" clause.
+    **→ open — TODO row `Runbook clause`.**
 24. The oauth2 twin decision stays documented as a fork; refresh on the
     next webphone tag.
+    **→ open — folded into the TODO row `Sibling OIDC audits` (the
+    webphone `oauth2` twin).**
 25. Next webphone tag: refresh the 2026-11-14 deep-dive.
+    **→ the deep-dive belongs to pbx-lens; its refresh trigger lives in
+    AGENTS.md (access-render landing or next lens tag).**
 
 ## Questions for the owner (cannot be derived from the tree)
 

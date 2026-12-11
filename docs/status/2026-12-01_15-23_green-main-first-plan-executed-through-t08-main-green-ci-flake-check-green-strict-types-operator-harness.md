@@ -1,5 +1,8 @@
 # Green-main-first plan executed through T08: main green in CI, whole-suite flake check green, strict types and the operator.js harness landed
 
+> **Live remainder:** open items live in TODO_LIST.md (Blocked (owner) and
+> the Low Impact rows); this snapshot is closed history.
+
 _A point-in-time snapshot. Open items live in TODO_LIST.md; once every
 open item below carries a resolution marker this file moves to
 `docs/status/archived/`._
@@ -76,14 +79,28 @@ report has its own run.
    `56436e3f8b`): a lock move that must not race a running pipeline and
    needs a hand-authored CHANGELOG line; the 90-day gate trips about
    2026-12-22.
+   **→ done 2026-12-01 — relocked `8c083ed1` to `66d7941b`; comment-only
+   upstream delta, the `telephony-ssh`, `telephony-eval` and
+   `telephony-prod-boot` derivations are unchanged.**
 2. **T10 to T15 the six structural splits** (one session each), T16
    `lib.mkMerge` for the webphone settings, T17 the rest of the option
    types.
+   **→ T10 to T14 done 2026-12-02 (option interface plus four service
+   splits); T15 is out of scope by the issue #9 ruling; T16/T17 open in
+   TODO_LIST.**
 3. **T19 / T25 the archived corpus**: 371 unharvested items, two thirds
    September snapshots, pre-dating the review rounds; it is a ratchet,
    not a new gap, and a multi-hour harvest.
+   **→ done — T25 ratchet recorded (`audit_corpus: unarchived`,
+   `audit_max: 119`); T19 is covered by the marker gates (130 archived
+   files, 0 findings).**
 4. **T18 CDR rows for calls cancelled while ringing** (live host).
+   **→ open — live-host track, TODO row `CDR rows for calls CANCELLED
+   while ringing`.**
 5. T21 to T24, T26, T27 as listed in the plan.
+   **→ T21 dropped as a second home (the round-2 review report plus
+   CHANGELOG carry the record); T22/T24/T26/T27 open in TODO_LIST; T23
+   done for DOMAIN_LANGUAGE (`e164` defined, IPv4 CIDR cite fixed).**
 
 ## d) WHAT WENT WRONG
 
