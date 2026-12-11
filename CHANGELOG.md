@@ -44,6 +44,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   probe). A malformed table row there (an unescaped pipe swallowed the
   webhook-signature definition) was repaired.
 
+- **AGENTS.md cut from 62 KB to 29 KB without losing knowledge.** The
+  experiment-narrative section moved verbatim to
+  `docs/lessons/nix-flake-visibility.md`, the full trap set to
+  `docs/lessons/inline-traps.md` (AGENTS keeps a 17-line sharpest-traps
+  digest), and the adoption-audit status, BuildFlow history, sweep forensics
+  and relock story distilled to their enduring rules. Stale text healed on
+  the way: a formatter had turned "system prompt + API key" into a bullet
+  (breaking the intro sentence), the docs bullet's tail was orphaned,
+  `plainSuites` was attributed to `flake.nix` instead of
+  `flake/checks.nix`, and the pre-commit list claimed statix/deadnix hooks.
+- **FEATURES corrections:** the pre-commit row now names the real set
+  (nixfmt, gitleaks, changelog-headings, scrub-check at pre-commit;
+  lock-move-guard at commit-msg; statix/deadnix ride treefmt), and a stdlib
+  test-suite row states the coverage the 685 tests provide (the count literal
+  stays gate-derived in AGENTS.md).
+- **New trap recorded in AGENTS.md:** dprint's markdown plugin reformats a
+  table to the header's column count and silently DROPS overflow cells, so
+  rows must be inserted as whole lines and the section re-read after
+  formatting (this pass lost three TODO rows that way before it was caught).
+
 ### Added (2026-12-09 — the outbound fax From follows the destination's calling code)
 
 - **`messaging.fax.fromByCountry`** (options + bridge + health): destination
