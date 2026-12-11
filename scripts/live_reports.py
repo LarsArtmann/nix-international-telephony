@@ -101,10 +101,7 @@ def main(argv: list[str]) -> int:
         print(f"live-reports: oldest {oldest_path.name} is {age} day(s) old")
         if args.max_age_days and age > args.max_age_days:
             findings += 1
-            print(
-                f"live-reports: STALE — oldest report is {age} day(s) old against a "
-                f"threshold of {args.max_age_days}"
-            )
+            print(f"live-reports: STALE — oldest report is {age} day(s) old against a threshold of {args.max_age_days}")
         undated = [p.name for p in reports if p not in {d[0] for d in dated}]
     else:
         undated = [p.name for p in reports]
@@ -142,12 +139,18 @@ def self_test() -> int:
 
         # age arm: disabled by default, enforced when asked
         assert main([str(corpus), "--max-live", "9", "--today", "2026-12-19"]) == 0, "age arm off by default"
-        assert main([str(corpus), "--max-live", "9", "--max-age-days", "3", "--today", "2026-12-19"]) == 1, "age arm must fail"
-        assert main([str(corpus), "--max-live", "9", "--max-age-days", "30", "--today", "2026-12-19"]) == 0, "age arm must pass"
+        assert main([str(corpus), "--max-live", "9", "--max-age-days", "3", "--today", "2026-12-19"]) == 1, (
+            "age arm must fail"
+        )
+        assert main([str(corpus), "--max-live", "9", "--max-age-days", "30", "--today", "2026-12-19"]) == 0, (
+            "age arm must pass"
+        )
 
         # undated reports are counted, never crash the age arm
         (corpus / "notes.md").touch()
-        assert main([str(corpus), "--max-live", "5", "--max-age-days", "30", "--today", "2026-12-19"]) == 0, "undated counted"
+        assert main([str(corpus), "--max-live", "5", "--max-age-days", "30", "--today", "2026-12-19"]) == 0, (
+            "undated counted"
+        )
 
         # a missing directory is a usage error, not a silent pass
         assert main([str(root / "nope")]) == 2, "missing dir must be usage error"
