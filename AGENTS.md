@@ -302,6 +302,10 @@ touching that area. The sharpest traps, inline:
 - Proof tiers: session-proof < suite-green < airtight origin verdict
   (`gh run view` with step timestamps; a cancel is not a verdict) —
   claims in durable docs must name the tier they ride.
+- Read CI after EVERY push, not only the ones judged important: the
+  2026-12-02 infra-red run (`46841048626`, runner lost communication)
+  sat unread for over an hour and surfaced through `gh run list`, not
+  through the session that pushed it.
 
 **Fleet and store hygiene:**
 
