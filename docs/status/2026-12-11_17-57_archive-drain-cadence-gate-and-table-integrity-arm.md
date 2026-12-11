@@ -21,7 +21,7 @@ and the formatter-damage class that had silently eaten three TODO rows in
 the earlier pass is now a failure mode of `checks.docs-drift` (orphaned row,
 header-width mismatch, four self-test cases). The full stdlib suite is 685
 tests OK, `nix fmt` changes nothing, and `nix flake check --no-build
---no-eval-cache` answers *all checks passed*. What I did **not** do: prove
+--no-eval-cache` answers _all checks passed_. What I did **not** do: prove
 the new check red end-to-end, use the repo's own one-command archive ritual,
 or leave the previous entry's numbers alone.
 
@@ -103,7 +103,7 @@ or leave the previous entry's numbers alone.
     headings rc 0 · eight wired checks built (`docs-drift`, `docs-cadence`,
     `doc-counts`, `markers-check`, `rendering-audit`, `changelog-headings`,
     `lock-guard`, `archive-checklist`) · `nix flake check --no-build
-    --no-eval-cache` → *all checks passed* · `docs-gates run .` → 10/10.
+    --no-eval-cache` → _all checks passed_ · `docs-gates run .` → 10/10.
 
 ## b) PARTIALLY DONE
 

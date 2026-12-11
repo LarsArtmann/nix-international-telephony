@@ -116,7 +116,7 @@
 35. If CI red: reproduce locally with `--no-eval-cache` before blaming the pin (eval-cache doctrine).
 
 **Housekeeping lane (noticed, not acted):**
-36. ~~`packages/telephony-operator/__pycache__/` exists in the working tree — ensure it stays gitignored (it is invisible to the flake tree only if ignored; verify).~~ done — git check-ignore confirms __pycache__/ is ignored
+36. ~~`packages/telephony-operator/__pycache__/` exists in the working tree — ensure it stays gitignored (it is invisible to the flake tree only if ignored; verify).~~ done — git check-ignore confirms **pycache**/ is ignored
 37. The `scc` HTML/Markdown totals (43.5k Markdown lines) dwarf code — a docs-census is ROADMAP fuel, not urgent. **→ routed to ROADMAP "Markdown corpus census"**
 38. ~~The 2026-10-12 SSO plan is archived and carries the fleet fact — consider surfacing the fact into a live doc so archives stop being the only home for load-bearing truths (duplicates item 16's intent at the fleet level).~~ done — AGENTS.md + DOMAIN_LANGUAGE.md now carry the fact
 39. `pbx-artmann` AGENTS.md: record that the operator/recordings lockout of 2026-12-09 was a stack-side scope bug (prevents a future "fix the IdP config" wild goose chase).
