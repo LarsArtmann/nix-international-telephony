@@ -356,7 +356,11 @@ def login_wrong_password(driver):
 
       1. At the DOOR (credential verification ON, the prod posture):
          the form POST answers 401 and the page's own module writes the
-         inline #login-error line ("wrong extension or password").
+         inline #login-error line (its wording is the webphone's:
+         "Wrong phone number, extension or password." since fe93a3a7,
+         "wrong extension or password" before; the probe matches the
+         shared "extension or password" tail so a reword cannot strand
+         the runbook ladder again).
       2. At the REGISTER (verification OFF — the browser VM's documented
          fail-open posture, the boot WARN names it — or any deployment
          without phone_api_url): the session still mints, the island
@@ -386,7 +390,7 @@ def login_wrong_password(driver):
         if err.strip():
             say(f"WRONGPASS-ERROR-SHOWN: {err.strip()[:200]}")
             assert (
-                "wrong extension or password" in err.lower() or "connect" in err.lower() or "verbind" in err.lower()
+                "extension or password" in err.lower() or "connect" in err.lower() or "verbind" in err.lower()
             ), err  # nosec B101
             return
         pill_l = pill.lower()
