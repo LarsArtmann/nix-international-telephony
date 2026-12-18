@@ -91,25 +91,28 @@ let
   # one number presented by two extensions (rejection
   # domain.identities.duplicate_did: a login typed as a number must say
   # which line it binds), so one DID is declared on ONE line:
-  #   - didDestination an extension: that extension;
-  #   - didDestination a ring group: the group's FIRST declared member
-  #     (the other members present their bare extension; the group still
-  #     rings every member, only the own-number display is declared).
-  # The app validates keys as normalized extensions (our option keys are
-  # exactly the SIP logins) and rejects DIDs without dialable
-  # characters; digitString gateways satisfy both by construction.
-  # Collisions (two DIDs routing to one extension) resolve
-  # deterministically: the lexically last gateway name wins (gateways
-  # fold in name order, a later DID overwrites the line's earlier one).
+  #   - didDestination an extension: that extension; two DIDs routing
+  #     to one extension resolve deterministically, the lexically last
+  #     gateway name wins (gateways fold in name order);
+  #   - didDestination a ring group: the number is dealt to the FIRST
+  #     member that presents no number yet (declared member order), so
+  #     every member gets one number while the group's numbers last; a
+  #     number every member already has one for is declared on nobody,
+  #     and a surplus member presents the bare extension. The group
+  #     still rings every member: only the own-number display is
+  #     declared here.
   # A number another line already presents (two gateways carrying one
   # DID to two destinations) stays with its first owner and is skipped,
   # so the map satisfies the webphone's rule by construction.
+  # The app validates keys as normalized extensions (our option keys
+  # are exactly the SIP logins) and rejects DIDs without dialable
+  # characters; digitString gateways satisfy both by construction.
   webphoneIdentities =
     let
-      # present <numbers> <ext> <did>: declares did on ext unless
+      # declare <numbers> <ext> <did>: presents did on ext unless
       # another line already presents it (the number keeps its first
       # owner).
-      present =
+      declare =
         numbers: ext: did:
         if lib.any (other: other != ext && numbers.${other} == did) (builtins.attrNames numbers) then
           numbers
@@ -120,13 +123,14 @@ let
       numbers: gw:
       let
         members = cfg.ringGroups.${gw.didDestination}.members or null;
-        targets =
-          if members == null then
-            [ gw.didDestination ]
-          else
-            lib.optionals (members != [ ]) [ (lib.head members) ];
+        free = lib.findFirst (ext: !(numbers ? ${ext})) null members;
       in
-      lib.foldl' (acc: ext: present acc ext gw.did) numbers targets
+      if members == null then
+        declare numbers gw.didDestination gw.did
+      else if free == null then
+        numbers
+      else
+        declare numbers free gw.did
     ) { } (builtins.attrValues allGateways);
 
   # The policy value (edge-agnostic): the route table carries this so
