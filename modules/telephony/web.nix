@@ -86,27 +86,45 @@ let
   messagingPort = toString cfg.messaging.port;
 
   # settings.identities: extension -> presented PSTN number, derived
-  # from the stack's own routing data — each gateway's didDestination
-  # (an extension, or every member of a ring group: the group IS the
-  # inbound route, so the DID is each member's presented number). The
-  # app validates keys as normalized extensions (our option keys are
+  # from the stack's own routing data — each gateway's didDestination.
+  # The webphone's number-first lines (2026-12-03) REFUSE THE BOOT on
+  # one number presented by two extensions (rejection
+  # domain.identities.duplicate_did: a login typed as a number must say
+  # which line it binds), so one DID is declared on ONE line:
+  #   - didDestination an extension: that extension;
+  #   - didDestination a ring group: the group's FIRST declared member
+  #     (the other members present their bare extension; the group still
+  #     rings every member, only the own-number display is declared).
+  # The app validates keys as normalized extensions (our option keys are
   # exactly the SIP logins) and rejects DIDs without dialable
   # characters; digitString gateways satisfy both by construction.
   # Collisions (two DIDs routing to one extension) resolve
-  # deterministically: the lexically last gateway name wins.
+  # deterministically: the lexically last gateway name wins (gateways
+  # fold in name order, a later DID overwrites the line's earlier one).
+  # A number another line already presents (two gateways carrying one
+  # DID to two destinations) stays with its first owner and is skipped,
+  # so the map satisfies the webphone's rule by construction.
   webphoneIdentities =
     let
-      pairs = lib.concatLists (
-        lib.mapAttrsToList (
-          _: gw:
-          let
-            targets = cfg.ringGroups.${gw.didDestination}.members or [ gw.didDestination ];
-          in
-          map (ext: lib.nameValuePair ext gw.did) targets
-        ) allGateways
-      );
+      # present <numbers> <ext> <did>: declares did on ext unless
+      # another line already presents it (the number keeps its first
+      # owner).
+      present =
+        numbers: ext: did:
+        if lib.any (other: other != ext && numbers.${other} == did) (builtins.attrNames numbers) then
+          numbers
+        else
+          numbers // { ${ext} = did; };
     in
-    lib.listToAttrs pairs;
+    lib.foldl' (
+      numbers: gw:
+      let
+        members = cfg.ringGroups.${gw.didDestination}.members or null;
+        targets =
+          if members == null then [ gw.didDestination ] else lib.optionals (members != [ ]) [ (lib.head members) ];
+      in
+      lib.foldl' (acc: ext: present acc ext gw.did) numbers targets
+    ) { } (builtins.attrValues allGateways);
 
   # The policy value (edge-agnostic): the route table carries this so
   # an external edge renders the identical CSP the nginx add_header
