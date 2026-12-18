@@ -17,6 +17,35 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Nix store on the big disk, swap for the eval peaks
+        # Since the runner image moved to ubuntu-26.04 (first seen in run
+        # 48805862960, 2026-12-11) this job dies as "The hosted runner lost
+        # communication with the server": in the aggregate flake-check step
+        # (48817914183, 50265756729) and in the cross-arch eval
+        # (48838792057, 49527320301), with every serialized VM suite green
+        # in each run that reached them. The agent goes silent where the
+        # root disk holds the image plus 36 VM closures and the eval hands
+        # over to the build phase. This puts the store on /mnt (the large
+        # disk), adds 8G of swap, and writes the real headroom into the
+        # step summary so the next red run carries numbers.
+        run: |
+          {
+            echo '## Headroom before the store move'
+            df -h / /mnt
+            free -m
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          sudo mkdir -p /mnt/nix
+          [ -e /nix ] || sudo ln -s /mnt/nix /nix
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          {
+            echo '## Headroom after the store move'
+            df -h / /mnt
+            free -m
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
       - name: Make KVM accessible for the NixOS VM test
@@ -87,9 +116,24 @@ jobs:
         # are already realized, so the aggregate step builds only the
         # cheap remainder (format, doc gates, packages) and can no longer
         # stampede the runner with concurrent QEMUs.
+        # One build at a time on two cores (2026-12-18): the step used to
+        # start four builds at once (Determinate's max-jobs = auto), and
+        # this is the phase the agent goes silent in. The remainder is
+        # small (doc gates, renders, the python checks), so serialising
+        # it costs little and leaves the runner agent its own headroom.
         run: |
+          {
+            echo '## Headroom before the aggregate check'
+            df -h / /mnt
+            free -m
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           nix eval --raw .#checks.x86_64-linux.telephony-lens.drvPath > /dev/null
-          nix flake check --no-eval-cache
+          nix flake check --no-eval-cache --max-jobs 1 --cores 2
+          {
+            echo '## Headroom after the aggregate check'
+            df -h / /mnt
+            free -m
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The stdlib Python suites (telnyx reconcile engine, messaging bridge,
   # voice/text agents, the native-OIDC surfaces) run on the system python3
