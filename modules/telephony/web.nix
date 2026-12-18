@@ -121,7 +121,10 @@ let
       let
         members = cfg.ringGroups.${gw.didDestination}.members or null;
         targets =
-          if members == null then [ gw.didDestination ] else lib.optionals (members != [ ]) [ (lib.head members) ];
+          if members == null then
+            [ gw.didDestination ]
+          else
+            lib.optionals (members != [ ]) [ (lib.head members) ];
       in
       lib.foldl' (acc: ext: present acc ext gw.did) numbers targets
     ) { } (builtins.attrValues allGateways);
