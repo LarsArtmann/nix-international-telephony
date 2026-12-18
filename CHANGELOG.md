@@ -50,7 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   around both ends, so the next red run carries numbers instead of a guess. The installer
   accepts the pre-existing store directory: its directory action stats `/nix` with the
   symlink followed (`create_directory.rs`, read at `main` on 2026-12-18). Not yet proven
-  by a green run: the next push carries it.
+  by a green run: the next push carries it. A second run named the class with its
+  own number: `50312743308` on `68cb503` ran every serialized VM suite green, and the
+  aggregate step died with exit code 137 (a SIGKILL) two minutes and forty-eight
+  seconds in, which is memory exhaustion under concurrent builds, the phase the
+  one-build-at-a-time flag removes.
 
 ### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
 
