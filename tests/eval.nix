@@ -107,22 +107,83 @@ let
   publicDialplanXml = ringGroupDidEval.config.services.freeswitch.configDir."dialplan/public.xml";
   ringGroupDidToplevel = builtins.unsafeDiscardStringContext ringGroupDidEval.config.system.build.toplevel.drvPath;
 
-  # settings.identities derivation: the gateway DID presents for its
-  # ring-group destination's every member; with no gateway configured
-  # (the plain tls-mode fixtures) the key must be absent entirely.
+  # settings.identities derivation: one DID is declared on ONE line (the
+  # webphone's number-first rule) — a gateway DID presents for its
+  # destination extension, or for a ring-group destination on the
+  # group's FIRST declared member only; with no gateway configured (the
+  # plain tls-mode fixtures) the key must be absent entirely.
   identitiesCheck =
     let
       ids = ringGroupDidEval.config.services.webphone.settings.identities or { };
     in
-    if
-      ids == {
-        "1000" = "441632960961";
-        "1001" = "441632960961";
-      }
-    then
-      "PASS: identities derive extension -> gateway DID (ring-group members included)"
+    if ids == { "1000" = "441632960961"; } then
+      "PASS: identities derive extension -> gateway DID (one line per number: the ring group's first member)"
     else
       "FAIL: identities derivation wrong: ${builtins.toJSON ids}";
+
+  # The ownership rule's corners: the first member is read from member
+  # ORDER (1001 leads this group; 1000 is not in it), a DID two gateways
+  # carry to two lines stays with its first owner, and a later gateway's
+  # DID still overwrites a line's earlier one.
+  identityOwnerEval = nixpkgs.lib.nixosSystem {
+    system = pkgs.stdenv.hostPlatform.system;
+    modules = [
+      telephonyModule
+      (import ./tls-mode-host.nix)
+      {
+        services.telephony = {
+          extensions."1001".password = "eval";
+          extensions."1002".password = "eval";
+          ringGroups."2000".members = [
+            "1001"
+            "1002"
+          ];
+          gateways = {
+            a = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960001";
+              didDestination = "2000";
+            };
+            b = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960002";
+              didDestination = "1000";
+            };
+            c = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960002";
+              didDestination = "1001";
+            };
+            d = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960003";
+              didDestination = "2000";
+            };
+          };
+        };
+      }
+    ];
+  };
+
+  identityOwnerCheck =
+    let
+      ids = identityOwnerEval.config.services.webphone.settings.identities or { };
+    in
+    if ids == {
+      "1000" = "441632960002";
+      "1001" = "441632960003";
+    } then
+      "PASS: identities ownership: first member by member order, a number keeps its first owner, last gateway wins per line"
+    else
+      "FAIL: identities ownership wrong: ${builtins.toJSON ids}";
 
   identitiesAbsentCheck =
     if !(tlsEvals.self-signed.config.services.webphone.settings ? identities) then
@@ -2452,6 +2513,7 @@ in
           ringhookCheck
           csrfCheck
           identitiesCheck
+          identityOwnerCheck
           identitiesAbsentCheck
           faxCheck
           smsStoreCheck
