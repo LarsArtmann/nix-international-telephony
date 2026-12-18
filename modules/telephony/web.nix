@@ -558,8 +558,9 @@ in
           };
       }
       # Own-number display: extension -> the DID that routes to it
-      # (gateway didDestinations, ring-group members included). Absent
-      # when no gateway is configured — the app then simply shows no
+      # (gateway didDestinations; a ring group's number on its first
+      # member, see webphoneIdentities). Absent when no gateway is
+      # configured — the app then simply shows no
       # presented number.
       // lib.optionalAttrs (webphoneIdentities != { }) {
         identities = webphoneIdentities;
