@@ -121,10 +121,13 @@ let
     else
       "FAIL: identities derivation wrong: ${builtins.toJSON ids}";
 
-  # The ownership rule's corners: the first member is read from member
-  # ORDER (1001 leads this group; 1000 is not in it), a DID two gateways
-  # carry to two lines stays with its first owner, and a later gateway's
-  # DID still overwrites a line's earlier one.
+  # The ownership rule's corners, gateways folding in name order a..f:
+  # a ring group's number goes to its first UNNUMBERED member by member
+  # order (a to 1001, the group's first member; d to 1002, since 1001
+  # presents one by then), a DID two gateways carry to two lines stays
+  # with its first owner (c is skipped), a direct destination's last
+  # gateway wins (e replaces a's number on 1001), and a number every
+  # group member already has one for is declared on nobody (f).
   identityOwnerEval = nixpkgs.lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     modules = [
@@ -167,6 +170,20 @@ let
               did = "441632960003";
               didDestination = "2000";
             };
+            e = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960004";
+              didDestination = "1001";
+            };
+            f = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960005";
+              didDestination = "2000";
+            };
           };
         };
       }
@@ -180,10 +197,11 @@ let
     if
       ids == {
         "1000" = "441632960002";
-        "1001" = "441632960003";
+        "1001" = "441632960004";
+        "1002" = "441632960003";
       }
     then
-      "PASS: identities ownership: first member by member order, a number keeps its first owner, last gateway wins per line"
+      "PASS: identities ownership: ring-group numbers deal to unnumbered members in member order, a number keeps its first owner, a direct destination's last gateway wins, surplus numbers are declared on nobody"
     else
       "FAIL: identities ownership wrong: ${builtins.toJSON ids}";
 
