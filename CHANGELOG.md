@@ -45,12 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   died the same way inside the cross-arch eval). The last green run is `48622298986` on
   `1b61c43` (2026-12-10).
   The workflow now puts the Nix store on `/mnt` through a `/nix` symlink before the
- installer runs, adds 8G of swap, builds the aggregate step one derivation at a time on
- two cores (`--max-jobs 1 --cores 2`), and writes `df` and `free` into the step summary
- around both ends, so the next red run carries numbers instead of a guess. The installer
- accepts the pre-existing store directory: its directory action stats `/nix` with the
- symlink followed (`create_directory.rs`, read at `main` on 2026-12-18). Not yet proven
- by a green run: the next push carries it.
+  installer runs, adds 8G of swap, builds the aggregate step one derivation at a time on
+  two cores (`--max-jobs 1 --cores 2`), and writes `df` and `free` into the step summary
+  around both ends, so the next red run carries numbers instead of a guess. The installer
+  accepts the pre-existing store directory: its directory action stats `/nix` with the
+  symlink followed (`create_directory.rs`, read at `main` on 2026-12-18). Not yet proven
+  by a green run: the next push carries it.
 
 ### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
 
