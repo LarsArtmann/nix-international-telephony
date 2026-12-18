@@ -296,6 +296,11 @@ touching that area. The sharpest traps, inline:
   content gate → row gate → `git mv` → post-move gates, in one
   command), never by hand-ordering the gates: the 2026-12-02 revert
   and the 2026-12-11 hand run both re-derived the order from memory.
+  `git add` the annotated file BEFORE the script: its `git mv` stages
+  the index blob, so an unstaged annotation stays out of the commit
+  (2026-12-18; the status line `RM` is the tell). A `| Plan task |`
+  header is not a header to the marker gate (its first-cell list is
+  fixed: `#`, `ID`, `Task`, ...); name the first cell `Task`.
 - A NEW gate must be proven RED once — a crafted corpus or an
   `--expect-fail` fixture, recorded in the check comment. A gate whose
   failing polarity was never exercised is a build that never reached

@@ -2,7 +2,12 @@
 
 Written 2026-12-12 04:54 CET. Scope: this session only (02:04 to 04:54). The train's
 plan is `docs/planning/2026-12-11_01-40_SUPERB-retire-python-apps-into-go-apps-pareto-plan.md`
-(16 tasks); the earlier reports are the 15-28 and 22-31 snapshots of 2026-12-11.
+(16 tasks); the earlier reports are the archived 15-28 and 22-31 snapshots of
+2026-12-11 (`docs/status/archived/`).
+
+From here on this file is the train's status report: a later session appends its
+own dated section instead of adding a report (the cadence gate allows 15 live
+reports, and the branch sat at 17 before this rule).
 
 Owner answers that shaped this session: redirects for the old URLs are fine if
 needed; the Z.ai quota is back; "git commit and push as much as you like".
@@ -153,3 +158,35 @@ of writing (the `main.go` verb registration and the event-socket capture peer).
    Nothing here assumes deploy authority.
 3. The SMS tab of the operator window: the assumption is that it moves to the
    webphone Admin. Confirm, or name another home.
+
+## Session 2026-12-18 (about 15:00 to 21:40 CET): the lens slice is complete and pushed
+
+- Lens branch `go-apps-merge/operator-surfaces` at `4ec9b7f`, fourteen narrative
+  commits on main `a9eafad`: engine `42acc15`, recordings browser `9ccb431`,
+  event-socket client `ede9fd1`/`4492728`/`5c927e4`, simulate verb
+  `19e576a`/`5c18f03`, sofia parsers `31ad4a6`, health probe and monitor
+  `7c69eec`/`11d764b`/`8582924`, shared report `da9d7ed`, Ops health region,
+  `/simulate` page and six serve flags `b91f63b`, docs `4ec9b7f`.
+- Verified by the manager with the system toolchain (not the pin): `go build
+  ./...` 0, `go vet ./...` 0, `go test -count=1 ./...` ok in every package, the
+  system `golangci-lint` 2.15.0 with only the four findings older than the
+  branch; docs gates green (`check-doc-links` 0 broken, `check-doc-test-claims`
+  0 phantom, `check-agents-budget` 219 of 219, `check-nolint-ledger`,
+  `check-docs-counts`). `nix flake check` stops at `checks.pre-commit` on
+  `dashboard.templ`, the documented sandbox false positive, not this branch's
+  file.
+- The stack's 11 dialplan lanes ran against the built binary: every pin
+  matched (`~/.cache/go-apps-merge/scratch/lanes/`).
+- Defects found and fixed before the commits: three in the first health draft
+  (a failed unit read "probe failed", `sofia status` ran twice, certificate days
+  rounded up), a data race in the capture peer, two wrong assertions in a dead
+  agent's messages test.
+- Stack branch: the 15-28 and 22-31 snapshots are archived through the script
+  (cadence gate 15 of 15, PASS) and this file is the train's report.
+- The Z.ai agent quota ran out again from about 19:10 (reset 01:32); the
+  manager wrote the files directly, on Z.ai only.
+- Open: the pinned-gate verdict (`nix run .#lint`, `.#test`, started 21:35),
+  the landing (the owner's call), the differences table from the Python
+  simulator, the webphone phase (`scratch/phoneapi-spec.md` is written), the
+  stack phase (the `dialplan-sim` check moves to the lens binary only after
+  the lens lands and the input relocks).

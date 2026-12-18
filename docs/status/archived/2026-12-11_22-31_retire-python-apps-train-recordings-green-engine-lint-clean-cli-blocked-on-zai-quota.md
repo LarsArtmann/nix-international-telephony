@@ -53,22 +53,22 @@ Complete relative to their definition and verified by a command above. Nothing i
 
 ## b) PARTIALLY DONE
 
-1. **CLI error templates** — the five templates are written, the package compiles and tests green, and the only lint finding is older than the change; open: a read of the five texts against the engine's raise sites, the two missing `WayOut` lines, and the verb that produces the codes.
-2. **Engine, pinned gates** — green under the system linter only; the dev-shell pin and the art-dupl zero-group gate have not seen the package.
-3. **`go.sum` hygiene** — 26 tool-hash lines added by the system toolchain must be restored so the feature diff carries no dependency change.
-4. **Plan progress log** — the plan document still carries only the 15:28 entry; this report supersedes it for state.
-5. **Golden regeneration note** — the documented command fails under the system toolchain; whether it also fails under the pin is open.
+1. **CLI error templates** — the five templates are written, the package compiles and tests green, and the only lint finding is older than the change; open: a read of the five texts against the engine's raise sites, the two missing `WayOut` lines, and the verb that produces the codes. → done at `19e576a` (the verb, every template with its `WayOut`); the messages test `da9d7ed`
+2. **Engine, pinned gates** — green under the system linter only; the dev-shell pin and the art-dupl zero-group gate have not seen the package. → open — riding the pinned-gate run of 2026-12-18 (f33)
+3. **`go.sum` hygiene** — 26 tool-hash lines added by the system toolchain must be restored so the feature diff carries no dependency change. → done — never committed: the branch carries no `go.sum` or `go.mod` change
+4. **Plan progress log** — the plan document still carries only the 15:28 entry; this report supersedes it for state. → superseded — the 04-54 train report is the progress log from here
+5. **Golden regeneration note** — the documented command fails under the system toolchain; whether it also fails under the pin is open. → open — the documented order fails under the system toolchain; unverified under the pin (f34)
 
 ## c) NOT STARTED
 
-1. **CLI verb `pbx-lens simulate`** — `cmd/pbx-lens/simulate.go`, its test, the verb map and usage line in `cmd/pbx-lens/main.go` (contract fixed in appendix A).
-2. **Live PBX health** — spec document, package `internal/pbxhealth` (event-socket probe, sofia and gateway parsers, unit states, certificate expiry), the `pbxhealth` handlers and cards, `/frag/pbx-health`, `/api/pbx-health`, serve flags.
-3. **Simulator page** — `/simulate` form and result page, nav link, route-table rows, goldens.
-4. **pbx-lens docs and gates** — FEATURES, DOMAIN_LANGUAGE (with the Python-differences table), CHANGELOG, AGENTS, nolint-ledger check, full pinned gates, race tests, `nix build`.
-5. **webphone native phone API** (plan tasks 7 to 10) — config block, `internal/pbx` native source, native `/phone-api` routes replacing the proxy, gates, docs.
-6. **Stack** (plan tasks 11 to 14) — relock, module switch, `dialplan-sim` lanes on the lens binary, deletion of both Python apps and six Python suites, VM-suite rewrites, doc counts, docs.
-7. **pbx-artmann** (plan task 15) — config: drop the operator and recordings wiring, obsolete IdP clients and groups, probes to the lens.
-8. **Landing** (plan task 16) — commits, prove-before-lock, push, fast-forward the mains, CI verdicts, annotate and archive the plan.
+1. **CLI verb `pbx-lens simulate`** — `cmd/pbx-lens/simulate.go`, its test, the verb map and usage line in `cmd/pbx-lens/main.go` (contract fixed in appendix A). → done at `19e576a`, `5c18f03`, `da9d7ed`
+2. **Live PBX health** — spec document, package `internal/pbxhealth` (event-socket probe, sofia and gateway parsers, unit states, certificate expiry), the `pbxhealth` handlers and cards, `/frag/pbx-health`, `/api/pbx-health`, serve flags. → done at `ede9fd1`, `31ad4a6`, `7c69eec`, `8582924`, `b91f63b`
+3. **Simulator page** — `/simulate` form and result page, nav link, route-table rows, goldens. → done at `b91f63b` (a GET form, no POST: the page works without scripts)
+4. **pbx-lens docs and gates** — FEATURES, DOMAIN_LANGUAGE (with the Python-differences table), CHANGELOG, AGENTS, nolint-ledger check, full pinned gates, race tests, `nix build`. → docs done at `4ec9b7f`; the Python-differences table and the pinned gates → open — f30, f33
+5. **webphone native phone API** (plan tasks 7 to 10) — config block, `internal/pbx` native source, native `/phone-api` routes replacing the proxy, gates, docs. → open — the next phase (spec written 2026-12-18: `scratch/phoneapi-spec.md`)
+6. **Stack** (plan tasks 11 to 14) — relock, module switch, `dialplan-sim` lanes on the lens binary, deletion of both Python apps and six Python suites, VM-suite rewrites, doc counts, docs. → open — after both Go repos land
+7. **pbx-artmann** (plan task 15) — config: drop the operator and recordings wiring, obsolete IdP clients and groups, probes to the lens. → open — the last repo of the train
+8. **Landing** (plan task 16) — commits, prove-before-lock, push, fast-forward the mains, CI verdicts, annotate and archive the plan. → open — commit and push granted 2026-12-18; the mains wait for the owner
 
 ## d) TOTALLY FUCKED UP
 
@@ -101,62 +101,62 @@ What I forgot, what I could have done better, what is still open:
 
 Each line is one item for one subagent (one file or one test) unless marked "manager", which is a single command. `lens` first because the stack relock needs it.
 
-1. lens, review: read the five templates in `cmd/pbx-lens/cli_messages.go` against the raise sites in `internal/dialplan` and correct every untrue sentence.
-2. lens, manager: `git restore go.sum` after the last system-toolchain run, then confirm with `git status`.
-3. lens: `cmd/pbx-lens/simulate.go`, the verb and `runSimulate(args, out) error`, contract in appendix A.
-4. lens: `cmd/pbx-lens/simulate_test.go`, the stack's 12 lane expectations over the stack fixture dialplan, plus the error cases.
-5. lens: `cmd/pbx-lens/main.go`, the `simulate` entry in the verb map and the usage line.
-6. lens: `cmd/pbx-lens/cli_messages_test.go`, render the real simulate errors through the CLI renderer and assert no fallback text and no empty placeholder.
-7. lens, manager: run the 12 lane command lines by hand against the built lens binary and record each output (first proof the Go engine satisfies the lanes).
-8. spec: `~/.cache/go-apps-merge/scratch/pbxhealth-spec.md`, re-dispatch of the failed item (routes, event-socket frames, parsers, unit states, certificates, permissions, gaps).
-9. lens: `internal/pbxhealth/esl.go`, a client limited to connect, auth and one status command with a deadline.
-10. lens: `internal/pbxhealth/esl_test.go`, replaying the stack's captured auth exchange.
-11. lens: `internal/pbxhealth/sofia.go`, parsers for `sofia status` and `sofia status gateway <name>`.
-12. lens: `internal/pbxhealth/sofia_test.go`, over the reply text the spec quotes.
-13. lens: `internal/pbxhealth/health.go`, the report model: profiles, gateways, unit states, certificate expiry, one status per card.
-14. lens: `internal/pbxhealth/health_test.go`.
-15. lens: `internal/web/pbxhealth.go`, `GET /frag/pbx-health` and `GET /api/pbx-health`, unwired answers 503.
-16. lens: `internal/web/pbxhealth_test.go`.
-17. lens: `internal/web/pbxhealth.templ`, the cards fragment.
-18. lens: `internal/web/ops.templ`, the health region on the ops page.
-19. lens: `internal/web/simulate.go`, `GET` and `POST /simulate` (load failure 503, input error 400).
-20. lens: `internal/web/simulate.templ`, the form and the result.
-21. lens: `internal/web/simulate_test.go`, handler tests and the `page_simulate` golden.
-22. lens: `internal/web/calls.templ`, the Simulate nav link.
-23. lens: `internal/web/server.go`, the four new mounts.
-24. lens: `internal/web/endpoints_test.go`, the route-table rows.
-25. lens: `internal/web/caching_test.go`, literal-pattern and streaming counts.
-26. lens, manager: regenerate goldens once and diff them against the nav anchors.
-27. lens: `internal/serve/serve.go` and `cmd/pbx-lens/serve.go`, the flags `-dialplan-dir`, `-esl-password-file`, `-units`, `-tls-cert-file`.
-28. lens: the serve flag test.
-29. lens: `docs/FEATURES.md`.
-30. lens: `docs/DOMAIN_LANGUAGE.md`, with the Python-differences table from the previous report's appendix.
-31. lens: `CHANGELOG.md`.
-32. lens: `AGENTS.md` (budget 219 lines), including the golden command and em-dash notes.
-33. lens, manager: pinned `golangci-lint run ./...`, the dedup gate, `cqrs-lint`, the docs gates, `go test -race ./...`, `nix build`.
-34. lens: `internal/web/golden_pages_test.go`, the doc comment, once verified under the pin.
-35. phone, manager: fast-forward the worktree again (11 behind).
-36. spec: `~/.cache/go-apps-merge/scratch/phoneapi-spec.md`, the `/phone-api` routes, the three event-socket commands, the voicemail store, both CDR templates, auth, the island's JS contract.
-37. phone: the `phone_api` config block.
-38. phone: the config block test.
-39. phone: `internal/pbx` event-socket client for the three fixed command shapes.
-40. phone: `internal/pbx` voicemail store reader, read-only.
-41. phone: `internal/pbx` CDR reader for both templates.
-42. phone: `internal/pbx` audio opener with containment.
-43. phone: the four `internal/pbx` test files.
-44. phone: native `/phone-api` handlers replacing the proxy in `internal/server/platform/proxy.go`.
-45. phone: the handler tests ported from `proxy_test.go`, wire pins over the voicemail fixture.
-46. phone: docs (error registry, AGENTS, changelog) and manager gates (fmt, arch guards, buildflow, `nix build .#webphone`, smoke).
-47. stack, manager: fast-forward the worktree again (4 behind).
-48. stack: `flake/checks.nix`, the `dialplan-sim` lanes flags-first on the lens binary with the re-pinned needles.
-49. stack: modules (webphone `phone_api` settings, read-only bind and ACL group, lens flags and credential, deletion of the operator and recordings units, options and nginx routes).
-50. stack: tests (phone-API VM suite against webphone, lens VM suite with recordings, health and simulate, deletion of the six Python suites and the JS harness), then docs and counts; then the pbx-artmann config and the landing of plan task 16.
+1. lens, review: read the five templates in `cmd/pbx-lens/cli_messages.go` against the raise sites in `internal/dialplan` and correct every untrue sentence. → done at `da9d7ed` (the messages test renders each refusal through the real error library)
+2. lens, manager: `git restore go.sum` after the last system-toolchain run, then confirm with `git status`. → done — never committed
+3. lens: `cmd/pbx-lens/simulate.go`, the verb and `runSimulate(args, out) error`, contract in appendix A. → done at `19e576a`
+4. lens: `cmd/pbx-lens/simulate_test.go`, the stack's 12 lane expectations over the stack fixture dialplan, plus the error cases. → done at `19e576a`, `5c18f03`
+5. lens: `cmd/pbx-lens/main.go`, the `simulate` entry in the verb map and the usage line. → done at `19e576a`
+6. lens: `cmd/pbx-lens/cli_messages_test.go`, render the real simulate errors through the CLI renderer and assert no fallback text and no empty placeholder. → done at `da9d7ed` as `simulate_messages_test.go`
+7. lens, manager: run the 12 lane command lines by hand against the built lens binary and record each output (first proof the Go engine satisfies the lanes). → done 2026-12-18 — the 11 lane commands, every pin matched (`scratch/lanes/`)
+8. spec: `~/.cache/go-apps-merge/scratch/pbxhealth-spec.md`, re-dispatch of the failed item (routes, event-socket frames, parsers, unit states, certificates, permissions, gaps). → done 2026-12-18 — `scratch/pbxhealth-spec.md`
+9. lens: `internal/pbxhealth/esl.go`, a client limited to connect, auth and one status command with a deadline. → done at `ede9fd1`, `5c927e4`
+10. lens: `internal/pbxhealth/esl_test.go`, replaying the stack's captured auth exchange. → done at `4492728`
+11. lens: `internal/pbxhealth/sofia.go`, parsers for `sofia status` and `sofia status gateway <name>`. → done at `31ad4a6`
+12. lens: `internal/pbxhealth/sofia_test.go`, over the reply text the spec quotes. → done at `31ad4a6`
+13. lens: `internal/pbxhealth/health.go`, the report model: profiles, gateways, unit states, certificate expiry, one status per card. → done at `7c69eec`
+14. lens: `internal/pbxhealth/health_test.go`. → done at `8582924`
+15. lens: `internal/web/pbxhealth.go`, `GET /frag/pbx-health` and `GET /api/pbx-health`, unwired answers 503. → done at `b91f63b`
+16. lens: `internal/web/pbxhealth_test.go`. → done at `b91f63b`
+17. lens: `internal/web/pbxhealth.templ`, the cards fragment. → done at `b91f63b`
+18. lens: `internal/web/ops.templ`, the health region on the ops page. → done at `b91f63b`
+19. lens: `internal/web/simulate.go`, `GET` and `POST /simulate` (load failure 503, input error 400). → done at `b91f63b` (GET only)
+20. lens: `internal/web/simulate.templ`, the form and the result. → done at `b91f63b`
+21. lens: `internal/web/simulate_test.go`, handler tests and the `page_simulate` golden. → done at `b91f63b`
+22. lens: `internal/web/calls.templ`, the Simulate nav link. → done at `b91f63b`
+23. lens: `internal/web/server.go`, the four new mounts. → done at `b91f63b` (three mounts: no `/api/simulate`)
+24. lens: `internal/web/endpoints_test.go`, the route-table rows. → done at `b91f63b`
+25. lens: `internal/web/caching_test.go`, literal-pattern and streaming counts. → done at `b91f63b` (23 literal patterns, 8 streaming and age routes)
+26. lens, manager: regenerate goldens once and diff them against the nav anchors. → done at `b91f63b`
+27. lens: `internal/serve/serve.go` and `cmd/pbx-lens/serve.go`, the flags `-dialplan-dir`, `-esl-password-file`, `-units`, `-tls-cert-file`. → done at `b91f63b` (six flags, in `internal/serve`)
+28. lens: the serve flag test. → done at `b91f63b` (`internal/serve/pbxhealth_test.go`)
+29. lens: `docs/FEATURES.md`. → done at `4ec9b7f` (the root FEATURES.md)
+30. lens: `docs/DOMAIN_LANGUAGE.md`, with the Python-differences table from the previous report's appendix. → done at `4ec9b7f` (the section); the Python-differences table → open — not written
+31. lens: `CHANGELOG.md`. → done at `4ec9b7f`
+32. lens: `AGENTS.md` (budget 219 lines), including the golden command and em-dash notes. → done at `4ec9b7f` (219 of 219 lines); the golden and em-dash notes → open — docs/gotchas.md carries the golden traps
+33. lens, manager: pinned `golangci-lint run ./...`, the dedup gate, `cqrs-lint`, the docs gates, `go test -race ./...`, `nix build`.→ open — running 2026-12-18 (`nix run .#lint`, `.#test`); checks.pre-commit's templ leg is the known sandbox false positive
+34. lens: `internal/web/golden_pages_test.go`, the doc comment, once verified under the pin. → done at `4ec9b7f` for the new goldens; the command order under the pin → open — f5
+35. phone, manager: fast-forward the worktree again (11 behind). → done 2026-12-18 (the phone worktree at main `735b2161`)
+36. spec: `~/.cache/go-apps-merge/scratch/phoneapi-spec.md`, the `/phone-api` routes, the three event-socket commands, the voicemail store, both CDR templates, auth, the island's JS contract. → done 2026-12-18 — `scratch/phoneapi-spec.md`
+37. phone: the `phone_api` config block.→ open — the webphone phase
+38. phone: the config block test.→ open — the webphone phase
+39. phone: `internal/pbx` event-socket client for the three fixed command shapes.→ open — the webphone phase
+40. phone: `internal/pbx` voicemail store reader, read-only.→ open — the webphone phase
+41. phone: `internal/pbx` CDR reader for both templates.→ open — the webphone phase
+42. phone: `internal/pbx` audio opener with containment.→ open — the webphone phase
+43. phone: the four `internal/pbx` test files.→ open — the webphone phase
+44. phone: native `/phone-api` handlers replacing the proxy in `internal/server/platform/proxy.go`.→ open — the webphone phase
+45. phone: the handler tests ported from `proxy_test.go`, wire pins over the voicemail fixture.→ open — the webphone phase
+46. phone: docs (error registry, AGENTS, changelog) and manager gates (fmt, arch guards, buildflow, `nix build .#webphone`, smoke).→ open — the webphone phase
+47. stack, manager: fast-forward the worktree again (4 behind).→ open — rebase before the stack phase
+48. stack: `flake/checks.nix`, the `dialplan-sim` lanes flags-first on the lens binary with the re-pinned needles.→ open — after the lens lands: relock first, then the flags-first lanes and the four re-pinned needles
+49. stack: modules (webphone `phone_api` settings, read-only bind and ACL group, lens flags and credential, deletion of the operator and recordings units, options and nginx routes).→ open — the stack phase
+50. stack: tests (phone-API VM suite against webphone, lens VM suite with recordings, health and simulate, deletion of the six Python suites and the JS harness), then docs and counts; then the pbx-artmann config and the landing of plan task 16.→ open — the stack phase
 
 ## g) Questions I cannot answer myself
 
-1. **Commit authority.** May I commit on the four feature branches as slices turn green and fast-forward the mains when the train is green, or does the owner land? The harness forbids a commit without the word "commit"; two green slices sit uncommitted.
-2. **Subagent lane.** Z.ai's five-hour quota is exhausted until 2026-12-12 03:40:48 and the instruction is "Z.ai only". Until then: wait for the reset, or may I use another provider for the agents, or may I do the file edits myself?
-3. **URLs and login after the cutover.** Keep `pbx.artmann.tech/recordings/` and the operator window as redirects to `lens.artmann.tech/recordings` and admit the `pbx-recordings` and `pbx-operator` groups in the lens, or accept the move? Assumption I will follow otherwise: the move is accepted and the operator's SMS tab lives on in webphone Admin.
+1. **Commit authority.** May I commit on the four feature branches as slices turn green and fast-forward the mains when the train is green, or does the owner land? The harness forbids a commit without the word "commit"; two green slices sit uncommitted. → answered 2026-12-18 — commit and push on the branches granted; the owner lands
+2. **Subagent lane.** Z.ai's five-hour quota is exhausted until 2026-12-12 03:40:48 and the instruction is "Z.ai only". Until then: wait for the reset, or may I use another provider for the agents, or may I do the file edits myself? → answered 2026-12-18 — Z.ai only; the manager edits directly while the quota is out
+3. **URLs and login after the cutover.** Keep `pbx.artmann.tech/recordings/` and the operator window as redirects to `lens.artmann.tech/recordings` and admit the `pbx-recordings` and `pbx-operator` groups in the lens, or accept the move? Assumption I will follow otherwise: the move is accepted and the operator's SMS tab lives on in webphone Admin. → answered 2026-12-18 — redirects are fine if needed
 
 ---
 
