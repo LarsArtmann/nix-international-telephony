@@ -31,8 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Gates (LOCAL): `telephony-eval`, `telephony-noreg-gateway-split` and
   `format` rc 0. `telephony-browser` at this pin is GREEN on a quiet host
   (run 4: 08:22 to 08:27 CET, load 6.6 falling to 4.1, rc 0, `E2E-OK`):
-  the verdict the 2026-12-17 entry owed. The serialized VM suites and the
-  aggregate `nix flake check` are the next local gate.
+  the verdict the 2026-12-17 entry owed. On the committed tree (`8c81b02`)
+  `nix run .#check-vm -- --system x86_64-linux` ran all 36 serialized VM
+  suites green (rc 0, `telephony-noreg-gateway-split` among them) and the
+  aggregate `nix flake check` after it answered "all checks passed" (rc 0;
+  08:52 to 09:32 CET). The CI run on the pushed head is the gate that
+  remains before any consumer relocks.
 
 ### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
 
