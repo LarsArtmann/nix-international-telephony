@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-18 — a ring group's numbers are declared one per line; the webphone's number-first contract)
+
+- CI run `50234560300` on `fdf40078` failed on one suite,
+  `telephony-noreg-gateway-split`: webphone `dda71ca2` refuses to boot on
+  `rejection:domain.identities.duplicate_did` (number-first lines since
+  2026-12-03: one number on one line, a login typed as a number must say
+  which line it binds). The module declared a ring group's DID on every
+  member. Daemon commits `4848b15`, `23b01af`, `9e3174f`, `85112ff`,
+  `fc765ca` and `5a3587d` carry the fix (no hand-authored commit; this
+  entry is its attribution).
+- `modules/telephony/web.nix` `webphoneIdentities`: a direct
+  `didDestination` keeps the lexically-last-gateway rule; a ring group's
+  number goes to its first member that presents no number yet (declared
+  member order); a number every member already has one for is declared on
+  nobody; a number another line already presents stays with its first
+  owner. The group still rings every member: only the own-number display
+  is declared.
+- `tests/eval.nix`: `identitiesCheck` expects the ring group's first
+  member alone; new `identityOwnerEval` / `identityOwnerCheck` (six
+  gateways) pin the dealing order, the first-owner rule, the direct
+  destination's last-gateway rule and the surplus number.
+- Gates (LOCAL): `telephony-eval`, `telephony-noreg-gateway-split` and
+  `format` rc 0. `telephony-browser` at this pin is GREEN on a quiet host
+  (run 4: 08:22 to 08:27 CET, load 6.6 falling to 4.1, rc 0, `E2E-OK`):
+  the verdict the 2026-12-17 entry owed. The serialized VM suites and the
+  aggregate `nix flake check` are the next local gate.
+
 ### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
 
 - Relock record for lock-guard. Daemon commit `e12712d` (22:25 CET) moved
