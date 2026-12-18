@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
+
+- Relock record for lock-guard. Daemon commit `e12712d` (22:25 CET) moved
+  `webphone` `e5b9ea163773` → `dda71ca23fb8` (623 commits, the routing
+  tab among them); no other node moved. No hand-authored commit: this
+  entry is the attribution the lock-guard needs.
+- `tests/browser-e2e.py` forward-pinned (daemon commit `fdf4007`): the
+  wrong-password step asserted the wording before webphone `fe93a3a7`
+  ("wrong extension or password"); the webphone now answers "Wrong phone
+  number, extension or password." The assertion matches the shared tail
+  ("extension or password", "connect", "verbind").
+- Gates (LOCAL): the relock ladder ran binary-proof, fast-fmt, fast-eval,
+  telephony-webphone, -dynamic-directory, -empty-secret,
+  telephony-textagent, telephony-fax and telephony-fax-feed GREEN.
+  `telephony-browser`: the forward-pinned step passes (WRONGPASS-DONE at
+  93 s); the full run is NOT green yet. Two runs at a host load of 100
+  to 150 failed at different steps (a stall after the media proof; a
+  renderer timeout in the theme check), which the webphone release
+  runbook's flake heuristic classes as host load. Verdict owed: one run
+  on a quiet host (1-min loadavg under 8). The full `nix flake check`
+  was not run at this pin.
+
 ### Changed (2026-12-11 — archive drain: cadence green, the count gate wired, table damage gated)
 
 - **Three more snapshots archived, `cadence` green.** The 2026-12-01 15:23,
