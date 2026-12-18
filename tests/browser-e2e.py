@@ -389,9 +389,7 @@ def login_wrong_password(driver):
         pill = reg_status(driver)
         if err.strip():
             say(f"WRONGPASS-ERROR-SHOWN: {err.strip()[:200]}")
-            assert (
-                "extension or password" in err.lower() or "connect" in err.lower() or "verbind" in err.lower()
-            ), err  # nosec B101
+            assert "extension or password" in err.lower() or "connect" in err.lower() or "verbind" in err.lower(), err  # nosec B101
             return
         pill_l = pill.lower()
         if "rejected" in pill_l:

@@ -177,10 +177,12 @@ let
     let
       ids = identityOwnerEval.config.services.webphone.settings.identities or { };
     in
-    if ids == {
-      "1000" = "441632960002";
-      "1001" = "441632960003";
-    } then
+    if
+      ids == {
+        "1000" = "441632960002";
+        "1001" = "441632960003";
+      }
+    then
       "PASS: identities ownership: first member by member order, a number keeps its first owner, last gateway wins per line"
     else
       "FAIL: identities ownership wrong: ${builtins.toJSON ids}";
