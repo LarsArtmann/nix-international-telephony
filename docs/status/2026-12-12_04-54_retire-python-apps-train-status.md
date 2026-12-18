@@ -185,8 +185,25 @@ of writing (the `main.go` verb registration and the event-socket capture peer).
   (cadence gate 15 of 15, PASS) and this file is the train's report.
 - The Z.ai agent quota ran out again from about 19:10 (reset 01:32); the
   manager wrote the files directly, on Z.ai only.
-- Open: the pinned-gate verdict (`nix run .#lint`, `.#test`, started 21:35),
-  the landing (the owner's call), the differences table from the Python
-  simulator, the webphone phase (`scratch/phoneapi-spec.md` is written), the
-  stack phase (the `dialplan-sim` check moves to the lens binary only after
-  the lens lands and the input relocks).
+- Open: the landing (the owner's call), the webphone phase
+  (`scratch/phoneapi-spec.md` is written), the stack phase (the
+  `dialplan-sim` check moves to the lens binary only after the lens lands
+  and the input relocks).
+
+### Addendum 21:20 CET: the lens pull request is green end to end
+
+- Lens PR <https://github.com/LarsArtmann/pbx-lens/pull/20> at `7b8b356`
+  (nineteen commits): CI run `50378373298`, attempt 2, nine of nine jobs
+  green, event `pull_request`, read with `gh run view` (an airtight origin
+  verdict; the first attempt lost one job to a checkout that could not reach
+  GitHub and was rerun).
+- Pinned gates locally on the same tree: `nix run .#lint` reports 0 issues,
+  `nix run .#test` is green.
+- Main `fc04821` is merged into the branch. Its stylesheet had drifted from
+  the pinned builder (the daemon committed a foreign build on 2026-12-18
+  10:11), which kept main's own CI red on the freshness guard and the CSS
+  gate test; the branch carries the copy rebuilt with
+  `nix run .#update-styles`.
+- `docs/dialplan-simulator.md` now holds the fourteen differences from the
+  Python simulator, each with the test that pins it (the open row f13 of
+  the archived 15-28 snapshot).
