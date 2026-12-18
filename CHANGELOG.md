@@ -37,6 +37,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   aggregate `nix flake check` after it answered "all checks passed" (rc 0;
   08:52 to 09:32 CET). The CI run on the pushed head is the gate that
   remains before any consumer relocks.
+- The check job's CI reads red on every push since the runner image moved to ubuntu-26.04,
+  and the product is not the cause: run `50265756729` on `a6a96ef` ran every serialized
+  VM suite green, then the aggregate flake-check step went silent 36 seconds after its
+  evaluation finished and the job ended as "The hosted runner lost communication with
+  the server" (the same annotation on `48817914183`; `48838792057` and `49527320301`
+  died the same way inside the cross-arch eval). The last green run is `48622298986` on
+  `1b61c43` (2026-12-10).
+  The workflow now puts the Nix store on `/mnt` through a `/nix` symlink before the
+ installer runs, adds 8G of swap, builds the aggregate step one derivation at a time on
+ two cores (`--max-jobs 1 --cores 2`), and writes `df` and `free` into the step summary
+ around both ends, so the next red run carries numbers instead of a guess. The installer
+ accepts the pre-existing store directory: its directory action stats `/nix` with the
+ symlink followed (`create_directory.rs`, read at `main` on 2026-12-18). Not yet proven
+ by a green run: the next push carries it.
 
 ### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
 
