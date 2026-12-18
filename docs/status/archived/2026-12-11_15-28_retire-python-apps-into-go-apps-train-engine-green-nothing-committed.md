@@ -45,29 +45,29 @@ Complete relative to their definition, verified by a command above. Nothing here
 
 ## b) PARTIALLY DONE
 
-1. **Dialplan engine close-out** — works: tests and vet green. Open: 2 `wsl_v5` blank-line findings; the pinned golangci-lint and the art-dupl zero-group gate have not seen the package (16 similar three-line `MarshalJSONTo` methods are the likely duplication candidates); year 0000 is rejected where Python accepts it (appendix row 14) and nobody decided that. Blocker: none. Effort: S.
-2. **Recordings browser (plan task 1)** — code written (previous session), three red web guards today:
-   - `TestSkipBodyCachingCoversTheRouteTable`: my three `/recordings` mounts raised the literal pattern count 17 → 20 and the guard still wants 17. Mine; fix the guard so it counts and checks the new routes. Effort: S.
-   - `TestGoldenPages`: 9 pages differ because the nav gained the Recordings link. Expected; regenerate once, after adding the Simulate link too, and review the diff. Effort: S.
-   - `TestTailwindCorpusMatchesPinnedVersion`: not mine by file scope (see scope block).
-   - Also open: `recordings_browser_test.go` not gofmt-clean; `recordingsContentTypes` needs `//nolint:gochecknoglobals` plus a row in `docs/nolint-ledger.md`, or better a function; em dash in the comment at `recordings_browser.go:195`; the literal `—` dash cells should be `utils/format.StringOrDash` (adoption-map rule); the previous session's summary said "only golden pages fail", which was wrong. Effort: S.
-3. **CLI `pbx-lens simulate` (plan task 3)** — designed, no file written: `flag.NewFlagSet("simulate")`, flags `--dest` (required), `--context`, `--when`, repeatable `--var NAME=VALUE`, `--ivr-input`, `--json`, `--no-default-vars`, default `toll_allow=domestic,local,international`; errors through `fatal()` (What/Why/Fix templates to register for `lens.cli.missing_dest` and the four `lens.dialplan.*` codes). One constraint found: Go's `flag` package stops at the first positional argument, so the stack's lanes must call it flags-first (`pbx-lens simulate --dest 2000 --when … dialplan`). One decision open: Python printed raw JSON for "other" outcomes and the stack pins `'"type": "echo"'` and `'"room": "room"'` on that; I lean to human-readable lines (`=> echo test`, `=> conference room`) and re-pinning. Effort: M.
-4. **Plan progress log** — had only the 01:40 entry until this report; one entry appended now.
-5. **Phase tracking** — the todo list was not refreshed during the session; refreshed with this report.
+1. **Dialplan engine close-out** — works: tests and vet green. Open: 2 `wsl_v5` blank-line findings; the pinned golangci-lint and the art-dupl zero-group gate have not seen the package (16 similar three-line `MarshalJSONTo` methods are the likely duplication candidates); year 0000 is rejected where Python accepts it (appendix row 14) and nobody decided that. Blocker: none. Effort: S. → done at `42acc15` (lint clean); the year-0000 deviation is still undecided → open — f50
+2. **Recordings browser (plan task 1)** — code written (previous session), three red web guards today: → done at `9ccb431`
+   - `TestSkipBodyCachingCoversTheRouteTable`: my three `/recordings` mounts raised the literal pattern count 17 → 20 and the guard still wants 17. Mine; fix the guard so it counts and checks the new routes. Effort: S. → done at `9ccb431` (23 patterns at `b91f63b`)
+   - `TestGoldenPages`: 9 pages differ because the nav gained the Recordings link. Expected; regenerate once, after adding the Simulate link too, and review the diff. Effort: S. → done at `9ccb431`
+   - `TestTailwindCorpusMatchesPinnedVersion`: not mine by file scope (see scope block). → passes in the suite run of 2026-12-18; not this train's file
+   - Also open: `recordings_browser_test.go` not gofmt-clean; `recordingsContentTypes` needs `//nolint:gochecknoglobals` plus a row in `docs/nolint-ledger.md`, or better a function; em dash in the comment at `recordings_browser.go:195`; the literal `—` dash cells should be `utils/format.StringOrDash` (adoption-map rule); the previous session's summary said "only golden pages fail", which was wrong. Effort: S. → done at `9ccb431` (StringOrDash, no nolint, no em dash)
+3. **CLI `pbx-lens simulate` (plan task 3)** — designed, no file written: `flag.NewFlagSet("simulate")`, flags `--dest` (required), `--context`, `--when`, repeatable `--var NAME=VALUE`, `--ivr-input`, `--json`, `--no-default-vars`, default `toll_allow=domestic,local,international`; errors through `fatal()` (What/Why/Fix templates to register for `lens.cli.missing_dest` and the four `lens.dialplan.*` codes). One constraint found: Go's `flag` package stops at the first positional argument, so the stack's lanes must call it flags-first (`pbx-lens simulate --dest 2000 --when … dialplan`). One decision open: Python printed raw JSON for "other" outcomes and the stack pins `'"type": "echo"'` and `'"room": "room"'` on that; I lean to human-readable lines (`=> echo test`, `=> conference room`) and re-pinning. Effort: M. → done at `19e576a`; the report and the input rules moved to `internal/dialplan` at `da9d7ed`; the stack re-pin is f38
+4. **Plan progress log** — had only the 01:40 entry until this report; one entry appended now. → superseded — the 04-54 train report is the progress log from here
+5. **Phase tracking** — the todo list was not refreshed during the session; refreshed with this report. → done at the 04-54 train report
 
 ## c) NOT STARTED
 
-| Plan task | What is planned | Why not started | Priority |
+| Task | What is planned | Why not started | Priority |
 | --- | --- | --- | --- |
-| 4 | Health package: narrow ESL status probe (two fixed command shapes), sofia/gateway parsers, unit states, certificate expiry, `pbxhealth` view model | Sequential order: simulator first | High |
-| 4 | `/ops` health cards, `/frag/pbx-health`, `/api/pbx-health` | Depends on the package | High |
-| 5 | `/simulate` page (templ form → server-rendered result, `/api/simulate` JSON) | Depends on the CLI-less engine seam in `web.Options` | High |
-| 6 | Serve flags `-dialplan-dir`, `-esl-password-file`, `-units`, `-tls-cert-file` | Depends on 4 and 5 | High |
-| 6 | pbx-lens docs and gates (FEATURES, DOMAIN_LANGUAGE, CHANGELOG, AGENTS within 219 lines, docs gates, lint, race, nix build) | Last per repo | High |
-| 7–10 | webphone: `phone_api` config block, native `internal/pbx` source (ESL, voicemail DB, CDR CSV, audio), native `/phone-api/*` handlers replacing the proxy, docs, error registry, gates | Independent repo; serial single-agent order put it after the lens | High |
-| 11–14 | Stack: prove-before-lock, relock, module switch, deletion of both Python apps and six test suites, VM-suite rewrites, doc counts, hosts | Depends on both Go repos landing first | High |
-| 15 | pbx-artmann: drop operator and recordings wiring, obsolete IdP clients, health probes → lens | Depends on the stack | Medium |
-| 16 | Land all four branches, read CI verdicts, annotate + archive the plan | Blocked on commit authority (question 1) | High |
+| 4 | Health package: narrow ESL status probe (two fixed command shapes), sofia/gateway parsers, unit states, certificate expiry, `pbxhealth` view model → done at `ede9fd1`, `31ad4a6`, `7c69eec`, `8582924` | Sequential order: simulator first | High |
+| 4 | `/ops` health cards, `/frag/pbx-health`, `/api/pbx-health` → done at `b91f63b` | Depends on the package | High |
+| 5 | `/simulate` page (templ form → server-rendered result, `/api/simulate` JSON) → done at `b91f63b`; `/api/simulate` → Won't implement — the page renders JSON on `json=on` and the verb answers `-json` | Depends on the CLI-less engine seam in `web.Options` | High |
+| 6 | Serve flags `-dialplan-dir`, `-esl-password-file`, `-units`, `-tls-cert-file` → done at `b91f63b` (six flags) | Depends on 4 and 5 | High |
+| 6 | pbx-lens docs and gates (FEATURES, DOMAIN_LANGUAGE, CHANGELOG, AGENTS within 219 lines, docs gates, lint, race, nix build) → docs done at `4ec9b7f`; the pinned gates → open — running in this train | Last per repo | High |
+| 7–10 | webphone: `phone_api` config block, native `internal/pbx` source (ESL, voicemail DB, CDR CSV, audio), native `/phone-api/*` handlers replacing the proxy, docs, error registry, gates → open — the webphone phase, next in the train | Independent repo; serial single-agent order put it after the lens | High |
+| 11–14 | Stack: prove-before-lock, relock, module switch, deletion of both Python apps and six test suites, VM-suite rewrites, doc counts, hosts → open — waits for both Go repos to land | Depends on both Go repos landing first | High |
+| 15 | pbx-artmann: drop operator and recordings wiring, obsolete IdP clients, health probes → lens → open — the last repo of the train | Depends on the stack | Medium |
+| 16 | Land all four branches, read CI verdicts, annotate + archive the plan → open — commit authority granted 2026-12-18; landing stays with the owner | Blocked on commit authority (question 1) | High |
 
 Not started is 13 of 16 plan tasks. The scope was not unrealistic at planning time, but the pace was: see d3.
 
@@ -101,62 +101,62 @@ Not started is 13 of 16 plan tasks. The scope was not unrealistic at planning ti
 
 | # | Task | Impact | Effort | Category |
 | --- | --- | --- | --- | --- |
-| 1 | Fix the two `wsl_v5` findings (`internal/dialplan/engine_test.go:491`, `time.go:136`) | Medium | S | Quality |
-| 2 | Fix `TestSkipBodyCachingCoversTheRouteTable` for the three `/recordings` mounts (17 → 20, check the skip list) | Critical | S | Bug |
-| 3 | `golangci-lint fmt` on `recordings_browser_test.go`; replace the em dash in `recordings_browser.go:195` | Medium | S | Quality |
-| 4 | Make `recordingsContentTypes` a function (no nolint, no ledger row); use `utils/format.StringOrDash` for dash cells | Medium | S | Quality |
-| 5 | Add the Simulate nav link in `calls.templ` `navLinks()`; `templ fmt`; `go tool templ generate ./internal/web/` | High | S | Feature |
-| 6 | Regenerate the page goldens once (`go test -update ./internal/web/ -run TestGoldenPages`), review the diff line by line | High | S | Quality |
-| 7 | Run the pinned gates in `nix develop`: `golangci-lint run ./...`, `scripts/check-dedup-gate.sh`, `cqrs-lint .` | High | M | Quality |
-| 8 | Decide the simulate text contract (human-readable lines + re-pin, or Python's JSON fallback lines) | High | S | Decision |
-| 9 | Write `cmd/pbx-lens/simulate.go` (flags, default variables, `ParseWhen`, text + JSON output, `fatal()` on errors) | Critical | M | Feature |
-| 10 | Write `cmd/pbx-lens/simulate_test.go` (text lanes, JSON lane, input errors, flag parsing) | Critical | S | Feature |
-| 11 | Register What/Why/Fix templates for `lens.cli.missing_dest` and the four `lens.dialplan.*` codes in `cli_messages.go`; extend the message test | Medium | S | Feature |
-| 12 | Add `simulate` to the subcommand map and `usage()` in `cmd/pbx-lens/main.go` | Critical | S | Feature |
-| 13 | Document the JSON contract and the "Differences from the Python simulator" table in pbx-lens docs | High | S | Documentation |
-| 14 | Write `internal/pbxhealth`: ESL client limited to `sofia status` and `sofia status gateway <name>`, replayed against the stack's captured `esl-auth-exchange.json` | Critical | L | Feature |
-| 15 | Write the sofia profile and gateway parsers with tests over real `sofia status` text | Critical | M | Feature |
-| 16 | Write the unit-state probe (`systemctl is-active` with a fixed argv, no shell) and the certificate `NotAfter` reader | High | M | Feature |
-| 17 | Add `web.Options` fields and the serve flags `-dialplan-dir`, `-esl-password-file`, `-units`, `-tls-cert-file`; thread them through `internal/serve/serve.go` | Critical | M | Feature |
-| 18 | Add the `/ops` health cards, `/frag/pbx-health` polled region and `/api/pbx-health` (503 when unwired); route-table rows, goldens | Critical | L | Feature |
-| 19 | Add the `/simulate` page and `/api/simulate` (400 for input errors, 503 for load failures); route-table rows, goldens | Critical | L | Feature |
-| 20 | pbx-lens docs: FEATURES.md, DOMAIN_LANGUAGE.md, CHANGELOG.md, AGENTS.md (≤ 219 lines), `docs/http-stack.md` | High | M | Documentation |
-| 21 | pbx-lens docs gates: `check-docs-counts.sh`, `check-doc-links.sh`, `check-doc-test-claims.sh`, `check-agents-budget.sh`, `check-nolint-ledger.sh` | High | S | Quality |
-| 22 | pbx-lens full gates: `go test -race ./...`, `go mod tidy -diff`, `nix build`, `scripts/verify-all.sh` | High | M | Quality |
-| 23 | Commit pbx-lens in narrative commits (recordings; simulator engine + CLI; health; docs) | Critical | S | Cleanup |
-| 24 | webphone: rebase onto main (+28) and re-read the `/phone-api` seam (`internal/pbx/client.go`, `platform/proxy.go`) | Critical | M | Cleanup |
-| 25 | webphone: `phone_api` config block replacing `phone_api_url` (all-or-nothing, fail-closed at boot) + tests | Critical | M | Feature |
-| 26 | webphone: ESL client with three fixed command shapes (`user_data`, `vm_read`, `vm_delete`) | Critical | L | Feature |
-| 27 | webphone: voicemail store reader (read-only SQLite) with the operator API's exact query | High | M | Feature |
-| 28 | webphone: CDR CSV reader (13- and 18-field templates, newest first, filters before limit/offset, formula-injection neutralization) | High | M | Feature |
-| 29 | webphone: recording audio opener with path containment and Range | High | S | Feature |
-| 30 | webphone: native `/phone-api/*` handlers (five routes, byte-identical wire shapes), session-gated and owner-scoped, replacing `ProxyPhoneAPI` | Critical | L | Feature |
-| 31 | webphone: keep every caller on the seam (login proof, panels, actions, reports, admin, config.js flag, app wiring) and the `voicemail` SSE nudge | Critical | M | Feature |
-| 32 | webphone: port `proxy_test.go` and the voicemail wire-contract pins to the native handlers | Critical | L | Feature |
-| 33 | webphone: error registry refresh, `TestAppWiresEveryServerDep`, route table, package depth budgets | High | S | Quality |
-| 34 | webphone: `nix fmt`, pre-push gates, `buildflow`, `nix build .#webphone`, smoke script | High | M | Quality |
-| 35 | webphone: docs (AGENTS, CHANGELOG, error contract, privilege note) and the narrative commit | High | S | Documentation |
-| 36 | Stack: rebase onto main (+27) and re-verify every line reference in the plan | High | M | Cleanup |
-| 37 | Stack: prove-before-lock both candidate revs, then the hand-authored `relock:` commit (old → new revs) | Critical | M | Feature |
-| 38 | Stack: point `dialplan-sim` at the lens package, reorder the 12 lanes flags-first, re-pin the fallback lines | Critical | S | Feature |
-| 39 | Stack: webphone `phone_api` settings (read-only bind, `telephony-fs` group, ESL credential) and lens flags in `lens.nix` | Critical | L | Feature |
-| 40 | Stack: delete both Python packages, `oidc_session.py`, their units, options, htpasswd, nginx routes and check/devshell/lychee references; clean the assertions | Critical | L | Cleanup |
-| 41 | Stack: rewrite `tests/operator.nix` into a phone-API VM suite against webphone; extend `tests/lens.nix` (recordings, health, simulate); retire `tests/native-oidc-recordings.nix` | Critical | L | Feature |
-| 42 | Stack: adjust `tests/pbx.nix`, `tests/webphone.nix`, `tests/browser.nix`, `tests/eval.nix` arms; delete the six Python suites (109 tests) and the JS harness | High | L | Cleanup |
-| 43 | Stack: doc counts in the same edit batch (AGENTS.md `685` literal, FEATURES.md `57 flake checks`, per-suite claims), `markers_check.py`, `drift_alarm.py`, `nix fmt` | High | M | Documentation |
-| 44 | Stack: demo and prod hosts, README, FEATURES, AGENTS, DOMAIN_LANGUAGE, runbooks, deploy and security docs, CHANGELOG | High | L | Documentation |
-| 45 | Stack: `nix flake check` in a quiet window and the CI verdict (`gh run view`) | Critical | L | Quality |
-| 46 | pbx-artmann: drop operator and recordings blocks, obsolete IdP clients and groups, health probes → lens; relock; `gates-contract.nix` | High | M | Feature |
-| 47 | Land all four branches (fast-forward each main), read the CI verdicts, annotate and archive the plan | Critical | M | Cleanup |
-| 48 | Harvest this section into the stack `TODO_LIST.md` without citing this snapshot as evidence (`drift_alarm.py`) | Medium | S | Documentation |
-| 49 | Decide on one shared event-socket module before phases 2 and 5 both write a client | Medium | M | Decision |
-| 50 | Add the dialplan deviations to the live-PBX checklist: one A/B probe (Python simulator vs Go engine vs real call) on a hand-written dialplan | Medium | M | Quality |
+| 1 | Fix the two `wsl_v5` findings (`internal/dialplan/engine_test.go:491`, `time.go:136`) → done at `42acc15` | Medium | S | Quality |
+| 2 | Fix `TestSkipBodyCachingCoversTheRouteTable` for the three `/recordings` mounts (17 → 20, check the skip list) → done at `9ccb431` | Critical | S | Bug |
+| 3 | `golangci-lint fmt` on `recordings_browser_test.go`; replace the em dash in `recordings_browser.go:195` → done at `9ccb431` | Medium | S | Quality |
+| 4 | Make `recordingsContentTypes` a function (no nolint, no ledger row); use `utils/format.StringOrDash` for dash cells → done at `9ccb431` | Medium | S | Quality |
+| 5 | Add the Simulate nav link in `calls.templ` `navLinks()`; `templ fmt`; `go tool templ generate ./internal/web/` → done at `b91f63b` | High | S | Feature |
+| 6 | Regenerate the page goldens once (`go test -update ./internal/web/ -run TestGoldenPages`), review the diff line by line → done at `b91f63b` (nine regenerated, five new) | High | S | Quality |
+| 7 | Run the pinned gates in `nix develop`: `golangci-lint run ./...`, `scripts/check-dedup-gate.sh`, `cqrs-lint .` → open — running in this train (`nix run .#lint`, `.#test`) | High | M | Quality |
+| 8 | Decide the simulate text contract (human-readable lines + re-pin, or Python's JSON fallback lines) → decided — human-readable lines; the re-pin is row 38 | High | S | Decision |
+| 9 | Write `cmd/pbx-lens/simulate.go` (flags, default variables, `ParseWhen`, text + JSON output, `fatal()` on errors) → done at `19e576a` | Critical | M | Feature |
+| 10 | Write `cmd/pbx-lens/simulate_test.go` (text lanes, JSON lane, input errors, flag parsing) → done at `19e576a`, `5c18f03` | Critical | S | Feature |
+| 11 | Register What/Why/Fix templates for `lens.cli.missing_dest` and the four `lens.dialplan.*` codes in `cli_messages.go`; extend the message test → done at `19e576a`; the messages test `da9d7ed` | Medium | S | Feature |
+| 12 | Add `simulate` to the subcommand map and `usage()` in `cmd/pbx-lens/main.go` → done at `19e576a` | Critical | S | Feature |
+| 13 | Document the JSON contract and the "Differences from the Python simulator" table in pbx-lens docs → open — the differences table is not written | High | S | Documentation |
+| 14 | Write `internal/pbxhealth`: ESL client limited to `sofia status` and `sofia status gateway <name>`, replayed against the stack's captured `esl-auth-exchange.json` → done at `ede9fd1`, `4492728` | Critical | L | Feature |
+| 15 | Write the sofia profile and gateway parsers with tests over real `sofia status` text → done at `31ad4a6` | Critical | M | Feature |
+| 16 | Write the unit-state probe (`systemctl is-active` with a fixed argv, no shell) and the certificate `NotAfter` reader → done at `7c69eec` | High | M | Feature |
+| 17 | Add `web.Options` fields and the serve flags `-dialplan-dir`, `-esl-password-file`, `-units`, `-tls-cert-file`; thread them through `internal/serve/serve.go` → done at `b91f63b` | Critical | M | Feature |
+| 18 | Add the `/ops` health cards, `/frag/pbx-health` polled region and `/api/pbx-health` (503 when unwired); route-table rows, goldens → done at `b91f63b` | Critical | L | Feature |
+| 19 | Add the `/simulate` page and `/api/simulate` (400 for input errors, 503 for load failures); route-table rows, goldens → done at `b91f63b` (the page, `json=on`); `/api/simulate` → Won't implement | Critical | L | Feature |
+| 20 | pbx-lens docs: FEATURES.md, DOMAIN_LANGUAGE.md, CHANGELOG.md, AGENTS.md (≤ 219 lines), `docs/http-stack.md` → done at `4ec9b7f` (http-stack.md untouched) | High | M | Documentation |
+| 21 | pbx-lens docs gates: `check-docs-counts.sh`, `check-doc-links.sh`, `check-doc-test-claims.sh`, `check-agents-budget.sh`, `check-nolint-ledger.sh` → open — five docs gates green on 2026-12-18; the rest ride row 7 | High | S | Quality |
+| 22 | pbx-lens full gates: `go test -race ./...`, `go mod tidy -diff`, `nix build`, `scripts/verify-all.sh` → open — riding row 7 | High | M | Quality |
+| 23 | Commit pbx-lens in narrative commits (recordings; simulator engine + CLI; health; docs) → done at `42acc15` … `4ec9b7f` (fourteen narrative commits) | Critical | S | Cleanup |
+| 24 | webphone: rebase onto main (+28) and re-read the `/phone-api` seam (`internal/pbx/client.go`, `platform/proxy.go`) → open — the webphone phase | Critical | M | Cleanup |
+| 25 | webphone: `phone_api` config block replacing `phone_api_url` (all-or-nothing, fail-closed at boot) + tests → open — the webphone phase | Critical | M | Feature |
+| 26 | webphone: ESL client with three fixed command shapes (`user_data`, `vm_read`, `vm_delete`) → open — the webphone phase | Critical | L | Feature |
+| 27 | webphone: voicemail store reader (read-only SQLite) with the operator API's exact query → open — the webphone phase | High | M | Feature |
+| 28 | webphone: CDR CSV reader (13- and 18-field templates, newest first, filters before limit/offset, formula-injection neutralization) → open — the webphone phase | High | M | Feature |
+| 29 | webphone: recording audio opener with path containment and Range → open — the webphone phase | High | S | Feature |
+| 30 | webphone: native `/phone-api/*` handlers (five routes, byte-identical wire shapes), session-gated and owner-scoped, replacing `ProxyPhoneAPI` → open — the webphone phase | Critical | L | Feature |
+| 31 | webphone: keep every caller on the seam (login proof, panels, actions, reports, admin, config.js flag, app wiring) and the `voicemail` SSE nudge → open — the webphone phase | Critical | M | Feature |
+| 32 | webphone: port `proxy_test.go` and the voicemail wire-contract pins to the native handlers → open — the webphone phase | Critical | L | Feature |
+| 33 | webphone: error registry refresh, `TestAppWiresEveryServerDep`, route table, package depth budgets → open — the webphone phase | High | S | Quality |
+| 34 | webphone: `nix fmt`, pre-push gates, `buildflow`, `nix build .#webphone`, smoke script → open — the webphone phase | High | M | Quality |
+| 35 | webphone: docs (AGENTS, CHANGELOG, error contract, privilege note) and the narrative commit → open — the webphone phase | High | S | Documentation |
+| 36 | Stack: rebase onto main (+27) and re-verify every line reference in the plan → open — the stack and pbx-artmann phases, after the Go repos land | High | M | Cleanup |
+| 37 | Stack: prove-before-lock both candidate revs, then the hand-authored `relock:` commit (old → new revs) → open — the stack and pbx-artmann phases, after the Go repos land | Critical | M | Feature |
+| 38 | Stack: point `dialplan-sim` at the lens package, reorder the 12 lanes flags-first, re-pin the fallback lines → open — the stack and pbx-artmann phases, after the Go repos land | Critical | S | Feature |
+| 39 | Stack: webphone `phone_api` settings (read-only bind, `telephony-fs` group, ESL credential) and lens flags in `lens.nix` → open — the stack and pbx-artmann phases, after the Go repos land | Critical | L | Feature |
+| 40 | Stack: delete both Python packages, `oidc_session.py`, their units, options, htpasswd, nginx routes and check/devshell/lychee references; clean the assertions → open — the stack and pbx-artmann phases, after the Go repos land | Critical | L | Cleanup |
+| 41 | Stack: rewrite `tests/operator.nix` into a phone-API VM suite against webphone; extend `tests/lens.nix` (recordings, health, simulate); retire `tests/native-oidc-recordings.nix` → open — the stack and pbx-artmann phases, after the Go repos land | Critical | L | Feature |
+| 42 | Stack: adjust `tests/pbx.nix`, `tests/webphone.nix`, `tests/browser.nix`, `tests/eval.nix` arms; delete the six Python suites (109 tests) and the JS harness → open — the stack and pbx-artmann phases, after the Go repos land | High | L | Cleanup |
+| 43 | Stack: doc counts in the same edit batch (AGENTS.md `685` literal, FEATURES.md `57 flake checks`, per-suite claims), `markers_check.py`, `drift_alarm.py`, `nix fmt` → open — the stack and pbx-artmann phases, after the Go repos land | High | M | Documentation |
+| 44 | Stack: demo and prod hosts, README, FEATURES, AGENTS, DOMAIN_LANGUAGE, runbooks, deploy and security docs, CHANGELOG → open — the stack and pbx-artmann phases, after the Go repos land | High | L | Documentation |
+| 45 | Stack: `nix flake check` in a quiet window and the CI verdict (`gh run view`) → open — the stack and pbx-artmann phases, after the Go repos land | Critical | L | Quality |
+| 46 | pbx-artmann: drop operator and recordings blocks, obsolete IdP clients and groups, health probes → lens; relock; `gates-contract.nix` → open — the stack and pbx-artmann phases, after the Go repos land | High | M | Feature |
+| 47 | Land all four branches (fast-forward each main), read the CI verdicts, annotate and archive the plan → open — the stack and pbx-artmann phases, after the Go repos land | Critical | M | Cleanup |
+| 48 | Harvest this section into the stack `TODO_LIST.md` without citing this snapshot as evidence (`drift_alarm.py`) → open — harvest into the stack TODO_LIST.md when the webphone phase starts | Medium | S | Documentation |
+| 49 | Decide on one shared event-socket module before phases 2 and 5 both write a client → decided — two clients in two repos; the plan's extract-at-third-consumer rule stands (lens: `ede9fd1`) | Medium | M | Decision |
+| 50 | Add the dialplan deviations to the live-PBX checklist: one A/B probe (Python simulator vs Go engine vs real call) on a hand-written dialplan → open — the live-PBX checklist | Medium | M | Quality |
 
 ## g) Questions I cannot answer myself
 
-1. **May I commit and land?** Nothing is committed (d1). The four feature branches live in daemon-free worktrees, so no daemon will pick them up either. Do you want me to commit on the feature branches as each slice turns green and fast-forward the four `main`s when the train is green, or commit on the branches only and leave landing to you?
-2. **What happens to `https://pbx.artmann.tech/recordings/` and the operator window after the cut?** Today they live on the PBX host with their own OIDC clients (`pbx-recordings`, `pbx-operator`). After the train the browser is `https://lens.artmann.tech/recordings` behind the lens login (client `pbx-history`, one local seat). I cannot see who uses these surfaces besides you: keep the old URLs as redirects to the lens, admit the `pbx-recordings` and `pbx-operator` groups in the lens, or accept the move?
-3. **Is the operator's SMS tab allowed to disappear from the operator surface?** The plan routes it to webphone Admin (the cross-line inbox) and gives the lens no message reader. If the SMS tab must stay under the operator's own login, the lens needs a message read model, which is explicitly out of scope today.
+1. **May I commit and land?** Nothing is committed (d1). The four feature branches live in daemon-free worktrees, so no daemon will pick them up either. Do you want me to commit on the feature branches as each slice turns green and fast-forward the four `main`s when the train is green, or commit on the branches only and leave landing to you? → answered 2026-12-18 — commit and push on the branches granted; landing stays with the owner
+2. **What happens to `https://pbx.artmann.tech/recordings/` and the operator window after the cut?** Today they live on the PBX host with their own OIDC clients (`pbx-recordings`, `pbx-operator`). After the train the browser is `https://lens.artmann.tech/recordings` behind the lens login (client `pbx-history`, one local seat). I cannot see who uses these surfaces besides you: keep the old URLs as redirects to the lens, admit the `pbx-recordings` and `pbx-operator` groups in the lens, or accept the move? → answered 2026-12-18 — redirects are fine if needed
+3. **Is the operator's SMS tab allowed to disappear from the operator surface?** The plan routes it to webphone Admin (the cross-line inbox) and gives the lens no message reader. If the SMS tab must stay under the operator's own login, the lens needs a message read model, which is explicitly out of scope today. → open — the owner has not answered
 
 ---
 
