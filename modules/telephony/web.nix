@@ -141,6 +141,18 @@ let
   # short-lived TURN credentials per /config.js response itself).
   webphoneEnvFile = "/var/lib/telephony/webphone-env";
 
+  # The phone API's event-socket password as the app reads it
+  # (phone_api.esl_password_file): rendered once at boot by the
+  # telephony-webphone-auth oneshot below.
+  webphoneEslPasswordFile = "/var/lib/telephony/webphone-esl-password";
+
+  # The ONE predicate of the native phone API: the settings block, the
+  # password render and the unit grants below all hang on it, so none
+  # of the three can exist without the others (a block without its
+  # password file fails the boot; a grant without the block would be
+  # dead surface).
+  webphonePhoneApi = cfg.webphone.enable && cfg.webphone.phoneApi.enable;
+
   # The env file carries content only when at least one file-sourced
   # secret exists — an empty EnvironmentFile is pointless (and would
   # fail the render's umask dance for nothing).
@@ -182,6 +194,24 @@ let
         >> ${webphoneEnvFile}.tmp
     '') webphoneEnvRows}
     ${pkgs.coreutils}/bin/mv ${webphoneEnvFile}.tmp ${webphoneEnvFile}
+  '';
+
+  # Unlike the env file (loaded by systemd), the password file is read
+  # by the webphone PROCESS itself, so it is group-readable by
+  # `webphone` (0640 root:webphone) instead of the env file's umask 077.
+  # The value is the shared event-socket shell word: a runtime file read
+  # in the *File mode, the inline value otherwise. Like the env file it
+  # renders once at boot (the password is stable) through an atomic
+  # rename, so the app never sees a half-written file.
+  renderWebphoneAuth = pkgs.writeShellScript "telephony-webphone-auth" ''
+    set -eu
+    ${pkgs.coreutils}/bin/mkdir -p /var/lib/telephony
+    umask 027
+    : > ${webphoneEslPasswordFile}.tmp
+    ${pkgs.coreutils}/bin/printf '%s\n' ${shared.eventSocketPasswordShellArg} > ${webphoneEslPasswordFile}.tmp
+    ${pkgs.coreutils}/bin/chown root:webphone ${webphoneEslPasswordFile}.tmp
+    ${pkgs.coreutils}/bin/chmod 0640 ${webphoneEslPasswordFile}.tmp
+    ${pkgs.coreutils}/bin/mv ${webphoneEslPasswordFile}.tmp ${webphoneEslPasswordFile}
   '';
 in
 {
@@ -386,9 +416,34 @@ in
         };
       }
       // lib.optionalAttrs cfg.webphone.phoneApi.enable {
-        # The app proxies the island's /phone-api/* calls here itself,
-        # injecting Basic auth from the signed-in extension's session.
-        phone_api_url = "http://127.0.0.1:${toString operatorPort}";
+        # The native phone API: the app reads FreeSWITCH DIRECTLY (the
+        # event socket, the voicemail database, the CDR CSV) through the
+        # stack's read-only mirror of its state, the same ro bind +
+        # telephony-fs group path the operator API and the lens read.
+        # The block is all-or-nothing in the binary: with any key set
+        # the boot demands esl_password_file, domain, voicemail_db and
+        # cdr_file. domain is the directory domain every mailbox and
+        # history lookup keys on (the value sip_domain above carries).
+        # fs_root is the tree THIS process reads FreeSWITCH's files
+        # from: the voicemail DB stores recording paths under
+        # FreeSWITCH's own /var/lib/freeswitch prefix, which the app
+        # swaps for fs_root. phone_api_url (the proxy hop to the
+        # operator API) is retired and fails the new binary's boot.
+        # Keep this ONE attrs value: a second top-level phone_api.*
+        # block in the chain below would REPLACE it, not merge.
+        phone_api = {
+          esl_password_file = webphoneEslPasswordFile;
+          inherit (cfg) domain;
+          voicemail_db = "/var/lib/telephony/freeswitch-ro/db/voicemail_default.db";
+          cdr_file = "/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv";
+          fs_root = "/var/lib/telephony/freeswitch-ro";
+        }
+        // lib.optionalAttrs cfg.recording.serve.enable {
+          # Parity with the operator API this replaces: history rows get
+          # recording links only while a recordings surface serves them,
+          # via the same recordingsDir binding as that surface.
+          recordings_dir = recordingsDir;
+        };
       }
       // lib.optionalAttrs cfg.webphone.dashboard.enable {
         # The go-health dashboard mount: the app owns the page and its SSE
@@ -655,8 +710,8 @@ in
         sslCertificate = lib.mkIf (cfg.tls.mode != "acme") tlsCert;
         sslCertificateKey = lib.mkIf (cfg.tls.mode != "acme") tlsKey;
         enableACME = cfg.tls.mode == "acme";
-        # The v2 app (pages, assets, session API, SSE, its server-side
-        # /phone-api proxy) rides this catch-all; the app sends its own
+        # The v2 app (pages, assets, session API, SSE, its native
+        # /phone-api routes) rides this catch-all; the app sends its own
         # CSP on every response, so the vhost adds none.
         locations."/" = {
           recommendedProxySettings = true;
@@ -806,6 +861,40 @@ in
         Type = "oneshot";
         ReadWritePaths = [ "/var/lib/telephony" ];
         ExecStart = renderWebphoneEnv;
+      };
+    };
+
+    # The phone API's event-socket password file (renderWebphoneAuth):
+    # rendered once at boot like the env file, and REQUIRED by the
+    # webphone unit so the app can never start without it (a configured
+    # phone_api block fails closed on an unreadable or empty file).
+    systemd.services.telephony-webphone-auth = lib.mkIf webphonePhoneApi {
+      description = "Render the webphone phone API event-socket password file";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "users-groups.service" ];
+      before = [ "webphone.service" ];
+      requiredBy = [ "webphone.service" ];
+      serviceConfig = oneshotHardening // {
+        Type = "oneshot";
+        ReadWritePaths = [ "/var/lib/telephony" ];
+        ExecStart = renderWebphoneAuth;
+      };
+    };
+
+    # The webphone unit's user, hardening and the config rendering come
+    # from the webphone input's services.webphone module; the stack only
+    # adds the read-only view of FreeSWITCH's state the native phone API
+    # reads: the ACL group and the bind that escapes /var/lib/private
+    # (0700 root), the same two grants the operator API and the lens
+    # get. Ordered after the ACL oneshot, which is itself ordered after
+    # FreeSWITCH: the bind source exists and carries its group ACLs
+    # before the app reads it.
+    systemd.services.webphone = lib.mkIf webphonePhoneApi {
+      after = [ "telephony-fs-state-acl.service" ];
+      wants = [ "telephony-fs-state-acl.service" ];
+      serviceConfig = {
+        SupplementaryGroups = [ "telephony-fs" ];
+        BindReadOnlyPaths = [ "/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro" ];
       };
     };
   };

@@ -109,11 +109,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795093082,
-        "narHash": "sha256-67l2U/CfMManIMCwBpyoQwngRushVNYkgLW44RQ1Rv8=",
+        "lastModified": 1796112370,
+        "narHash": "sha256-61p57WDgIRtdGkwwU+7ZWcJChi3zHeSOlBLGJ0bh2t0=",
         "owner": "LarsArtmann",
         "repo": "go-nix-helpers",
-        "rev": "e0c4b7002621c89e66ef977b7a13380c5c0365e2",
+        "rev": "7309f0df9da1920cd9d60e355c7fb7e562ca53b6",
         "type": "github"
       },
       "original": {
@@ -222,11 +222,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795894347,
-        "narHash": "sha256-ay652LBX4W0iEMUO+RWHiQs7Abwa2bo8RuuiUUBcitY=",
+        "lastModified": 1797624415,
+        "narHash": "sha256-DcZmCSkJb2Dqfhw3l/SYgbOGSrmmoN3L8YCRJ1rJH5g=",
         "owner": "LarsArtmann",
         "repo": "pbx-lens",
-        "rev": "31d1b23ede6eabf35e522e80871c928afc90c6e4",
+        "rev": "7b8b356cac3a82f362df58c19f09e1c2438dcf62",
         "type": "github"
       },
       "original": {
@@ -281,11 +281,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796203457,
-        "narHash": "sha256-rF4eapu8+4H/fzQWagMpCTpJpSdetNYCjmwGkFN/gj8=",
+        "lastModified": 1797667538,
+        "narHash": "sha256-mCArK2oBSqLeVztfcflUSahU0G1sYdM2sCz0uaXEnyA=",
         "owner": "LarsArtmann",
         "repo": "webphone",
-        "rev": "e5b9ea1637739ebb753d8b229be81c4edefcef0b",
+        "rev": "245464609d3e7d6fb066a1607040f14372a99158",
         "type": "github"
       },
       "original": {

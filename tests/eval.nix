@@ -1961,8 +1961,11 @@ let
     else
       "FAIL: webphone system.db missing from state.sqliteDatabases";
 
-  # services.telephony.operator.port: every consumer follows the option —
-  # the unit's --port, the nginx upstreams and the app's phone_api_url.
+  # services.telephony.operator.port: the option drives the operator
+  # unit's --port and the nginx upstreams, and nothing else: the
+  # webphone's native phone API reads FreeSWITCH's state directly, so
+  # its settings carry the phone_api block and no operator URL (the
+  # retired proxy URL fails the new binary's boot).
   operatorPortEval = nixpkgs.lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     modules = [
@@ -1997,12 +2000,67 @@ let
     if
       hasInfix "--port 18171" operatorPortExecStart
       && hasInfix "http://127.0.0.1:18171/api/" operatorPortNginx
-      && hasInfix "http://127.0.0.1:18171\"" operatorPortSettings
+      && !(hasInfix "phone_api_url" operatorPortSettings)
+      && hasInfix "\"cdr_file\":\"/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv\"" operatorPortSettings
+      && hasInfix "\"esl_password_file\":\"/var/lib/telephony/webphone-esl-password\"" operatorPortSettings
+      && !(hasInfix "18171" operatorPortSettings)
       && !(hasInfix ":8071" operatorPortNginx)
     then
-      "PASS: operator.port drives the unit, the nginx upstreams and phone_api_url"
+      "PASS: operator.port drives the unit and the nginx upstreams; the webphone's phone_api block reads FreeSWITCH directly"
     else
-      "FAIL: operator.port is not followed by every consumer";
+      "FAIL: operator.port or the native phone_api block is not wired as documented";
+
+  # Native phone API WITHOUT the operator API (webphone.phoneApi.enable
+  # with operator.enable off): the webphone reads FreeSWITCH's state
+  # itself, so the read path must stand on its own instead of hanging on
+  # the operator switch. The telephony-fs group, the ACL oneshot, the
+  # unit's read-only bind and the password oneshot belong to the phone
+  # API alone (a missing group or bind costs the unit its start, a
+  # missing password file costs the app its boot); with the phone API
+  # off none of that surface may appear (smallest surface).
+  phoneApiNoOperatorEval = nixpkgs.lib.nixosSystem {
+    system = pkgs.stdenv.hostPlatform.system;
+    modules = [
+      telephonyModule
+      (import ./tls-mode-host.nix)
+      {
+        services.telephony = {
+          operator.enable = false;
+          webphone.phoneApi.enable = true;
+        };
+      }
+    ];
+  };
+
+  phoneApiNoOperatorCheck =
+    let
+      # The plain tls-mode host leaves webphone.phoneApi.enable at its
+      # default (off): the off-arm of the same wiring.
+      phoneApiOffSvc = tlsEvals.self-signed.config.systemd.services.webphone.serviceConfig;
+    in
+    if
+      phoneApiNoOperatorEval.config.users.groups ? telephony-fs
+      && phoneApiNoOperatorEval.config.systemd.services ? telephony-fs-state-acl
+      && phoneApiNoOperatorEval.config.systemd.services ? telephony-webphone-auth
+      && builtins.elem "webphone.service" phoneApiNoOperatorEval.config.systemd.services.telephony-webphone-auth.requiredBy
+      && builtins.elem "telephony-fs" phoneApiNoOperatorEval.config.systemd.services.webphone.serviceConfig.SupplementaryGroups
+      && builtins.elem "/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro" phoneApiNoOperatorEval.config.systemd.services.webphone.serviceConfig.BindReadOnlyPaths
+      &&
+        phoneApiNoOperatorEval.config.services.webphone.settings.phone_api.esl_password_file
+        == "/var/lib/telephony/webphone-esl-password"
+      &&
+        phoneApiNoOperatorEval.config.services.webphone.settings.phone_api.domain
+        == phoneApiNoOperatorEval.config.services.telephony.domain
+      && !(phoneApiNoOperatorEval.config.services.webphone.settings ? phone_api_url)
+      # Phone API off: no password oneshot, no phone_api block, and the
+      # webphone unit carries no telephony-fs grant.
+      && !(tlsEvals.self-signed.config.systemd.services ? telephony-webphone-auth)
+      && !(tlsEvals.self-signed.config.services.webphone.settings ? phone_api)
+      && !builtins.elem "telephony-fs" (phoneApiOffSvc.SupplementaryGroups or [ ])
+    then
+      "PASS: the native phone API carries its own ACL group, read-only bind and password oneshot without the operator API"
+    else
+      "FAIL: the native phone API's ACL group, read-only bind or password oneshot is missing without the operator API, or leaked while the phone API is off";
 
   # Native OIDC sign-in (pbx-lens -auth-oidc-*): a configured issuer must
   # render all five flags, keep the secret behind a systemd credential
@@ -2472,6 +2530,7 @@ in
           asrNegativeCheck
           lensOidcCheck
           operatorPortCheck
+          phoneApiNoOperatorCheck
           lensOidcNoAuthCheck
           lensOidcEmptyGroupsCheck
           webEdgeExternalCheck
@@ -2663,7 +2722,7 @@ in
           *) echo "$webEdgeAcmeNegativeCheck"; exit 1 ;;
         esac
         # CRM + file-sourced TURN + messaging + whatsapp + identities + agent + lens wiring must land in the config.
-        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$operatorPortCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
+        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$operatorPortCheck" "$phoneApiNoOperatorCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
           case "$check" in
             PASS*) ;;
             *) echo "$check"; exit 1 ;;

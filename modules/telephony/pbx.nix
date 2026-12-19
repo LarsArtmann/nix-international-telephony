@@ -127,9 +127,16 @@ let
   # (lens.nix); this predicate keeps the ACL + group alive for it.
   lensReadsMessaging =
     cfg.pbx-lens.enable && cfg.messaging.enable && cfg.pbx-lens.webhookLog == shared.messagingJsonlPath;
+  # The webphone's phone API reads FreeSWITCH's state directly (voicemail
+  # database, CDR CSV, the message WAVs) through the same ro-bind +
+  # group-ACL path; web.nix renders the bind and the supplementary group
+  # itself, this predicate keeps the ACL oneshot and the group alive for
+  # a deployment that runs neither the operator API nor the lens.
+  webphoneReadsFs = cfg.webphone.enable && cfg.webphone.phoneApi.enable;
   # The text agent's SupplementaryGroups carries telephony-fs for the
   # bridge-JSONL ACLs, so its enable flag creates the group too.
-  fsAclNeeded = operatorApiEnabled || lensReadsFs || cfg.textagent.enable || lensReadsMessaging;
+  fsAclNeeded =
+    operatorApiEnabled || webphoneReadsFs || lensReadsFs || cfg.textagent.enable || lensReadsMessaging;
 
   # The operator package serves two roles in this file (the API binary
   # and, in oidc mode, the webroot it renders itself).

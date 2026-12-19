@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-19 — the webphone reads the phone API from FreeSWITCH directly; both Go inputs relock onto the merge branches)
+
+- **The webphone's phone API is served natively from FreeSWITCH.** The
+  webphone input now reads voicemail, call history and the sign-in
+  password proof directly from FreeSWITCH (event socket, voicemail
+  database, CDR CSV) instead of calling the Python operator API through
+  `/phone-api`. `modules/telephony/web.nix` sets the all-or-nothing
+  `services.webphone.settings.phone_api` block (`esl_password_file`,
+  `domain`, `voicemail_db`, `cdr_file`, `fs_root`) instead of the retired
+  `phone_api_url` (the new binary refuses to boot while that key is set).
+  The event-socket password is rendered once at boot into
+  `/var/lib/telephony/webphone-esl-password` (owner `root`, group
+  `webphone`, mode 0640) by the new oneshot `telephony-webphone-auth`,
+  ordered `before` and `requiredBy` `webphone.service` (the file is read
+  by the webphone process, unlike the env file systemd reads).
+  `webphone.service` gains the FreeSWITCH read-only view the operator API
+  and the lens already have: supplementary group `telephony-fs` and
+  `BindReadOnlyPaths` `/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro`,
+  ordered after `telephony-fs-state-acl.service`. `fsAclNeeded` in
+  `modules/telephony/pbx.nix` now includes `webphoneReadsFs`
+  (`webphone.enable && webphone.phoneApi.enable`), so the group and the
+  ACL oneshot exist in a deployment that runs neither the operator API
+  nor the lens. `/phone-api/*` paths, status codes and JSON bodies are
+  unchanged; `services.telephony.webphone.phoneApi.enable` stays the
+  switch and no host changes.
+- **Relock: `webphone` `e5b9ea1` -> `2454646`, `pbx-lens` `31d1b23` ->
+  `7b8b356`.** Full revs: webphone
+  `e5b9ea1637739ebb753d8b229be81c4edefcef0b` ->
+  `245464609d3e7d6fb066a1607040f14372a99158` (branch
+  `go-apps-merge/native-phone-api`, pull request LarsArtmann/webphone#323);
+  pbx-lens `31d1b23ede6eabf35e522e80871c928afc90c6e4` ->
+  `7b8b356cac3a82f362df58c19f09e1c2438dcf62` (branch
+  `go-apps-merge/operator-surfaces`, pull request LarsArtmann/pbx-lens#20).
+  Both are branch commits: the stack lands together with them. pbx-lens's
+  nested `go-nix-helpers` follows the relock as its lock family does:
+  `e0c4b700` -> `7309f0df`. Gate 0 (prove-before-lock), run 2026-12-19:
+  `nix build github:LarsArtmann/webphone/24546460#webphone` and
+  `nix build github:LarsArtmann/pbx-lens/7b8b356#default` both green;
+  gate 2 `nix build .#webphone` green.
+- **`tests/eval.nix` follows.** The `operator.port` check no longer
+  expects an operator URL inside the webphone settings: it asserts the
+  native `phone_api` block there, and a new fixture with the operator API
+  off asserts the group, the ACL oneshot, the password oneshot and the
+  two unit grants for `webphone.service`.
+
 ### Added (2026-12-19 — the event-socket capture maker, and the phone-API capture taken inside the operator suite)
 
 - **`tests/esl_capture_make.py` (new).** The capture maker the fixtures

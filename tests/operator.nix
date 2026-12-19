@@ -8,8 +8,9 @@
 #     vm_delete) → summary back to zero
 #   * per-extension auth: the extension's SIP credentials are the API
 #     credentials; anything else gets 401 (probed on the operator's
-#     loopback listener — over HTTPS the webphone app's session-gated
-#     proxy fronts /phone-api now, exercised at the end of this suite)
+#     loopback listener — over HTTPS the webphone serves /phone-api
+#     itself, from FreeSWITCH, gated by its session, exercised at the
+#     end of this suite)
 #   * brute-force damper: five wrong passwords lock the extension (429,
 #     even for correct credentials)
 #   * CDR pagination (offset/more), CSV export, and the voicemail-DB
@@ -142,8 +143,9 @@ in
         "runuser -u nginx -- cat /var/lib/telephony/operator/stream-token-secret"
     )
 
-    # The API is alive on loopback; the webphone app proxies /phone-api
-    # to it (exercised at the end of this suite through a real session).
+    # The API is alive on loopback; the webphone serves /phone-api
+    # itself, from FreeSWITCH (exercised at the end of this suite
+    # through a real session).
     # Early boot: the voicemail DB may not exist yet, so healthz may
     # legitimately answer 503 here; the strict probe runs post-deposit.
     code = machine.succeed(
@@ -267,11 +269,11 @@ in
     assert unsat.rsplit("\n", 1)[-1].strip() == "416", unsat
 
     # --- through-vhost Range seek: the browser's audio element seeks by
-    # byte ranges against the app's /phone-api proxy, so the proxy must
-    # forward Range and pass through Content-Range/Accept-Ranges (the
-    # upstream 2.12.0 capability). The direct-8071 half is asserted
-    # above; this is the full chain the browser actually rides: nginx
-    # vhost -> webphone proxy (session-injected Basic auth) -> operator.
+    # byte ranges against the webphone's /phone-api serving, so the
+    # webphone must honour Range and pass through Content-Range and
+    # Accept-Ranges. The direct-8071 half is asserted above; this is
+    # the full chain the browser rides: nginx vhost -> webphone
+    # (reading FreeSWITCH, session as the door).
     # Runs BEFORE the suite's delete drill empties the mailbox (that
     # drill ends with vm_boxcount 0:0:0:0, and an empty box serves no
     # audio_url to range against).
@@ -426,12 +428,11 @@ in
     gone = machine.succeed(f"{fs_cli} 'vm_boxcount 1000@pbx.test|all'")
     assert "0:0:0:0" in gone, gone
 
-    # --- the webphone app fronts /phone-api with a session: fetch the
-    # shell first (sets the CSRF cookie; the page's csrf-token meta is
-    # exactly what the island reads), login as 1001 via the island's
-    # POST /api/session, then the session cookie rides the app's
-    # server-side proxy, which injects the Basic auth — the path the
-    # browser island takes ---
+    # --- the webphone gates /phone-api on its session: fetch the shell
+    # first (sets the CSRF cookie; the page's csrf-token meta is exactly
+    # what the island reads), login as 1001 via the island's POST
+    # /api/session, then the session cookie is the door to /phone-api —
+    # the path the browser island takes ---
     shell = machine.succeed("curl -k -s -c /tmp/wp-cookies https://localhost/login")
     assert 'name="csrf-token"' in shell, shell[:200]
     csrf = shell.split('name="csrf-token" content="', 1)[1].split('"', 1)[0]
@@ -446,7 +447,15 @@ in
     island_history = machine.succeed(
         "curl -k -sf -b /tmp/wp-cookies https://localhost/phone-api/history?limit=20"
     )
-    assert '"accountcode": "1001"' in island_history, island_history
+    # The native phone API serialises compactly (no space after the
+    # colon, unlike the Python API it replaced), so the rows are read
+    # as JSON, never matched as formatted text.
+    island_accountcodes = machine.succeed(
+        "printf '%s' '"
+        + island_history
+        + "' | python3 -c 'import json,sys; print(sorted({e[\"accountcode\"] for e in json.load(sys.stdin)[\"entries\"]}))'"
+    ).strip()
+    assert island_accountcodes == "['1001']", island_history
     no_session = machine.succeed(
         "curl -k -s -o /dev/null -w '%{http_code}'"
         " https://localhost/phone-api/history"
