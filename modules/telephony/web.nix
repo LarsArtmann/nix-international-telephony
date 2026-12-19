@@ -141,13 +141,9 @@ let
   # short-lived TURN credentials per /config.js response itself).
   webphoneEnvFile = "/var/lib/telephony/webphone-env";
 
-  # The phone API's event-socket password as the app reads it
-  # (phone_api.esl_password_file): rendered once at boot by the
-  # telephony-webphone-auth oneshot below.
-  webphoneEslPasswordFile = "/var/lib/telephony/webphone-esl-password";
-
-  # The ONE predicate of the native phone API: the settings block, the
-  # password render and the unit grants below all hang on it, so none
+  # The ONE predicate of the native phone API: the settings block and
+  # the unit grants below hang on it, and pbx.nix renders the password
+  # file (telephony-esl-auth) for exactly the same predicate, so none
   # of the three can exist without the others (a block without its
   # password file fails the boot; a grant without the block would be
   # dead surface).
@@ -194,24 +190,6 @@ let
         >> ${webphoneEnvFile}.tmp
     '') webphoneEnvRows}
     ${pkgs.coreutils}/bin/mv ${webphoneEnvFile}.tmp ${webphoneEnvFile}
-  '';
-
-  # Unlike the env file (loaded by systemd), the password file is read
-  # by the webphone PROCESS itself, so it is group-readable by
-  # `webphone` (0640 root:webphone) instead of the env file's umask 077.
-  # The value is the shared event-socket shell word: a runtime file read
-  # in the *File mode, the inline value otherwise. Like the env file it
-  # renders once at boot (the password is stable) through an atomic
-  # rename, so the app never sees a half-written file.
-  renderWebphoneAuth = pkgs.writeShellScript "telephony-webphone-auth" ''
-    set -eu
-    ${pkgs.coreutils}/bin/mkdir -p /var/lib/telephony
-    umask 027
-    : > ${webphoneEslPasswordFile}.tmp
-    ${pkgs.coreutils}/bin/printf '%s\n' ${shared.eventSocketPasswordShellArg} > ${webphoneEslPasswordFile}.tmp
-    ${pkgs.coreutils}/bin/chown root:webphone ${webphoneEslPasswordFile}.tmp
-    ${pkgs.coreutils}/bin/chmod 0640 ${webphoneEslPasswordFile}.tmp
-    ${pkgs.coreutils}/bin/mv ${webphoneEslPasswordFile}.tmp ${webphoneEslPasswordFile}
   '';
 in
 {
@@ -432,7 +410,7 @@ in
         # Keep this ONE attrs value: a second top-level phone_api.*
         # block in the chain below would REPLACE it, not merge.
         phone_api = {
-          esl_password_file = webphoneEslPasswordFile;
+          esl_password_file = shared.eslPasswordFile;
           inherit (cfg) domain;
           voicemail_db = "/var/lib/telephony/freeswitch-ro/db/voicemail_default.db";
           cdr_file = "/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv";
@@ -864,33 +842,22 @@ in
       };
     };
 
-    # The phone API's event-socket password file (renderWebphoneAuth):
-    # rendered once at boot like the env file, and REQUIRED by the
-    # webphone unit so the app can never start without it (a configured
-    # phone_api block fails closed on an unreadable or empty file).
-    systemd.services.telephony-webphone-auth = lib.mkIf webphonePhoneApi {
-      description = "Render the webphone phone API event-socket password file";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "users-groups.service" ];
-      before = [ "webphone.service" ];
-      requiredBy = [ "webphone.service" ];
-      serviceConfig = oneshotHardening // {
-        Type = "oneshot";
-        ReadWritePaths = [ "/var/lib/telephony" ];
-        ExecStart = renderWebphoneAuth;
-      };
-    };
-
     # The webphone unit's user, hardening and the config rendering come
     # from the webphone input's services.webphone module; the stack only
     # adds the read-only view of FreeSWITCH's state the native phone API
     # reads: the ACL group and the bind that escapes /var/lib/private
     # (0700 root), the same two grants the operator API and the lens
-    # get. Ordered after the ACL oneshot, which is itself ordered after
+    # get. Ordered after the ACL oneshot (itself ordered after
     # FreeSWITCH: the bind source exists and carries its group ACLs
-    # before the app reads it.
+    # before the app reads it) and after the event-socket password
+    # render, which the unit requires so the app can never start without
+    # its password file (a configured phone_api block fails closed on an
+    # unreadable or empty file).
     systemd.services.webphone = lib.mkIf webphonePhoneApi {
-      after = [ "telephony-fs-state-acl.service" ];
+      after = [
+        "telephony-esl-auth.service"
+        "telephony-fs-state-acl.service"
+      ];
       wants = [ "telephony-fs-state-acl.service" ];
       serviceConfig = {
         SupplementaryGroups = [ "telephony-fs" ];

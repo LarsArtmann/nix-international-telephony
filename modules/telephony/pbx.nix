@@ -24,6 +24,9 @@ let
     operatorPort
     operatorDir
     eventSocketPasswordShellArg
+    pbxWatchedUnits
+    tlsCertificatePath
+    eslPasswordFile
     wssBindAddress
     wssBindPort
     ;
@@ -133,6 +136,13 @@ let
   # itself, this predicate keeps the ACL oneshot and the group alive for
   # a deployment that runs neither the operator API nor the lens.
   webphoneReadsFs = cfg.webphone.enable && cfg.webphone.phoneApi.enable;
+  # The pbx-lens health cards dial the same event socket. The rendered
+  # file is read by the webphone PROCESS, so its group is `webphone`
+  # only when the webphone does; the lens receives it as a credential,
+  # which systemd reads as root.
+  lensHealth = cfg.pbx-lens.enable && cfg.pbx-lens.health.enable;
+  eslAuthNeeded = webphoneReadsFs || lensHealth;
+  eslAuthGroup = if webphoneReadsFs then "webphone" else "root";
   # The text agent's SupplementaryGroups carries telephony-fs for the
   # bridge-JSONL ACLs, so its enable flag creates the group too.
   fsAclNeeded =
@@ -142,27 +152,9 @@ let
   # and, in oidc mode, the webroot it renders itself).
   operatorPackage = pkgs.callPackage ../../packages/telephony-operator { };
 
-  # Health view: units worth watching, beyond the always-on pair.
-  operatorWatchedUnits = [
-    "freeswitch.service"
-    "nginx.service"
-  ]
-  ++ lib.optional cfg.turn.enable "turnserver.service"
-  ++ lib.optionals cfg.monitoring.enable [
-    "telephony-health.service"
-    "telephony-health.timer"
-  ]
-  ++ lib.optionals cfg.backups.enable [ "restic-backups-telephony.service" ];
-
-  # Certificate shown in the health view (best-effort; ACME dirs are
-  # root-only, the API reports "unavailable" there).
-  operatorTlsCert =
-    if cfg.tls.mode == "self-signed" then
-      "/var/lib/telephony/tls/cert.pem"
-    else if cfg.tls.mode == "manual" then
-      cfg.tls.certificate
-    else
-      null;
+  # The health view's watched units and TLS certificate are the shared
+  # folds (shared.nix: pbxWatchedUnits, tlsCertificatePath): the pbx-lens
+  # health cards read the same two values.
 
   # Stream-token HMAC secret file: a user-supplied runtime file, or one
   # rendered by telephony-operator-auth (inline value, or fresh random per
@@ -195,7 +187,7 @@ let
     "--voicemail-db /var/lib/telephony/freeswitch-ro/db/voicemail_default.db"
     "--dialplan-dir ${freeswitchConfDir}/dialplan"
     "--port ${toString operatorPort}"
-    "--unit ${lib.concatStringsSep "," operatorWatchedUnits}"
+    "--unit ${lib.concatStringsSep "," pbxWatchedUnits}"
   ]
   # Recording links in the CDR table exist only for files that are there
   # (internal, _pstn and _ai_agent name shapes), and only when the
@@ -212,8 +204,8 @@ let
       lib.escapeShellArg (if smsStoreIsBridgeLog then smsStoreRoPath else cfg.operator.smsMessageStore)
     }"
   ]
-  ++ lib.optionals (operatorTlsCert != null) [
-    "--tls-cert-file ${lib.escapeShellArg operatorTlsCert}"
+  ++ lib.optionals (tlsCertificatePath != null) [
+    "--tls-cert-file ${lib.escapeShellArg tlsCertificatePath}"
   ];
 
   # Concatenate the ACME certificate into FreeSWITCH's tls-cert-dir layout
@@ -567,6 +559,38 @@ in
           printf '%s:%s\n' ${lib.escapeShellArg cfg.recording.serve.basicAuthUser} \
             "$(${pkgs.openssl}/bin/openssl passwd -apr1 "$password")" > ${recordingsHtpasswd}
           ${pkgs.coreutils}/bin/chgrp telephony ${recordingsHtpasswd}
+        '';
+      };
+    };
+
+    # The one event-socket password file the Go apps read
+    # (shared.eslPasswordFile): the webphone's native phone API reads it
+    # as a plain file from its own process, the pbx-lens receives it as
+    # a credential for its health cards. Rendered once at boot (the
+    # password is stable) through an atomic rename, so no reader sees a
+    # half-written file. The webphone unit REQUIRES it: a configured
+    # phone_api block fails closed on an unreadable or empty file.
+    systemd.services.telephony-esl-auth = lib.mkIf eslAuthNeeded {
+      description = "Render the event-socket password file for the Go apps";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "users-groups.service" ];
+      before = [
+        "webphone.service"
+        "pbx-lens.service"
+      ];
+      requiredBy = lib.optionals webphoneReadsFs [ "webphone.service" ];
+      serviceConfig = oneshotHardening // {
+        Type = "oneshot";
+        ReadWritePaths = [ "/var/lib/telephony" ];
+        ExecStart = pkgs.writeShellScript "telephony-esl-auth" ''
+          set -eu
+          ${pkgs.coreutils}/bin/mkdir -p /var/lib/telephony
+          umask 027
+          : > ${eslPasswordFile}.tmp
+          ${pkgs.coreutils}/bin/printf '%s\n' ${eventSocketPasswordShellArg} > ${eslPasswordFile}.tmp
+          ${pkgs.coreutils}/bin/chown root:${eslAuthGroup} ${eslPasswordFile}.tmp
+          ${pkgs.coreutils}/bin/chmod 0640 ${eslPasswordFile}.tmp
+          ${pkgs.coreutils}/bin/mv ${eslPasswordFile}.tmp ${eslPasswordFile}
         '';
       };
     };

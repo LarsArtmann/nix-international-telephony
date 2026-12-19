@@ -2002,7 +2002,7 @@ let
       && hasInfix "http://127.0.0.1:18171/api/" operatorPortNginx
       && !(hasInfix "phone_api_url" operatorPortSettings)
       && hasInfix "\"cdr_file\":\"/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv\"" operatorPortSettings
-      && hasInfix "\"esl_password_file\":\"/var/lib/telephony/webphone-esl-password\"" operatorPortSettings
+      && hasInfix "\"esl_password_file\":\"/var/lib/telephony/esl-password\"" operatorPortSettings
       && !(hasInfix "18171" operatorPortSettings)
       && !(hasInfix ":8071" operatorPortNginx)
     then
@@ -2041,26 +2041,86 @@ let
     if
       phoneApiNoOperatorEval.config.users.groups ? telephony-fs
       && phoneApiNoOperatorEval.config.systemd.services ? telephony-fs-state-acl
-      && phoneApiNoOperatorEval.config.systemd.services ? telephony-webphone-auth
-      && builtins.elem "webphone.service" phoneApiNoOperatorEval.config.systemd.services.telephony-webphone-auth.requiredBy
+      && phoneApiNoOperatorEval.config.systemd.services ? telephony-esl-auth
+      && builtins.elem "webphone.service" phoneApiNoOperatorEval.config.systemd.services.telephony-esl-auth.requiredBy
       && builtins.elem "telephony-fs" phoneApiNoOperatorEval.config.systemd.services.webphone.serviceConfig.SupplementaryGroups
       && builtins.elem "/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro" phoneApiNoOperatorEval.config.systemd.services.webphone.serviceConfig.BindReadOnlyPaths
       &&
         phoneApiNoOperatorEval.config.services.webphone.settings.phone_api.esl_password_file
-        == "/var/lib/telephony/webphone-esl-password"
+        == "/var/lib/telephony/esl-password"
       &&
         phoneApiNoOperatorEval.config.services.webphone.settings.phone_api.domain
         == phoneApiNoOperatorEval.config.services.telephony.domain
       && !(phoneApiNoOperatorEval.config.services.webphone.settings ? phone_api_url)
-      # Phone API off: no password oneshot, no phone_api block, and the
-      # webphone unit carries no telephony-fs grant.
-      && !(tlsEvals.self-signed.config.systemd.services ? telephony-webphone-auth)
+      # Phone API off (and no lens health): no password render, no
+      # phone_api block, and the webphone unit carries no telephony-fs
+      # grant.
+      && !(tlsEvals.self-signed.config.systemd.services ? telephony-esl-auth)
       && !(tlsEvals.self-signed.config.services.webphone.settings ? phone_api)
       && !builtins.elem "telephony-fs" (phoneApiOffSvc.SupplementaryGroups or [ ])
     then
       "PASS: the native phone API carries its own ACL group, read-only bind and password oneshot without the operator API"
     else
       "FAIL: the native phone API's ACL group, read-only bind or password oneshot is missing without the operator API, or leaked while the phone API is off";
+
+  # services.telephony.pbx-lens.health + simulate: the health cards get
+  # the stack's one rendered event-socket password as a credential, the
+  # watched units (the shared fold plus the host's extras) and the TLS
+  # certificate; the simulator gets the generated dialplan by default.
+  # The password render exists for the lens ALONE here (the phone API is
+  # off), so nothing may require it on the webphone's behalf; with
+  # health off (lensEval) no credential and no health flag may appear.
+  lensHealthEval = nixpkgs.lib.nixosSystem {
+    system = pkgs.stdenv.hostPlatform.system;
+    modules = [
+      telephonyModule
+      (import ./tls-mode-host.nix)
+      {
+        services.telephony = {
+          webphone.phoneApi.enable = false;
+          pbx-lens = {
+            enable = true;
+            health.enable = true;
+            health.extraUnits = [ "extra.service" ];
+          };
+        };
+      }
+    ];
+  };
+
+  lensHealthExecStart =
+    let
+      es = lensHealthEval.config.systemd.services.pbx-lens.serviceConfig.ExecStart;
+    in
+    if builtins.isList es then
+      builtins.concatStringsSep " " (
+        map (entry: if builtins.isList entry then builtins.concatStringsSep " " entry else entry) es
+      )
+    else
+      es;
+  lensHealthCheck =
+    let
+      lensSvc = lensHealthEval.config.systemd.services.pbx-lens;
+      lensOff = lensEval.config.systemd.services.pbx-lens.serviceConfig;
+      lensOffExecStart = builtins.toJSON lensOff.ExecStart;
+    in
+    if
+      hasInfix "-esl-password-file \${CREDENTIALS_DIRECTORY}/esl-password" lensHealthExecStart
+      && hasInfix "-units freeswitch.service,nginx.service,turnserver.service,extra.service" lensHealthExecStart
+      && hasInfix "-tls-cert-file /var/lib/telephony/tls/cert.pem" lensHealthExecStart
+      && hasInfix "-dialplan-dir /nix/store/" lensHealthExecStart
+      && builtins.elem "esl-password:/var/lib/telephony/esl-password" lensSvc.serviceConfig.LoadCredential
+      && builtins.elem "telephony-esl-auth.service" lensSvc.after
+      && (lensSvc.serviceConfig.path or [ ]) != [ ]
+      && lensHealthEval.config.systemd.services ? telephony-esl-auth
+      && lensHealthEval.config.systemd.services.telephony-esl-auth.requiredBy == [ ]
+      && !(builtins.any (cred: hasInfix "esl-password:" cred) (lensOff.LoadCredential or [ ]))
+      && !(hasInfix "-esl-password-file" lensOffExecStart)
+      && !(lensEval.config.systemd.services ? telephony-esl-auth)
+    then
+      "PASS: pbx-lens.health rides the shared password render, the shared watched units and the stack certificate; simulate is on by default"
+    else
+      "FAIL: pbx-lens.health or simulate is not wired as documented";
 
   # Native OIDC sign-in (pbx-lens -auth-oidc-*): a configured issuer must
   # render all five flags, keep the secret behind a systemd credential
@@ -2531,6 +2591,7 @@ in
           lensOidcCheck
           operatorPortCheck
           phoneApiNoOperatorCheck
+          lensHealthCheck
           lensOidcNoAuthCheck
           lensOidcEmptyGroupsCheck
           webEdgeExternalCheck
@@ -2722,7 +2783,7 @@ in
           *) echo "$webEdgeAcmeNegativeCheck"; exit 1 ;;
         esac
         # CRM + file-sourced TURN + messaging + whatsapp + identities + agent + lens wiring must land in the config.
-        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$operatorPortCheck" "$phoneApiNoOperatorCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
+        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$operatorPortCheck" "$phoneApiNoOperatorCheck" "$lensHealthCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
           case "$check" in
             PASS*) ;;
             *) echo "$check"; exit 1 ;;

@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (2026-12-19 — the pbx-lens serves the operator's PBX surfaces: health cards, dialplan simulator, recordings browser)
+
+- **`services.telephony.pbx-lens.health.enable`: the PBX health cards in
+  the lens.** FreeSWITCH's sofia profiles over the event socket, the
+  systemd units the stack runs (through `systemctl is-active` from the
+  lens's dynamic user; the unit gains systemd on its PATH) and the TLS
+  certificate's expiry. The event-socket password arrives as a systemd
+  credential (`esl-password`, the file `telephony-esl-auth` renders), so
+  the lens unit is ordered after that oneshot. `health.extraUnits` adds
+  units beside the stack's own; `health.tlsCertificate` defaults to the
+  stack's certificate (the self-signed file, `tls.certificate` in manual
+  mode, none under ACME) and turns the card off when null.
+- **`services.telephony.pbx-lens.simulate.enable` (default on): the
+  dialplan simulator.** The lens's `/simulate` page dry-runs a number
+  against the generated dialplan. The module re-homes
+  `dialplan/default.xml` and `dialplan/public.xml` from
+  `services.freeswitch.configDir` (the store copy FreeSWITCH itself
+  loads, secrets as placeholders) into one directory and passes
+  `-dialplan-dir`; an eval assertion refuses the page when those two
+  files are absent.
+- **One event-socket password render for both Go apps.**
+  `telephony-esl-auth` (`modules/telephony/pbx.nix`) replaces the
+  webphone-only render: it runs when the webphone's phone API or the
+  lens's health cards need the password, writes `shared.eslPasswordFile`
+  (`/var/lib/telephony/esl-password`), gives it group `webphone` only
+  when the webphone reads it, and is required by `webphone.service`
+  exactly then.
+- **The health view's derived values have one home.** `pbxWatchedUnits`
+  (freeswitch and nginx, plus coturn, the health check and the backup
+  units while their options are on) and `tlsCertificatePath` moved from
+  `pbx.nix`'s private bindings into `modules/telephony/shared.nix`; the
+  operator API reads the shared folds until its retirement.
+- **Tests follow.** `tests/eval.nix` gains `lensHealthCheck` (the flags,
+  the credential, the PATH entry, the ordering, the render existing for
+  the lens alone; none of it with health off) and follows the unit
+  rename. `tests/lens.nix` exercises the three surfaces on the lens
+  listener: `/api/pbx-health` (units active, certificate days, profiles
+  RUNNING), `/simulate` (the echo test, as JSON and as the page) and
+  `/recordings` (the listing and a ranged file fetch).
+
 ### Changed (2026-12-19 — the webphone reads the phone API from FreeSWITCH directly; both Go inputs relock onto the merge branches)
 
 - **The webphone's phone API is served natively from FreeSWITCH.** The
@@ -18,10 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `domain`, `voicemail_db`, `cdr_file`, `fs_root`) instead of the retired
   `phone_api_url` (the new binary refuses to boot while that key is set).
   The event-socket password is rendered once at boot into
-  `/var/lib/telephony/webphone-esl-password` (owner `root`, group
-  `webphone`, mode 0640) by the new oneshot `telephony-webphone-auth`,
-  ordered `before` and `requiredBy` `webphone.service` (the file is read
-  by the webphone process, unlike the env file systemd reads).
+  `/var/lib/telephony/esl-password` (owner `root`, group `webphone`,
+  mode 0640) by the oneshot `telephony-esl-auth`, ordered `before` and
+  `requiredBy` `webphone.service` (the file is read by the webphone
+  process, unlike the env file systemd reads); the same render serves the
+  pbx-lens health cards (the next section below).
   `webphone.service` gains the FreeSWITCH read-only view the operator API
   and the lens already have: supplementary group `telephony-fs` and
   `BindReadOnlyPaths` `/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro`,
@@ -45,7 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `e0c4b700` -> `7309f0df`. Gate 0 (prove-before-lock), run 2026-12-19:
   `nix build github:LarsArtmann/webphone/24546460#webphone` and
   `nix build github:LarsArtmann/pbx-lens/7b8b356#default` both green;
-  gate 2 `nix build .#webphone` green.
+  gate 2 `nix build .#webphone` green. pbx-lens moved again the same day,
+  `7b8b356` -> `8ff6a0dd` (full
+  `8ff6a0dd28d845bc0c151b1216bfb2002e20a74a`, same branch and pull
+  request): the health report fix for a profile FreeSWITCH lists once per
+  binding, which `tests/lens.nix` surfaced. Gate 0 proof of that rev
+  green; only the `pbx-lens` node moved.
 - **`tests/eval.nix` follows.** The `operator.port` check no longer
   expects an operator URL inside the webphone settings: it asserts the
   native `phone_api` block there, and a new fixture with the operator API

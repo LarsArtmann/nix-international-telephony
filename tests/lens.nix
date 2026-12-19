@@ -8,6 +8,10 @@
 # (2s cadence) carries it into /api/export.jsonl, and pbx-lens-backup
 # produces a snapshot that passes sqlite integrity_check.
 #
+# The operator surfaces the Python operator API used to serve live here
+# since its retirement: the PBX health cards (/api/pbx-health), the
+# dialplan simulator (/simulate) and the recordings browser (/recordings).
+#
 # Eval-level twins live in tests/eval.nix (access wiring + state.*
 # registration); this suite proves the runtime behavior.
 {
@@ -40,6 +44,9 @@ let
           # simple span, so the threshold derives (3x = 6s). Asserted
           # green below after the poller demonstrably passed.
           monitoring.freshness.enable = true;
+          # The PBX health cards: the stack's rendered event-socket password
+          # as a credential, the watched units, the self-signed certificate.
+          health.enable = true;
         };
         # The bridge (writes inbound.jsonl) + the operator API (the
         # production posture that runs telephony-sms-store-acl, whose
@@ -236,5 +243,62 @@ in
         "curl -sf http://127.0.0.1:8300/api/export.jsonl | grep -F 'lens transcript ingest probe'",
         timeout=60,
     )
+
+    # ---- PBX health cards (the operator API's health view, re-homed) ---
+    # FreeSWITCH's sofia profiles over the event socket (the rendered
+    # password arrives as a systemd credential), the watched units via
+    # systemctl from the lens's dynamic user, the certificate's expiry.
+    # sofia status lists the internal profile once per binding (SIP and
+    # TLS) under one name: the report carries it once, as valid JSON.
+    health = json.loads(
+        machine.wait_until_succeeds(
+            "curl -sf http://127.0.0.1:8300/api/pbx-health",
+            timeout=30,
+        )
+    )
+    checks = health["checks"]
+    assert checks["units"]["units"]["freeswitch.service"] == "active", health
+    assert checks["units"]["units"]["nginx.service"] == "active", health
+    assert checks["certificate"]["days_remaining"] > 0, health
+    profiles = checks["sofia_profiles"]["profiles"]
+    assert any(
+        name.startswith("internal") and state == "RUNNING"
+        for name, state in profiles.items()
+    ), health
+    assert profiles.get("external") == "RUNNING", health
+
+    # ---- dialplan simulator (the operator window's, re-homed) ----------
+    # The generated dialplan as FreeSWITCH loads it: the echo test
+    # extension routes to echo. The page carries the report in its result
+    # card: as JSON under json=on (the dashboard's form) and as the
+    # simulate verb's own text otherwise.
+    import html
+    import re
+
+    def simulate_report(query):
+        page = machine.succeed(f"curl -sf 'http://127.0.0.1:8300/simulate?{query}'")
+        card = re.search(r"<pre[^>]*><code[^>]*>(.*?)</code></pre>", page, re.S)
+        assert card, page[:300]
+        return html.unescape(card.group(1))
+
+    sim = json.loads(simulate_report("dest=9196&json=on"))
+    assert sim["destination"] == "9196", sim
+    assert "echo_test" in sim["matched_extensions"], sim
+    assert sim["outcome"]["type"] == "echo", sim
+    sim_text = simulate_report("dest=9196")
+    assert "9196" in sim_text, sim_text[:300]
+    assert "echo" in sim_text.lower(), sim_text[:300]
+
+    # ---- recordings browser (the recordings view's, re-homed) ---------
+    # The tree listing names the transcripts directory created above; the
+    # file route answers a Range request with 206 and the first bytes.
+    listing = machine.succeed("curl -sf http://127.0.0.1:8300/recordings")
+    assert "transcripts" in listing, listing[:300]
+    ranged_headers = machine.succeed(
+        "curl -s -D - -o /dev/null -H 'Range: bytes=0-3'"
+        " http://127.0.0.1:8300/recordings/file/transcripts/lens-e2e-uuid.jsonl"
+    ).lower()
+    assert " 206 " in ranged_headers, ranged_headers
+    assert "content-range: bytes 0-3/" in ranged_headers, ranged_headers
   '';
 }

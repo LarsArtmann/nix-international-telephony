@@ -222,11 +222,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797624415,
-        "narHash": "sha256-DcZmCSkJb2Dqfhw3l/SYgbOGSrmmoN3L8YCRJ1rJH5g=",
+        "lastModified": 1797703295,
+        "narHash": "sha256-b6VcAZAO0vjOTASg9M67M8DanWavQEfkQ4d81vVYpJA=",
         "owner": "LarsArtmann",
         "repo": "pbx-lens",
-        "rev": "7b8b356cac3a82f362df58c19f09e1c2438dcf62",
+        "rev": "8ff6a0dd28d845bc0c151b1216bfb2002e20a74a",
         "type": "github"
       },
       "original": {

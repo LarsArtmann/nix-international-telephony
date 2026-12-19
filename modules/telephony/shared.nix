@@ -282,6 +282,40 @@ in
   operatorPort = cfg.operator.port;
   operatorDir = "/var/lib/telephony/operator";
 
+  # The one event-socket password file the Go apps share: rendered once
+  # at boot by telephony-esl-auth (pbx.nix), read as a plain file by the
+  # webphone process (its native phone API) and handed to the pbx-lens
+  # as a credential (its PBX health cards).
+  eslPasswordFile = "/var/lib/telephony/esl-password";
+
+  # The systemd units the PBX health view watches (the operator API
+  # until its retirement, the pbx-lens health cards from now on): the
+  # two units the stack always runs plus whatever the enabled options
+  # add, so a card never points at a unit that is switched off.
+  pbxWatchedUnits = [
+    "freeswitch.service"
+    "nginx.service"
+  ]
+  ++ lib.optional cfg.turn.enable "turnserver.service"
+  ++ lib.optionals cfg.monitoring.enable [
+    "telephony-health.service"
+    "telephony-health.timer"
+  ]
+  ++ lib.optionals cfg.backups.enable [ "restic-backups-telephony.service" ];
+
+  # The TLS certificate the PBX health view reports the expiry of: the
+  # self-signed one the stack renders (world-readable), the
+  # deployment's own file in manual mode, none under ACME (its
+  # directories are root-only; the card then reports the certificate as
+  # unavailable).
+  tlsCertificatePath =
+    if cfg.tls.mode == "self-signed" then
+      "/var/lib/telephony/tls/cert.pem"
+    else if cfg.tls.mode == "manual" then
+      cfg.tls.certificate
+    else
+      null;
+
   # Messaging bridge state (StateDirectory=telnyx-webhooks under a
   # DynamicUser): public symlink path of the inbound JSONL, the physical
   # private dir behind it (0700 root — a second dynamic user cannot WALK
