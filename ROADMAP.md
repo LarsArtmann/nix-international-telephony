@@ -72,8 +72,10 @@ Raw ideas:
   (`docs/research/2026-09-16_fspbx-trial.md`)
 - Operator-window depth: CDR freshness/vm-db-size/gateway-REG-age cards,
   recordings player, hangup-cause decode + colors, auto-refresh,
-  `vm_delete` error-shape mapping, auth-cache TTL option, sms-store
-  fixture depth, `parse_sms` bounded memory
+  auth-cache TTL option, sms-store fixture depth, `parse_sms` bounded
+  memory (`vm_delete` error-shape mapping left this list on 2026-12-19:
+  the capture `tests/fixtures/esl-phone-api-exchange.json` shows a
+  missing uuid answers `+OK`, so there is no error shape to map)
 - Simulator depth: IVR menu modeling, `--when` datetime picker,
   `--tz`/UTC-anchored mode, per-leg recording links, host-side unit
   tests for the pure logic

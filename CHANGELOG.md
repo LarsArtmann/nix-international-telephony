@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (2026-12-19 — the event-socket capture maker, and the phone-API capture taken inside the operator suite)
+
+- **`tests/esl_capture_make.py` (new).** The capture maker the fixtures
+  README had listed as missing since 2026-12-03: one raw TCP connection
+  per run; the greeting, the auth and every command's reply stored as
+  sent (header order, LF endings, the `Content-Length` body, while the
+  blank line after an api body stays out of the stored frame); live
+  values replaced through `--replace <live value>=<PLACEHOLDER>`;
+  `--out` appends a second run to the same document; a refused password
+  exits 2 without naming it. Nine tests in `tests/test_esl_capture_make.py`
+  drive it against a scripted peer that answers with frames copied from
+  `tests/fixtures/esl-auth-exchange.json`.
+- **`tests/operator.nix` takes the phone-API capture inside its VM**
+  (suite green on the wiring, two runs on 2026-12-19). One connection
+  covers the directory password proof (`api user_data <ext>@<domain>
+  param password`), an idempotent `vm_read` while the deposited message
+  is still unread, and the two missing-uuid writes (`vm_read` and
+  `vm_delete` on the nil uuid), taken right before the suite's own
+  mark-read drill; a second connection takes the `vm_delete` success
+  reply on a fresh deposit after every existing assertion. The document
+  prints between `ESL-PHONE-API-CAPTURE-BEGIN` and
+  `ESL-PHONE-API-CAPTURE-END`; the event-socket password and the
+  directory password are replaced by `<PASSWORD>`, the message uuid by
+  `<UUID>`, the nil uuid by `<NIL-UUID>`. No assertion was weakened; the
+  suite gained the empty-box check after the second delete.
+- **`tests/fixtures/esl-phone-api-exchange.json` (new capture) and four
+  pins in `tests/test_esl_capture.py`.** FreeSWITCH 1.11.1, the nixpkgs
+  store build, captured by that suite: the directory password rides an
+  api body with no trailing LF (`Content-Length` 16 for a 16-character
+  password), and every voicemail write answers `+OK`, including a
+  `vm_read` or `vm_delete` on a uuid that does not exist. A missing uuid
+  is therefore no refusal on the wire, and without a uuid at all each
+  command acts on a whole domain or mailbox (mod_voicemail.c): the
+  caller's mailbox membership check plus a non-empty uuid are the only
+  guards. This closes the ROADMAP question about the `vm_delete`
+  error shape: there is none to map.
+
 ### Changed (2026-12-11 — archive drain: cadence green, the count gate wired, table damage gated)
 
 - **Three more snapshots archived, `cadence` green.** The 2026-12-01 15:23,

@@ -24,7 +24,12 @@ from tests.test_text_agent import StubEslServer
 from tests.test_voice_agent import FakeEslServer, ReacceptingEslPeer
 from tests.test_voice_agent_e2e import EslHarness
 
-CAPTURE_FILES = ("esl-auth-exchange.json", "esl-uuid-record-exchange.json")
+CAPTURE_FILES = (
+    "esl-auth-exchange.json",
+    "esl-uuid-record-exchange.json",
+    "esl-phone-api-exchange.json",
+)
+PHONE_API = EslCapture("esl-phone-api-exchange.json")
 
 
 def _recv_until(sock, marker, timeout=5.0):
@@ -284,3 +289,44 @@ class ProvenanceGateSpec(unittest.TestCase):
         # would otherwise pass on the skip notice alone).
         self.assertTrue((repo / "tests").is_dir(), repo)
         self.assertNotIn("stub-provenance arm: skipped", result.stderr)
+
+
+class PhoneAPICaptureSpec(unittest.TestCase):
+    """The phone-API capture, taken by the operator VM suite itself."""
+
+    def test_every_phone_api_command_the_webphone_needs_is_captured(self):
+        for command in (
+            "api user_data 1000@pbx.test param password",
+            "api vm_read 1000@pbx.test unread <UUID>",
+            "api vm_read 1000@pbx.test read <NIL-UUID>",
+            "api vm_delete 1000@pbx.test <NIL-UUID>",
+            "api vm_delete 1000@pbx.test <UUID>",
+        ):
+            self.assertTrue(PHONE_API.has(command), command)
+
+    def test_the_directory_password_rides_the_body_without_a_newline(self):
+        # Content-Length 16 was the length of the real 16-character
+        # password: unlike the write replies, this body carries no
+        # trailing LF. The length stays as captured; a replayer fills the
+        # placeholder with a value of the same length.
+        frame = PHONE_API.frame("api user_data 1000@pbx.test param password", password="x" * 16)
+        self.assertTrue(frame.startswith(b"Content-Type: api/response\nContent-Length: 16\n\n"), frame)
+        self.assertTrue(frame.endswith(b"\n\n" + b"x" * 16 + b"\n\n"), frame)
+        self.assertEqual(PHONE_API.body("api user_data 1000@pbx.test param password"), "<PASSWORD>")
+
+    def test_a_missing_uuid_is_no_refusal_on_the_wire(self):
+        # FreeSWITCH 1.11.1 answers +OK to a uuid that does not exist, so
+        # a caller that skips its mailbox membership check deletes or
+        # marks nothing and hears success; without a uuid at all the
+        # command would act on the whole mailbox or domain.
+        for command in (
+            "api vm_read 1000@pbx.test read <NIL-UUID>",
+            "api vm_delete 1000@pbx.test <NIL-UUID>",
+            "api vm_delete 1000@pbx.test <UUID>",
+        ):
+            self.assertEqual(PHONE_API.body(command), "+OK\n", command)
+
+    def test_the_capture_holds_neither_a_live_uuid_nor_a_password(self):
+        text = (FIXTURES / "esl-phone-api-exchange.json").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        self.assertNotIn("test-", text)

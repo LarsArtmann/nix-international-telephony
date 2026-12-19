@@ -23,6 +23,11 @@
 { telephonyModule, webphonePackage }:
 let
   common = import ./common.nix { inherit telephonyModule webphonePackage; };
+  # The capture maker runs inside the VM as the store copy of its source.
+  eslCaptureMake = builtins.path {
+    path = ../tests/esl_capture_make.py;
+    name = "esl-capture-make.py";
+  };
 
   operatorPass = "test-operator-pass";
   auth1000 = "MTAwMDp0ZXN0LTEwMDAteDl5OHo3"; # 1000:test-1000-x9y8z7
@@ -338,6 +343,35 @@ in
         + listing
         + "' | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"messages\"][0][\"uuid\"])'"
     ).strip()
+
+    # --- captured wire for the webphone's native phone API: the greeting,
+    # the auth, the directory password proof, one idempotent vm_read (the
+    # message is still unread) and the two missing-uuid writes, straight
+    # off the event socket. A real FreeSWITCH answers +OK to both
+    # missing-uuid writes (captured 2026-12-19), so the caller's mailbox
+    # membership check is the only guard and these shapes pin that fact.
+    # The document is cut out of the test log between the
+    # ESL-PHONE-API-CAPTURE markers and kept in tests/fixtures. ---
+    fs_store = machine.succeed("readlink -f /proc/$(pidof freeswitch)/exe").strip()
+    fs_name = fs_store.split("/nix/store/", 1)[1].split("/bin/", 1)[0]
+    fs_version = fs_name.split("freeswitch-", 1)[1]
+    capture_common = (
+        "python3 ${eslCaptureMake} --host 127.0.0.1 --port 8021"
+        " --password test-es-4d5e6f --date $(date +%F)"
+        f" --capture 'FreeSWITCH {fs_version} (nixpkgs, {fs_name}) event socket, loopback 127.0.0.1:8021'"
+        " --method 'NixOS VM test tests/operator.nix, taken with tests/esl_capture_make.py: one raw TCP connection per capture run, no event subscription, commands verbatim, frames stored as sent; the event-socket password and the directory password are replaced by <PASSWORD>, the message uuid by <UUID>'"
+        " --replace 'test-es-4d5e6f=<PASSWORD>' --replace 'test-1000-x9y8z7=<PASSWORD>'"
+        " --replace '00000000-0000-0000-0000-000000000000=<NIL-UUID>'"
+        " --out /tmp/esl-phone-api-capture.json"
+    )
+    machine.succeed(
+        capture_common
+        + f" --replace '{uuid}=<UUID>'"
+        + " 'api user_data 1000@pbx.test param password'"
+        + f" 'api vm_read 1000@pbx.test unread {uuid}'"
+        + " 'api vm_read 1000@pbx.test read 00000000-0000-0000-0000-000000000000'"
+        + " 'api vm_delete 1000@pbx.test 00000000-0000-0000-0000-000000000000'"
+    )
     marked = machine.succeed(
         f"curl -sf -X POST -H 'Authorization: Basic {auth1000}'"
         f" http://127.0.0.1:8071/phone-api/voicemail/1000/messages/{uuid}/read"
@@ -529,5 +563,29 @@ in
         " http://127.0.0.1:8071/phone-api/voicemail/1001/summary"
     ).strip()
     assert code == "429", f"lockout must hold for correct credentials too, got {code}"
+
+    # --- the delete success reply needs a message nobody needs: a second
+    # deposit, vm_delete straight off the event socket, the document
+    # printed between the markers, and the box empty again ---
+    out = machine.succeed(
+        vmclient + "--user 1001 --password test-1001-u6t5s4 deposit --to 3000 --seconds 25"
+    )
+    assert "VM-DEPOSIT-ANSWERED" in out and "VM-DEPOSIT-BYE" in out, out
+    second = machine.succeed(
+        "curl -sf -H 'Authorization: Basic " + auth1000 + "'"
+        " http://127.0.0.1:8071/phone-api/voicemail/1000/messages"
+        " | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"messages\"][0][\"uuid\"])'"
+    ).strip()
+    machine.succeed(
+        capture_common
+        + f" --replace '{second}=<UUID>'"
+        + f" 'api vm_delete 1000@pbx.test {second}'"
+    )
+    captured = machine.succeed("cat /tmp/esl-phone-api-capture.json")
+    print("ESL-PHONE-API-CAPTURE-BEGIN")
+    print(captured)
+    print("ESL-PHONE-API-CAPTURE-END")
+    gone = machine.succeed(f"{fs_cli} 'vm_boxcount 1000@pbx.test|all'")
+    assert gone.strip().split(":") == ["0", "0", "0", "0"], gone
   '';
 }
