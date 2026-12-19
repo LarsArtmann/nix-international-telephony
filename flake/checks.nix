@@ -64,6 +64,11 @@ let
     # the mapped identity through the front all the way to
     # GET /api/session (tests/webphone-sso-only.nix).
     telephony-webphone-sso-only = plainSuite pkgs.testers.runNixOSTest ../tests/webphone-sso-only.nix;
+    # Phone API against the webphone's own service: voicemail
+    # deposit -> summary, messages, ranged audio, read state,
+    # delete; the session as the door; own-accountcode CDR
+    # history (tests/webphone-phone-api.nix).
+    telephony-webphone-phone-api = plainSuite pkgs.testers.runNixOSTest ../tests/webphone-phone-api.nix;
     # File-based secrets (*File options): store purity, runtime
     # splicing, mixed plain/file modes (see tests/secrets.nix).
     telephony-secrets = plainSuite pkgs.testers.nixosTest ../tests/secrets.nix;
