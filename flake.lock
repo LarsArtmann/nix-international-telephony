@@ -281,11 +281,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797780269,
-        "narHash": "sha256-FtxHWVqfxQCujrEJM36iYqY0lnRcevzxYMfGJcMsFnw=",
+        "lastModified": 1797782730,
+        "narHash": "sha256-ovIbERT+iZXZBfxwvoqcsg8DbMYoz4L13rpdlB2ahQE=",
         "owner": "LarsArtmann",
         "repo": "webphone",
-        "rev": "b6564a8f9b4e29ca7795b24370a1a50f80c2a90d",
+        "rev": "c03e7a3a561913ebfce23ab824d3acee7e84e216",
         "type": "github"
       },
       "original": {
