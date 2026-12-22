@@ -10,6 +10,7 @@ bytes on the wire.
 import importlib.util
 import json
 import socket
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,6 @@ from pathlib import Path
 
 from tests import esl_capture
 from tests.esl_capture import AUTH, FIXTURES, RECORD, EslCapture, load
-from tests.test_operator_api import _FakeFreeSwitch
 from tests.test_text_agent import StubEslServer
 from tests.test_voice_agent import FakeEslServer, ReacceptingEslPeer
 from tests.test_voice_agent_e2e import EslHarness
@@ -41,6 +41,101 @@ def _recv_until(sock, marker, timeout=5.0):
             break
         data += chunk
     return data
+
+
+class _FakeFreeSwitchHandler(socketserver.StreamRequestHandler):
+    """Speaks the inbound ESL protocol just enough for a raw-socket probe.
+
+    Capture: tests/fixtures/esl-auth-exchange.json — FreeSWITCH 1.11.1
+    event socket on a dev-box loopback, 2026-12-03 (raw TCP client,
+    verbatim bytes). Greeting, the auth answer and the api/response frame
+    replay it (LF line endings, Content-Type first); reply bodies and
+    the deliberately malformed frames are scripted failure arms.
+    """
+
+    def _send_block(self, headers, body=b""):
+        payload = "".join(f"{name}: {value}\n" for name, value in headers.items()) + "\n"
+        self.wfile.write(payload.encode())
+        if body:
+            self.wfile.write(body)
+        self.wfile.flush()
+
+    def _api_response(self, body):
+        self.wfile.write(AUTH.api_response(body))
+        self.wfile.flush()
+
+    def _read_block(self):
+        headers = {}
+        while True:
+            line = self.rfile.readline()
+            if not line or line in (b"\n", b"\r\n"):
+                break
+            text = line.decode().strip()
+            if ":" in text:
+                name, _, value = text.partition(":")
+                headers[name.strip()] = value.strip()
+            else:
+                # command lines ("auth <pw>", "api <cmd>") carry no colon
+                headers["command"] = text
+        return headers
+
+    def handle(self):
+        state = self.server.state
+        self.wfile.write(AUTH.greeting.encode())
+        self.wfile.flush()
+        request = self._read_block()
+        auth_line = request.get("command", "")
+        if not auth_line.startswith("auth ") or auth_line[5:] != state.password:
+            self.wfile.write(AUTH.command_reply("-ERR invalid password"))
+            return
+        self.wfile.write(AUTH.command_reply(AUTH.reply_text("auth ClueCon")))
+        while True:
+            request = self._read_block()
+            if not request:
+                break
+            command_line = request.get("command", "")
+            state.commands.append(command_line)
+            if not command_line.startswith("api "):
+                break
+            command = command_line[4:]
+            if state.omit_content_length:
+                state.omit_content_length = False
+                self._send_block({"Content-Type": "api/response"})
+                continue
+            if state.bad_content_length:
+                state.bad_content_length = False
+                self._send_block({"Content-Type": "api/response", "Content-Length": "not-a-number"})
+                continue
+            if command.startswith("break-glass"):
+                # no Content-Length and an early close: the client must
+                # not hang waiting for a body it cannot size
+                self._send_block({"Content-Type": "api/response"})
+                break
+            if command.startswith("usage"):
+                body = b"-USAGE <uuid>\n"
+            elif command.startswith("boom"):
+                body = b"-ERR command refused\n"
+            elif command == "sofia status gateway nope":
+                body = AUTH.body(command)
+            else:
+                body = f"output of {command}\n".encode()
+            self._api_response(body)
+
+
+class _FakeFreeSwitch(socketserver.ThreadingTCPServer):
+    """Loopback stand-in.
+
+    Capture: see _FakeFreeSwitchHandler (tests/fixtures/esl-auth-exchange.json)."""
+
+    allow_reuse_address = True
+
+    def __init__(self, password):
+        self.state = type(
+            "State",
+            (),
+            {"password": password, "commands": [], "omit_content_length": False, "bad_content_length": False},
+        )()
+        super().__init__(("127.0.0.1", 0), _FakeFreeSwitchHandler)
 
 
 class CaptureFixtureSpec(unittest.TestCase):
@@ -220,7 +315,7 @@ class WireReplaySpec(unittest.TestCase):
         peer._stop.set()
         peer.sock.close()
 
-    def test_operator_fake_answers_with_the_captured_auth_reply(self):
+    def test_fake_answers_with_the_captured_auth_reply(self):
         server = _FakeFreeSwitch("ClueCon-4242")
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

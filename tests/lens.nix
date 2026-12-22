@@ -1,8 +1,8 @@
 # NixOS VM test: the pbx-lens call-history index against the REAL stack.
 #
 # The lens is the daily driver's History surface: it must ingest the
-# FreeSWITCH CDR through the same DynamicUser-crossing read path the
-# operator API uses (ro bind + telephony-fs ACLs), re-ingest on its poll
+# FreeSWITCH CDR through the DynamicUser-crossing read path (ro bind +
+# telephony-fs ACLs), re-ingest on its poll
 # cadence, and stage a verified snapshot for the stack backups. Proven
 # here end to end: a real sofia leg writes a Master.csv row, the poller
 # (2s cadence) carries it into /api/export.jsonl, and pbx-lens-backup
@@ -29,7 +29,7 @@ let
         pbx-lens = {
           enable = true;
           # The ro-bind path (the module binds /var/lib/private/freeswitch
-          # there): the same convention operatorApiArgs uses.
+          # there): the convention the webphone's phone API shares.
           cdrFile = "/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv";
           # The bridge's PUBLIC JSONL path: when webhookLog points here
           # with the bridge on, the module itself renders the whole
@@ -48,9 +48,9 @@ let
           # as a credential, the watched units, the self-signed certificate.
           health.enable = true;
         };
-        # The bridge (writes inbound.jsonl) + the operator API (the
-        # production posture that runs telephony-sms-store-acl, whose
-        # telephony-fs ACLs make the bridge files readable).
+        # The bridge (writes inbound.jsonl); with webhookLog on its public
+        # path the lens is what runs telephony-sms-store-acl, whose
+        # telephony-fs ACLs make the bridge files readable.
         messaging = {
           enable = true;
           ownerExtension = "1000";
@@ -59,15 +59,10 @@ let
           telnyxApiKeyFile = "/etc/bridge-secrets/telnyx_api_key";
           webhookTokenFile = "/etc/bridge-secrets/telephony_webhook_token";
         };
-        operator = {
-          enable = true;
-          apiPasswordFile = "/etc/bridge-secrets/operator_api_password";
-        };
       };
       environment.etc."bridge-secrets/webphone_gateway_secret".text = "test-gw-secret-4d5e6f\n";
       environment.etc."bridge-secrets/telnyx_api_key".text = "KEYtest-not-real\n";
       environment.etc."bridge-secrets/telephony_webhook_token".text = "test-receiver-token-4d5e6f\n";
-      environment.etc."bridge-secrets/operator_api_password".text = "test-operator-pass\n";
       environment.systemPackages = [ pkgs.sqlite ];
     };
 in
@@ -174,7 +169,6 @@ in
     # dropped from outside — so the asserted chain is: bridge writes →
     # telephony-sms-store-acl ACLs → bind + group → poller ingests.
     machine.wait_for_unit("telnyx-webhooks.service")
-    machine.wait_for_unit("telephony-operator.service")
     # Diagnostics for the webhook read path (bind + perms), printed so a
     # failure names the broken layer instead of a bare ingest timeout.
     unit_cat = machine.execute("systemctl cat pbx-lens")[1]

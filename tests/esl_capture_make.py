@@ -10,7 +10,8 @@ line FreeSWITCH writes after an api body kept OUT of the stored string.
 The document is printed on stdout; with ``--out`` it is also written there,
 and a second run against the same socket appends its exchanges to the file.
 
-Usage (inside a NixOS test VM, from tests/operator.nix)::
+Usage (inside a booted NixOS test VM or on a dev box; the recipe is
+docs/ops-runbook.md, "Event-socket captures")::
 
     python3 esl_capture_make.py --host 127.0.0.1 --port 8021 \\
         --password <secret> --date 2026-12-19 \\

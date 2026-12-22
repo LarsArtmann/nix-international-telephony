@@ -10,9 +10,6 @@ the world-readable Nix store:
 | `gateways.<name>.password` | `gateways.<name>.passwordFile` |
 | `turn.authSecret`          | `turn.authSecretFile`          |
 
-`recording.serve.basicAuthPasswordFile` is file-only by design (serving
-recordings without a runtime password file is refused by assertion).
-
 Set exactly one of each pair — module assertions enforce this at eval time.
 With a file set, the generated FreeSWITCH/coturn config carries a
 `@TELEPHONY_*@` placeholder and the freeswitch unit's `ExecStartPre`
@@ -65,7 +62,6 @@ telephony_event_socket: es-4d5e6f7g8h9i
 telephony_ext_1000: a-real-sip-password
 telephony_gw_itsp: provider-sip-secret
 telephony_turn: turn-shared-secret
-telephony_recordings: recordings-basic-auth-password
 ```
 
 ## 4. Wire sops-nix and the module
@@ -95,7 +91,6 @@ telephony_recordings: recordings-basic-auth-password
             telephony_event_socket = { };
             telephony_ext_1000 = { };
             telephony_gw_itsp = { };
-            telephony_recordings = { };
             # coturn's unit reads this file as the turnserver user in
             # preStart — hand it over explicitly. (sops renders parents
             # of /run/secrets root-owned and traversable, so only this
@@ -114,10 +109,6 @@ telephony_recordings: recordings-basic-auth-password
             extensions."1000".passwordFile = "/run/secrets/telephony_ext_1000";
             gateways.itsp.passwordFile = "/run/secrets/telephony_gw_itsp";
             turn.authSecretFile = "/run/secrets/telephony_turn";
-            recording.serve = {
-              enable = true;
-              basicAuthPasswordFile = "/run/secrets/telephony_recordings";
-            };
             # … non-secret options as usual …
           };
         }

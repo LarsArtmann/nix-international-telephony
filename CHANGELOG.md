@@ -7,6 +7,95 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-22 — the shared event-socket password render fails closed and never strands the webphone)
+
+- **`telephony-esl-auth` never renders an empty password.** The unit
+  read its source file into the `printf` argument, so a source that was
+  not on disk yet produced an empty `/var/lib/telephony/esl-password`
+  and a successful unit; the failure then surfaced only inside the Go
+  apps. It now reads the password first and fails with a message naming
+  the source when the file is missing or empty.
+- **The webphone wants the render instead of requiring it.** A render
+  that fails in the boot transaction must not cancel the webphone's
+  start for good: the webphone starts, fails its own check on the
+  missing password file and restarts, and every restart pulls the
+  render again, so a secret provisioner that is merely late is picked
+  up without a reboot. A `Requires` with an `OnSuccess` bring-up was
+  tried and reverted: it re-ran the render on every webphone start
+  until the start limit failed the unit (two prod-boot runs, 2026-12-22).
+- **Tests.** `tests/prod-boot.nix` orders its secret stand-in before
+  `telephony-esl-auth.service` (the contract for a provisioner that
+  writes at boot) and asserts the webphone came up without a restart
+  (proven red without the ordering: the render failed closed at 12.9 s,
+  the webphone recovered at its first restart, NRestarts 1).
+  `tests/eval.nix` pins `wantedBy` carrying `webphone.service` and an
+  empty `requiredBy` for the phone API, and an empty `wantedBy` for the
+  lens-only shape.
+
+### Removed (2026-12-19 — the Python operator API, the operator window and the recordings view)
+
+- **The two Python apps are gone.** `packages/telephony-operator` (the
+  window, the loopback read-model API, the dialplan simulator) and
+  `packages/telephony-recordings-view`, with
+  `modules/telephony/oidc_session.py`. Their surfaces are Go code now:
+  the pbx-lens serves the call history, the health cards, the simulator
+  and the recordings browser; the webphone answers `/phone-api` itself
+  (`webphone.phoneApi.enable`). This is the first port under the
+  2026-12-02 ruling (issue #9).
+- **Options.** `services.telephony.operator.*` (enable, port, apiUser,
+  apiPasswordFile, authMode, oidc.*, smsMessageStore,
+  streamTokenSecret{,File}) and `recording.serve.*` are gone;
+  `recording.enable` and `recording.retentionDays` stay. The option
+  declarations that shared the operator's file moved into their own:
+  `modules/telephony/options/ringhook.nix` and
+  `modules/telephony/options/ops.nix`.
+- **Units, routes, groups.** `telephony-operator.service`,
+  `telephony-operator-auth.service`, `telephony-recordings-view.service`
+  and `telephony-recordings-auth.service` (the htpasswd render) are
+  gone. The nginx vhost no longer carries `/recordings/`, `/operator`,
+  `/operator/` or `/operator-api/`, and `services.telephony.web.routes`
+  no longer lists them: a deployment that renders its edge from that
+  table must drop the four routes. nginx no longer joins group
+  `telephony` (it serves no file from the stack's tree). Kept:
+  `telephony-esl-auth`, `telephony-fs-state-acl` (webphone, lens, text
+  agent), `telephony-recordings-dir`, the retention timer;
+  `telephony-sms-store-acl` renders for the text agent and the lens.
+- **Checks 59 -> 56.** `telephony-operator`,
+  `telephony-native-oidc-recordings` and `operator-js-harness` left with
+  their suites; `telephony-webphone-phone-api` proves the phone API
+  against the webphone's own service instead.
+- **Tests.** Six stdlib modules left with their subjects
+  (`test_dialplan_sim`, `test_oidc_session`, `test_operator_api`,
+  `test_operator_oidc`, `test_operator_sms`, `test_recordings_view`:
+  109 tests, 698 -> 589). The event-socket fake that
+  `test_operator_api` hosted moved to `tests/test_esl_capture.py`; the
+  capture fixtures, the capture maker and their specs stay.
+  `tests/eval.nix` drops the SMS-store, htpasswd and operator-port
+  fixtures and renames `phoneApiNoOperator*` to `phoneApi*` (the native
+  settings carry the CDR file under the read-only mirror and no
+  `phone_api_url`). `tests/pbx.nix` keeps the `/recordings/` 404
+  assertion without its serving leg; `tests/lens.nix` no longer boots
+  the operator; `tests/browser.nix` loses its operator block.
+- **Tooling and docs.** The `prettier` treefmt program, the
+  `.buildflow.yml` exclude block and the `lychee.toml` operator-webroot
+  exclusion are gone. README, FEATURES, TODO_LIST, ROADMAP, AGENTS,
+  DOMAIN_LANGUAGE and the ops, deploy, security and secrets guides
+  describe the lens surfaces and the native phone API; TODO rows about
+  the retired apps' OIDC path are re-targeted at the pbx-lens login or
+  dropped with their subject.
+- **Migration.** A host that sets `services.telephony.operator.*` or
+  `recording.serve.*` fails at eval until the block goes; the files
+  named by `operator.apiPasswordFile` and
+  `recording.serve.basicAuthPasswordFile` are no longer read;
+  `/operator/` and `/recordings/` on the PBX vhost answer 404.
+- **Gates on this tree.** `python3 -m unittest discover -s tests -t .`
+  (589 tests OK), `checks.telephony-eval`, `nix flake check --no-build`
+  (56 checks and both hosts evaluate), `scripts/doc_counts.py`,
+  `tests/drift_alarm.py`, `scripts/markers_check.py`,
+  `scripts/lock_guard.py`, `nix fmt`. The VM suites' verdicts are in
+  the train report (`docs/status/`), not here: they are read there
+  after the run.
+
 ### Added (2026-12-19 — the pbx-lens serves the operator's PBX surfaces: health cards, dialplan simulator, recordings browser)
 
 - **`services.telephony.pbx-lens.health.enable`: the PBX health cards in
@@ -32,7 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   webphone-only render: it runs when the webphone's phone API or the
   lens's health cards need the password, writes `shared.eslPasswordFile`
   (`/var/lib/telephony/esl-password`), gives it group `webphone` only
-  when the webphone reads it, and is required by `webphone.service`
+  when the webphone reads it, and is wanted by `webphone.service`
   exactly then.
 - **The health view's derived values have one home.** `pbxWatchedUnits`
   (freeswitch and nginx, plus coturn, the health check and the backup

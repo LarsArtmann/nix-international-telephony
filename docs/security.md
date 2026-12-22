@@ -13,19 +13,19 @@ sick. This guide owns the _posture_; procedures live in
 What an internet-facing host of this stack actually listens on, who
 needs each port, and where it is enforced:
 
-| Port                                                                                                                                                | Service                                                                        | Who needs it                   | Enforced by                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------ |
-| 443/tcp                                                                                                                                             | nginx: webphone, operator                                                      | everyone (browsers)            | TLS + basic auth/SIP creds; nginx scanner jail         |
-| 80/tcp                                                                                                                                              | ACME HTTP-01 only                                                              | Let's Encrypt (acme mode only) | opened by the module in `tls.mode = "acme"` only       |
-| 5060/tcp+udp                                                                                                                                        | sofia internal profile                                                         | your own SIP devices           | digest auth (`auth-calls` on)                          |
-| 5061/tcp                                                                                                                                            | sofia internal, SIP-TLS                                                        | your own SIP devices           | TLS + digest auth                                      |
-| 5080/tcp+udp                                                                                                                                        | sofia external profile                                                         | your ITSP **only**             | `firewall.restrictExternalTo` + `gateway.allowedCidrs` |
-| 3478/udp (+tcp)                                                                                                                                     | coturn STUN/TURN                                                               | webphone browsers behind NAT   | REST auth (ephemeral credentials)                      |
-| 5349/tcp                                                                                                                                            | coturn turns/DTLS                                                              | same, TLS flavour              | same (eval-verified wiring, see gaps below)            |
-| 49160-49260/udp                                                                                                                                     | coturn relay range                                                             | same                           | allocation requires REST creds                         |
-| 16384-16584/udp                                                                                                                                     | FreeSWITCH RTP media                                                           | whoever has a call up          | only useful with signalling; window enforced/tested    |
-| 22/tcp                                                                                                                                              | sshd (nix-ssh-config)                                                          | the operator machine(s)        | keys-only, pinned kex/ciphers (`tests/ssh.nix`)        |
-| 127.0.0.1:7443, 8021, 8071 (+ 8069 messaging, 8070 agent health, 8073 ringhook, 8074 directory bridge, 8300 lens, each only when its feature is on) | sofia wss, event socket, operator API, and the feature-gated loopback services | nobody external                | loopback-only bindings (8021 assert-tested)            |
+| Port                                                                                                                                                                          | Service                                                          | Who needs it                   | Enforced by                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| 443/tcp                                                                                                                                                                       | nginx: webphone (UI + its phone API)                             | everyone (browsers)            | TLS + the webphone login (passkey or extension); nginx scanner jail |
+| 80/tcp                                                                                                                                                                        | ACME HTTP-01 only                                                | Let's Encrypt (acme mode only) | opened by the module in `tls.mode = "acme"` only                    |
+| 5060/tcp+udp                                                                                                                                                                  | sofia internal profile                                           | your own SIP devices           | digest auth (`auth-calls` on)                                       |
+| 5061/tcp                                                                                                                                                                      | sofia internal, SIP-TLS                                          | your own SIP devices           | TLS + digest auth                                                   |
+| 5080/tcp+udp                                                                                                                                                                  | sofia external profile                                           | your ITSP **only**             | `firewall.restrictExternalTo` + `gateway.allowedCidrs`              |
+| 3478/udp (+tcp)                                                                                                                                                               | coturn STUN/TURN                                                 | webphone browsers behind NAT   | REST auth (ephemeral credentials)                                   |
+| 5349/tcp                                                                                                                                                                      | coturn turns/DTLS                                                | same, TLS flavour              | same (eval-verified wiring, see gaps below)                         |
+| 49160-49260/udp                                                                                                                                                               | coturn relay range                                               | same                           | allocation requires REST creds                                      |
+| 16384-16584/udp                                                                                                                                                               | FreeSWITCH RTP media                                             | whoever has a call up          | only useful with signalling; window enforced/tested                 |
+| 22/tcp                                                                                                                                                                        | sshd (nix-ssh-config)                                            | the operator machine(s)        | keys-only, pinned kex/ciphers (`tests/ssh.nix`)                     |
+| 127.0.0.1:7443, 8021 (+ 8080 webphone, 8069 messaging, 8070 agent health, 8072 text agent, 8073 ringhook, 8074 directory bridge, 8300 lens, each only when its feature is on) | sofia wss, event socket, and the feature-gated loopback services | nobody external                | loopback-only bindings (8021 assert-tested)                         |
 
 Rules of thumb:
 
@@ -35,10 +35,12 @@ Rules of thumb:
   Neither is on by default because the module cannot know your
   provider's networks — see `hosts/pbx-prod/default.nix` for the paired
   example.
-- **Nothing else needs to be reachable.** The operator window, the
-  recordings browser and the phone API all ride the 443 vhost with their
-  own credentials; sofia's wss transport hides behind the nginx proxy on
-  loopback.
+- **Nothing else needs to be reachable.** The phone API rides the 443
+  vhost behind the webphone login; the operator surfaces (health cards,
+  dialplan simulator, recordings browser, call history) live on the
+  pbx-lens's loopback listener and reach a browser only through a vhost
+  the deployment puts in front (the lens's own login is the door);
+  sofia's wss transport hides behind the nginx proxy on loopback.
 
 ## Layer 1 — hoster firewall (Hetzner Cloud Firewall)
 

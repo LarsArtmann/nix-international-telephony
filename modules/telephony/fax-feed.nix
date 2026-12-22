@@ -168,8 +168,8 @@ in
         Type = "oneshot";
         # tiff2pdf and the poster run as a transient unprivileged user,
         # not root; the telephony supplementary group is what shares the
-        # 0770 root:telephony fax dir with rxfax (house pattern:
-        # telephony-recordings-view).
+        # 0770 root:telephony fax dir with rxfax (the house pattern every
+        # unit below the shared tree follows).
         DynamicUser = true;
         SupplementaryGroups = [ "telephony" ];
         LoadCredential = "webphone-hook-secret:${cfg.fax.feed.secretFile}";

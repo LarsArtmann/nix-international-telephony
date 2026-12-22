@@ -107,9 +107,7 @@ time. The files it expects (all single-line):
 | `telephony_event_socket`                                    | `eventSocketPasswordFile` (fs_cli)                                                                                           |
 | `telephony_ext_1000` / `_1001`                              | `extensions.<n>.passwordFile`                                                                                                |
 | `telephony_turn`                                            | `turn.authSecretFile` (coturn)                                                                                               |
-| `telephony_operator_password`                               | `operator.apiPasswordFile` (the operator window is on in the template; basic-auth and OIDC login both need it)               |
 | `telephony_gw_itsp`                                         | `gateways.itsp.passwordFile`                                                                                                 |
-| `telephony_recordings`                                      | `recording.serve.basicAuthPasswordFile` (only if enabled)                                                                    |
 | `telephony_backup_repo`                                     | `backups.repositoryFile` (restic URL, e.g. Storage Box)                                                                      |
 | `telephony_backup_password`                                 | `backups.passwordFile` (restic repo password)                                                                                |
 | `telephony_alert_url`                                       | `alerts.urlFile` (webhook that receives unit failures)                                                                       |
@@ -128,10 +126,10 @@ Generate values, e.g. `openssl rand -hex 24` (on hosts with the default
 template: that is where sops-nix renders them at activation (the
 shipped value is the manual-files directory below).
 
-**Option B — manual runtime files.** Keep the shipped `secretsDir =
-"/var/lib/telephony-secrets" (a persistent directory;`/run` is tmpfs and
-empties on reboot), then on
-target host before the first switch:
+**Option B — manual runtime files.** Keep the shipped
+`secretsDir = "/var/lib/telephony-secrets"` (a persistent directory;
+`/run` is tmpfs and empties on reboot), then on the target host before
+the first switch:
 
 ```console
 install -d -m 700 /var/lib/telephony-secrets
@@ -139,6 +137,15 @@ install -m 600 /dev/null /var/lib/telephony-secrets/telephony_event_socket
 printf '%s' "$(openssl rand -hex 24)" > /var/lib/telephony-secrets/telephony_event_socket
 # …repeat for every file in the table above…
 ```
+
+The event-socket password file has a second reader: at boot
+`telephony-esl-auth.service` copies it to
+`/var/lib/telephony/esl-password` for the webphone's phone API and the
+pbx-lens health cards. That unit fails closed on a missing or empty
+file, and the webphone and the lens restart until it succeeds, so a
+secret provisioner that writes the file during boot (not these manual
+files, and not sops-nix, which installs before it) orders itself before
+`telephony-esl-auth.service`.
 
 Without these files the telephony units fail fast at start (systemd
 `LoadCredential`), which is the intended loud failure — no secret, no PBX.
@@ -223,24 +230,25 @@ Then the human checks:
 - Webphone: log in as 1000, dial **9196** — echo within a second proves
   signaling, ICE/TURN and RTP end to end.
 - Inbound: call your DID from a mobile phone; the ring group should ring.
-- Recordings (if enabled): `https://<domain>/recordings/` answers 401
-  without, and lists WAVs with, the basic-auth credentials.
-- Operator window (if enabled): `https://<domain>/operator/` answers 401
-  without and loads the health cards with the operator credentials
-  (shared with `/recordings/`); every card green means the
-  `/operator-api/health` poll sees both sofia profiles, the tracked
-  units and the cert expiry. The CDR card should render Master.csv rows.
-- Phone API: an extension's own history and voicemail summary return
-  JSON with its SIP credentials (the API shares auth with SIP, not the
-  operator realm):
+- Phone API (the template enables `webphone.phoneApi.enable`): the
+  webphone's own routes answer through a browser session, not SIP
+  credentials — sign in as 1000 and open the Voicemail tab (summary
+  badge, message list, playback) and the History tab. Without a session
+  the raw routes answer 401:
 
   ```console
-  curl -fsS -u 1000:<extension-password> \
-    https://<domain>/phone-api/history?limit=10
-  curl -fsS -u 1000:<extension-password> \
-    https://<domain>/phone-api/voicemail/1000/summary
+  curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/phone-api/voicemail/1000/summary
   ```
 
+- Operator surfaces (when the deployment enables
+  `services.telephony.pbx-lens`): on the lens's loopback listener
+  (with `auth.enable` off; behind the lens's login when it is on)
+  `curl -s http://127.0.0.1:8300/api/pbx-health` reports both sofia
+  profiles `RUNNING`, the tracked units and the certificate's days
+  left, `curl -s 'http://127.0.0.1:8300/simulate?dest=9196'` names the
+  echo-test route, and `/recordings` lists the day's WAVs once a call
+  was recorded. `/operator/` and `/recordings/` on the PBX vhost answer
+  404 since 2026-12-19: drop those routes from the edge config.
 - Fax (if enabled): the feed units are active and the fax directory is
   in place: `systemctl is-active telephony-fax-feed.service
   telephony-fax-feed.path` and `ls -ld /var/lib/telephony/recordings/fax`

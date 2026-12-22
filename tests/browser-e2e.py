@@ -326,7 +326,7 @@ def media_bytes(driver, timeout=30):
 
 def credential_verify_disabled():
     """True when the VM's webphone boots in the documented fail-open
-    posture (no phone_api_url configured -> any password mints a
+    posture (no phone_api block configured -> any password mints a
     session; the boot WARN "pbx credential verification disabled" names
     it — tests/messaging.nix pins the same posture for the same
     reason). The wrong-password leg asserts the DOCUMENTED behavior of
@@ -359,7 +359,7 @@ def login_wrong_password(driver):
          inline #login-error line ("wrong extension or password").
       2. At the REGISTER (verification OFF — the browser VM's documented
          fail-open posture, the boot WARN names it — or any deployment
-         without phone_api_url): the session still mints, the island
+         without a phone_api block): the session still mints, the island
          lands on / and the SIP REGISTER fails against FreeSWITCH —
          the pill flips to "registration rejected — check credentials".
          (With per-session credential brokering a fail-open login can

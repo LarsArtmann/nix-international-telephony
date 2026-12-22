@@ -3,8 +3,8 @@
 `esl-*.json` hold real FreeSWITCH event-socket wire exchanges, captured
 2026-12-03 from FreeSWITCH 1.11.1 (the stack's own nixpkgs store build) on a
 dev-box loopback with a raw TCP client; `esl-phone-api-exchange.json` was
-captured 2026-12-19 from the same build by the operator VM suite
-(`tests/operator.nix`). `tests/esl_capture.py` replays them for the stub
+captured 2026-12-19 from the same build inside a stack VM suite (the
+operator suite of that day, since retired). `tests/esl_capture.py` replays them for the stub
 peers; a stub never invents a frame.
 
 Captured fact worth knowing before touching voicemail writes: a missing
@@ -35,10 +35,9 @@ guards.
 - `tests/esl_capture_make.py` is the capture maker (since 2026-12-19): one
   raw TCP connection per run, every reply stored as sent, live values
   replaced through `--replace <live value>=<PLACEHOLDER>`; `--out` appends
-  a second run's exchanges to the same document. `tests/operator.nix`
-  takes the phone-API capture inside its VM (auth, `user_data`, `vm_read`,
-  `vm_delete`) and prints it between `ESL-PHONE-API-CAPTURE-BEGIN` and
-  `ESL-PHONE-API-CAPTURE-END`. A dev-box capture still follows
+  a second run's exchanges to the same document. The phone-API capture
+  (auth, `user_data`, `vm_read`, `vm_delete`) was taken that way against
+  a booted stack VM's loopback socket. A dev-box capture still follows
   docs/ops-runbook.md, "Event-socket captures".
 - Captured wire facts the old stubs got wrong are written up in
   docs/lessons/vm-testing.md.

@@ -23,13 +23,13 @@ flowchart LR
     end
 
     subgraph host["NixOS host — services.telephony"]
-        nginx["nginx :443<br/>webphone + /recordings/<br/>wss proxy at /sip"]
+        nginx["nginx :443<br/>webphone vhost<br/>wss proxy at /sip"]
         sofia["FreeSWITCH<br/>internal :5060/:5061/:7443 (wss)<br/>external :5080<br/>dialplan, voicemail"]
         turn["coturn :3478<br/>STUN/TURN relay"]
         cfg["webphone /config.js<br/>(per-response TURN creds)"]
         agent["AI voice agent<br/>(Gemini, ESL loopback)"]
-        lens["pbx-lens call index<br/>(reads CDR + webhook log)"]
-        rec["/var/lib/telephony/recordings<br/>(shared dir, basic auth)"]
+        lens["pbx-lens<br/>call index, health cards,<br/>dialplan simulator, recordings"]
+        rec["/var/lib/telephony/recordings<br/>(shared dir)"]
     end
 
     itsp["ITSP / PSTN<br/>(E.164 trunk)"]
@@ -58,7 +58,7 @@ from them; the diagram maps one-to-one onto the units in
 | Browser calling        | Self-hosted webphone ([github:LarsArtmann/webphone](https://github.com/LarsArtmann/webphone), Go service) at `https://<domain>/` over WebRTC (`wss` proxied by nginx)                                                                                                                                                                   |
 | Passkey login          | Optional WebAuthn/passkey login for the webphone (`services.telephony.webphone.passkey.*`); extension passwords derived from the PBX config                                                                                                                                                                                             |
 | Call transfer          | Blind (REFER) and attended transfer from the webphone's in-call panel                                                                                                                                                                                                                                                                   |
-| Operator window        | Read-only ops dashboard at `/operator/`: live health cards, CDR viewer, SMS inbox, dialplan dry-run simulator                                                                                                                                                                                                                           |
+| Operator surfaces      | pbx-lens: call history, PBX health cards, dialplan dry-run simulator and the recordings browser on its loopback listener, behind the lens's own login (`services.telephony.pbx-lens`)                                                                                                                                                   |
 | Inbound fax            | `rxfax` on a fax extension (mod_spandsp, T.38 disabled — the trunk posture); TIFFs land on disk, and `fax.feed` forwards them to the webphone Fax tab as PDFs                                                                                                                                                                           |
 | SIP registrations      | FreeSWITCH `internal` profile: UDP/TCP 5060, TLS 5061, WebSocket via nginx 443                                                                                                                                                                                                                                                          |
 | International calls    | E.164 dialling routed through declarative ITSP gateways (`services.telephony.gateways`)                                                                                                                                                                                                                                                 |
@@ -73,8 +73,8 @@ from them; the diagram maps one-to-one onto the units in
 | Ring + push hooks      | `ringhook.*` forwards per-extension ring/end facts from the dialplan to the webphone's `/hooks/ring`; `webphone.push.*` is the ntfy/FCM facade for missed-call and ring pushes (a transport token is owner-gated)                                                                                                                       |
 | Dynamic SIP directory  | `directory.mode = "xml_curl"`: mod_xml_curl answers REGISTER-time lookups from the webphone's derived per-session credentials, with a static fallback set for outages                                                                                                                                                                   |
 | Trunk profile          | `trunkProfilePort` hosts the gateways on a dedicated outbound sofia profile, so an outbound INVITE egresses a socket the carrier cannot attribute to the inbound connection                                                                                                                                                             |
-| Call detail records    | `cdr.enable` appends one CSV row per call leg to `/var/lib/freeswitch/cdr-csv/Master.csv` (read by pbx-lens and the operator window)                                                                                                                                                                                                    |
-| Call recording         | `record_session` WAV files under `/var/lib/telephony/recordings` (browsable over HTTPS, see below)                                                                                                                                                                                                                                      |
+| Call detail records    | `cdr.enable` appends one CSV row per call leg to `/var/lib/freeswitch/cdr-csv/Master.csv` (read by pbx-lens and the webphone's phone API)                                                                                                                                                                                               |
+| Call recording         | `record_session` WAV files under `/var/lib/telephony/recordings` (browsable in the pbx-lens recordings browser)                                                                                                                                                                                                                         |
 | Voicemail              | Per-extension boxes, check with `*98` from your phone                                                                                                                                                                                                                                                                                   |
 | NAT traversal          | coturn STUN/TURN, credentials handed to the webphone via `config.js`                                                                                                                                                                                                                                                                    |
 | Hardened SSH           | key-only sshd from [nix-ssh-config](https://github.com/LarsArtmann/nix-ssh-config), post-quantum ML-KEM hybrid kex first                                                                                                                                                                                                                |
@@ -225,8 +225,8 @@ All options live under `services.telephony`:
 - Dial `*97<extension>` to place a call with per-call recording skipped
 - `ivrs` — declarative menus: dial `extension`, hear `greetingSound`, press a key (multi-digit, `#`-terminated) to reach `entries.<key>.destination`; wrong input re-prompts `maxTries` times, then `fallbackDestination` (or hangup)
 - `conferences` — mod_conference rooms keyed by name with optional `pin`; dial `extension` to join (pin + `#`; the room no longer expels on the terminator — vanilla's `#`-hangs-up default is stripped)
-- `operator.enable` — basic-auth-gated operator window at `/operator/` (live health cards, CDR viewer, SMS inbox, dialplan dry-run simulator) backed by a hardened loopback read-model API
-- `webphone.phoneApi.enable` — per-extension HTTPS API for the webphone panels: voicemail (summary, list, in-browser playback via expiring stream tokens, delete), own-accountcode call history
+- `webphone.phoneApi.enable` — the webphone serves `/phone-api` itself: voicemail (summary, list, in-browser playback with byte-range seek, delete, read state) and own-accountcode call history, read from FreeSWITCH through the stack's read-only mirror; the signed-in session is the door
+- `pbx-lens.health.enable` — PBX health cards in the lens (sofia profiles, systemd units, TLS certificate expiry); `pbx-lens.simulate.enable` (default on) — the dialplan dry-run simulator at `/simulate`; the lens's `/recordings` browses the call recordings
 - `fax.enable` / `fax.extension` (default `6000`) — inbound fax receive
   via mod_spandsp `rxfax` (T.38 disabled — the trunk posture); TIFFs land
   under `/var/lib/telephony/recordings/fax`
@@ -262,7 +262,7 @@ All options live under `services.telephony`:
 - `trunkProfilePort` — host the gateways on a dedicated outbound sofia
   profile (the carrier-side source-tuple fix)
 - `cdr.enable` — CSV call detail records (also feeds pbx-lens and the
-  operator window)
+  webphone's phone API)
 - `ringhook.*` — dialplan ring/end facts to the webphone's `/hooks/ring`
 - `webphone.push.*` / `webphone.asr.*` / `webphone.crm.*` — settings facades
   that ship dark until a host is given a transport token, a transcription
@@ -281,9 +281,6 @@ All options live under `services.telephony`:
 - `gateway` — deprecated single-trunk form of `gateways`
 - `firewall.restrictExternalTo` — restrict port 5080 to provider CIDRs at the firewall layer (pair with `gateways.<name>.allowedCidrs`)
 - `recording.enable` — record calls to `/var/lib/telephony/recordings/*.wav` (default `true`)
-- `recording.serve.enable` — serve recordings at `https://<domain>/recordings/`
-  behind HTTP basic auth; set `basicAuthUser` (default `admin`) and
-  `basicAuthPasswordFile` (runtime file containing the password, required)
 - `recording.retentionDays` — daily timer deletes recordings older than
   this many days (`null` keeps them forever)
 - `rtp.startPort` / `rtp.endPort` — UDP media port range (default 16384–16584, opened in the firewall)
@@ -380,17 +377,16 @@ transport.
   a provider package and verified address handling. Do not rely on this PBX
   for emergency calls.
 - Recording consent: `recording.enable` records without an announcement —
-  check your jurisdiction's consent law. The same applies before enabling
-  `recording.serve`: recorded conversations are personal data; the endpoint
-  is password-protected, so keep the password file out of the store and put
-  real TLS (`tls.mode = "acme"`) in front before exposing it beyond trusted
-  networks.
+  check your jurisdiction's consent law. Recorded conversations are
+  personal data: the pbx-lens recordings browser sits behind the lens's
+  own login, so put real TLS (`tls.mode = "acme"`) in front before
+  exposing it beyond trusted networks.
 
 ## Development
 
 ```console
 nix flake check   # evaluates, builds packages, runs the VM suites, lint and doc gates
-nix develop       # treefmt (nixfmt + statix + deadnix + prettier) + nil + the
+nix develop       # treefmt (nixfmt + statix + deadnix) + nil + the
                   # lint binaries: ruff/bandit/mypy/dprint/prettier/vulnix +
                   # vulture and gh, all pinned to this flake's nixpkgs;
                   # installs pre-commit hooks
@@ -432,26 +428,25 @@ tests/                    one NixOS VM suite per feature (agent, backup, boot,
                           dialplan, eval, fail2ban, fax, fax-feed,
                           file-secrets-host, fs-cert-renewal, ivr, lens,
                           messaging, messaging-signature, metal-boot,
-                          monitoring, native-oidc-recordings, nat,
-                          noreg-gateway{,-split,-splice,-tcp}, operator,
+                          monitoring, nat,
+                          noreg-gateway{,-split,-splice,-tcp},
                           passkey, pbx, prod-boot, secrets, ssh, textagent,
                           theme-e2e, time-routing, tls-mode-host, tls-turn,
                           voicemail, webphone{,-dashboard,-dynamic-directory,
-                          -empty-secret,-sso-only}), the browser E2E
+                          -empty-secret,-phone-api,-sso-only}), the browser E2E
                           (legacyPackages.telephony-browser) and the stdlib
                           Python specs run by unittest discovery
 modules/telephony/        NixOS module (services.telephony.*): options.nix
                           interface over options/ (one file per group),
                           pbx/web/edge wiring, the run-by-path Python services
                           (voice agent, text agent, messaging bridge, ringhook,
-                          fs-directory, OIDC session), shared.nix derived
+                          fs-directory), shared.nix derived
                           values
 modules/freeswitch.nix    pure generator: Nix options -> FreeSWITCH XML config
 webphone (flake input)    the UI's dedicated repo: github:LarsArtmann/webphone
                           (v2 Go service + its services.webphone NixOS module;
                           default for webphone.package)
 packages/                 sounds.nix (prompts + music on hold),
-                          telephony-operator, telephony-recordings-view,
                           initrd-audit
 scripts/                  operator + gate scripts: scrub-check, ahead-check,
                           markers_check (archive-marker gate), rendering_audit,

@@ -207,7 +207,7 @@ in
 
     def webphone_send(body):
         # Session + CSRF + POST /messages/send: webphone's real send
-        # lane (this VM boots without phone_api_url, so directory verify
+        # lane (this VM boots without the phone API, so directory verify
         # is disabled — any password mints the session; the WARN is the
         # documented fail-open). Login ROTATES the CSRF token, so the
         # send re-fetches /api/csrf on the session jar first (the same

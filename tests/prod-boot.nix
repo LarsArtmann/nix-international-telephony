@@ -93,6 +93,7 @@ in
           "freeswitch.service"
           "coturn.service"
           "telephony-webphone-env.service"
+          "telephony-esl-auth.service"
         ];
         serviceConfig.Type = "oneshot";
         script = ''
@@ -126,6 +127,12 @@ in
     fs_cli = "fs_cli -p ${esPassword} -x"
 
     # --- The whole prod unit graph came up ---
+    machine.wait_for_unit("webphone.service")
+    # ... without a restart: the shared event-socket password render ran
+    # before the webphone and after the secret it reads existed (a
+    # render ahead of its secret fails closed, and the webphone's own
+    # restart loop recovers a few seconds later: not a clean boot).
+    machine.succeed("systemctl show -p NRestarts --value webphone.service | grep -qx 0")
     machine.wait_for_unit("nginx.service")
     machine.wait_for_unit("coturn.service")
     machine.wait_for_unit("sshd.service")

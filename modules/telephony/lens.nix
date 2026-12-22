@@ -589,13 +589,13 @@ in
         StateDirectory = "pbx-lens";
         StateDirectoryMode = "0750";
         # CDR ingest reads FreeSWITCH's DynamicUser-private state through
-        # the same three-layer path as the operator API (pbx.nix): the
-        # ro bind is the only non-root way in (/var/lib/private is 0700
-        # root), the telephony-fs group carries the POSIX ACLs, and the
-        # supplementary group makes them effective for this unit's
-        # ephemeral identity. Deploy contract: point cdrFile at the
-        # bound path (/var/lib/telephony/freeswitch-ro/cdr-csv/
-        # Master.csv), exactly like operatorApiArgs does.
+        # the same three-layer path as the webphone's phone API
+        # (pbx.nix): the ro bind is the only non-root way in
+        # (/var/lib/private is 0700 root), the telephony-fs group
+        # carries the POSIX ACLs, and the supplementary group makes them
+        # effective for this unit's ephemeral identity. Deploy contract:
+        # point cdrFile at the bound path
+        # (/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv).
         # The bridge JSONL rides the SAME three layers through the
         # messaging bind (shared.nix paths), and the recordings tree
         # (recordings + transcripts) through the telephony group —

@@ -41,7 +41,7 @@ in
           stack's vhost proxies to that service).
         '';
       };
-      phoneApi.enable = lib.mkEnableOption "the per-extension phone API (/phone-api: voicemail list/play/delete, call-detail history); the webphone service proxies the browser island's /phone-api calls to it with the signed-in extension's SIP credentials as Basic auth";
+      phoneApi.enable = lib.mkEnableOption "the per-extension phone API (/phone-api: voicemail list/play/delete, call-detail history): the webphone service answers the browser island's /phone-api calls itself, reading FreeSWITCH's voicemail database and CDR log through the stack's read-only mirror with the signed-in extension's SIP credentials over the event socket";
 
       dashboard = {
         enable = lib.mkEnableOption ''
@@ -642,9 +642,8 @@ in
 
           Zero auth logic rides either way: every surface owns its
           login natively, and the table is pure TLS+proxy+static
-          routing. "external" asserts the fail-closed shape: authMode
-          "oidc" on the recordings + operator surfaces (basic mode's
-          htpasswd/alias chains are nginx-native), fail2ban.nginxScanner
+          routing. "external" asserts the fail-closed shape:
+          fail2ban.nginxScanner
           off (it reads nginx's combined-format access log), and the
           host provisioning security.acme.certs.&lt;domain&gt; itself —
           the nginx enableACME integration is what provisions the cert

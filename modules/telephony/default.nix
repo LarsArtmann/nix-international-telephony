@@ -39,7 +39,6 @@ let
     exactlyOneSecret
     fsPlaceholder
     gatewaysForFs
-    operatorPort
     webphoneAuthPasswordFiles
     webphoneAuthUsers
     webphoneOAuth2
@@ -55,14 +54,10 @@ let
   # Every loopback HTTP listener the enabled features bring up. Named
   # here so the port-uniqueness assertion and its message read one value.
   loopbackListeners =
-    lib.optional (cfg.operator.enable || cfg.webphone.phoneApi.enable) operatorPort
-    ++ lib.optional (cfg.directory.mode == "xml_curl") cfg.directory.bridge.port
+    lib.optional (cfg.directory.mode == "xml_curl") cfg.directory.bridge.port
     ++ lib.optional cfg.ringhook.enable cfg.ringhook.port
     ++ lib.optional cfg.agent.enable cfg.agent.httpPort
     ++ lib.optional cfg.textagent.enable cfg.textagent.httpPort
-    ++ lib.optional (
-      cfg.recording.serve.enable && cfg.recording.serve.authMode == "oidc"
-    ) cfg.recording.serve.oidc.port
     ++ lib.optional cfg.messaging.enable cfg.messaging.port;
 in
 {
@@ -209,10 +204,10 @@ in
       {
         # Every module-owned HTTP listener binds 127.0.0.1: two of them on
         # one port crash-loop the second to start ("Address already in
-        # use"). The ringhook and directory-bridge defaults shared the
-        # operator API's port until 2026-11-27.
+        # use"). The ringhook and directory-bridge defaults shared one
+        # port until 2026-11-27.
         assertion = lib.length (lib.unique loopbackListeners) == lib.length loopbackListeners;
-        message = "services.telephony: two enabled loopback services share a port (listeners: ${toString loopbackListeners}). Give each its own: operator API ${toString operatorPort}, directory.bridge.port, ringhook.port, agent.httpPort, textagent.httpPort, recording.serve.oidc.port, messaging.port.";
+        message = "services.telephony: two enabled loopback services share a port (listeners: ${toString loopbackListeners}). Give each its own: directory.bridge.port, ringhook.port, agent.httpPort, textagent.httpPort, messaging.port.";
       }
       {
         # The trunk profile must not shadow the module's own SIP ports:
@@ -265,14 +260,6 @@ in
         '';
       }
       {
-        assertion = !(cfg.operator.streamTokenSecret != "" && cfg.operator.streamTokenSecretFile != null);
-        message = ''
-          services.telephony.operator: set at most one of
-          streamTokenSecret or streamTokenSecretFile (empty/empty is
-          valid and means: fresh random secret per boot).
-        '';
-      }
-      {
         assertion =
           !cfg.webphone.crm.enable || (cfg.webphone.crm.url != "" && cfg.webphone.crm.tokenFile != null);
         message = "services.telephony.webphone.crm: set both url and tokenFile when crm is enabled (the webphone needs the machine-API URL and its bearer token together; there is no inline-token option by design — the token is a secret and rides the env file).";
@@ -293,43 +280,6 @@ in
         '';
       }
       {
-        assertion =
-          !cfg.recording.serve.enable
-          || cfg.recording.serve.authMode == "oidc"
-          || cfg.recording.serve.basicAuthPasswordFile != null;
-        message = "services.telephony.recording.serve.basicAuthPasswordFile must be set when serving recordings with authMode = \"basic\" (call audio is personal data).";
-      }
-      {
-        assertion =
-          cfg.recording.serve.authMode != "oidc"
-          || (
-            cfg.recording.serve.oidc.issuer != null
-            && cfg.recording.serve.oidc.clientSecretFile != null
-            && cfg.recording.serve.oidc.sessionSecretFile != null
-          );
-        message = "services.telephony.recording.serve.oidc: issuer, clientSecretFile and sessionSecretFile are required when authMode = \"oidc\".";
-      }
-      {
-        assertion =
-          cfg.recording.serve.authMode == "oidc"
-          || (
-            cfg.recording.serve.oidc.issuer == null
-            && cfg.recording.serve.oidc.clientSecretFile == null
-            && cfg.recording.serve.oidc.sessionSecretFile == null
-          );
-        message = "services.telephony.recording.serve.oidc.* is inert while authMode is not \"oidc\" — remove the dead config.";
-      }
-      {
-        assertion =
-          cfg.recording.serve.oidc.issuer == null
-          || lib.match "https?://[^/?#]+(/[^?#]*)?" cfg.recording.serve.oidc.issuer != null;
-        message = "services.telephony.recording.serve.oidc.issuer must be an absolute http(s) URL without query/fragment (discovery appends the well-known path; plain http only for loopback/test IdPs — production sets https).";
-      }
-      {
-        assertion = !cfg.recording.serve.enable || cfg.webphone.enable;
-        message = "services.telephony.recording.serve requires the webphone HTTPS vhost (services.telephony.webphone.enable).";
-      }
-      {
         assertion = cfg.recording.retentionDays == null || cfg.recording.enable;
         message = "services.telephony.recording.retentionDays requires recording.enable.";
       }
@@ -340,25 +290,6 @@ in
       {
         assertion = cfg.tls.mode != "acme" || cfg.tls.acmeEmail != "";
         message = "services.telephony.tls.acmeEmail must be set when tls.mode is acme.";
-      }
-      {
-        assertion =
-          cfg.web.edge != "external" || !cfg.recording.serve.enable || cfg.recording.serve.authMode == "oidc";
-        message = ''
-          services.telephony.web.edge = "external" requires
-          recording.serve.authMode = "oidc": basic mode's htpasswd +
-          directory-alias chains are nginx-native, and no nginx vhost
-          renders in external mode (the app owns its login natively).
-        '';
-      }
-      {
-        assertion = cfg.web.edge != "external" || !cfg.operator.enable || cfg.operator.authMode == "oidc";
-        message = ''
-          services.telephony.web.edge = "external" requires
-          operator.authMode = "oidc": basic mode's htpasswd +
-          webroot-alias chains are nginx-native, and no nginx vhost
-          renders in external mode.
-        '';
       }
       {
         assertion =
@@ -456,43 +387,8 @@ in
         message = "services.telephony.agent.extension must not collide with an extension, ring group, IVR or conference number.";
       }
       {
-        assertion = !cfg.operator.enable || cfg.webphone.enable;
-        message = "services.telephony.operator requires the webphone HTTPS vhost (services.telephony.webphone.enable).";
-      }
-      {
         assertion = !cfg.webphone.dashboard.enable || cfg.webphone.enable;
         message = "services.telephony.webphone.dashboard requires the webphone service (services.telephony.webphone.enable): the vhost location would proxy to nothing.";
-      }
-      {
-        assertion =
-          !cfg.operator.enable || cfg.operator.authMode == "oidc" || cfg.operator.apiPasswordFile != null;
-        message = "services.telephony.operator.apiPasswordFile must be set when the operator window is enabled with authMode = \"basic\" (CDRs and recordings are personal data).";
-      }
-      {
-        assertion =
-          cfg.operator.authMode != "oidc"
-          || (
-            cfg.operator.oidc.issuer != null
-            && cfg.operator.oidc.clientSecretFile != null
-            && cfg.operator.oidc.sessionSecretFile != null
-          );
-        message = "services.telephony.operator.oidc: issuer, clientSecretFile and sessionSecretFile are required when authMode = \"oidc\".";
-      }
-      {
-        assertion =
-          cfg.operator.authMode == "oidc"
-          || (
-            cfg.operator.oidc.issuer == null
-            && cfg.operator.oidc.clientSecretFile == null
-            && cfg.operator.oidc.sessionSecretFile == null
-          );
-        message = "services.telephony.operator.oidc.* is inert while authMode is not \"oidc\" — remove the dead config.";
-      }
-      {
-        assertion =
-          cfg.operator.oidc.issuer == null
-          || lib.match "https?://[^/?#]+(/[^?#]*)?" cfg.operator.oidc.issuer != null;
-        message = "services.telephony.operator.oidc.issuer must be an absolute http(s) URL without query/fragment (plain http only for loopback/test IdPs).";
       }
       {
         assertion = !cfg.webphone.phoneApi.enable || cfg.webphone.enable;

@@ -125,21 +125,11 @@ let
     # Conference rooms: two legs join, the mix streams to both
     # (see tests/conference.nix).
     telephony-conference = plainSuite pkgs.testers.nixosTest ../tests/conference.nix;
-    # Operator window + phone API: voicemail list/play/delete over
-    # HTTP, CDR viewer, health cards, dialplan simulator
-    # (see tests/operator.nix).
-    telephony-operator = plainSuite pkgs.testers.nixosTest ../tests/operator.nix;
     # Forward-auth mode RETIRED (2026-10-29, native-OAuth phase 1:
     # the oauth2-proxy gates are deleted from the only consumer
     # deployment, authMode "oidc" is the native path — the mode,
     # its options and this VM test died together; the shape is
     # preserved in git history).
-    # Native-OAuth recordings mode: the telephony-recordings-view
-    # app owns its own OIDC login (PKCE + signed sessions) behind
-    # a dumb nginx proxy — the whole browser dance driven from the
-    # client node against a loopback stub IdP, group gate
-    # fail-closed (see tests/native-oidc-recordings.nix).
-    telephony-native-oidc-recordings = plainSuite pkgs.testers.nixosTest ../tests/native-oidc-recordings.nix;
     # Inbound fax: spandsp loaded, the fax extension answers a
     # G.711 call and runs rxfax with T.38 disabled
     # (see tests/fax.nix).
@@ -418,22 +408,6 @@ in
       }
       ''
         python3 -m py_compile ${../tests/browser-e2e.py}
-        touch $out
-      '';
-  # Operator dashboard logic under Node: the real operator.js
-  # runs in a vm context over a fake document/fetch/timers
-  # (tests/operator_js_harness.mjs). Pins the three race and
-  # error-surface fixes that landed without a test: latest
-  # request wins, banner + Retry, stale render kept.
-  operator-js-harness =
-    pkgs.runCommand "operator-js-harness"
-      {
-        meta.description = "operator.js: latest-request-wins, error banner with Retry, stale data kept";
-        nativeBuildInputs = [ pkgs.nodejs ];
-      }
-      ''
-        OPERATOR_JS=${../packages/telephony-operator/webroot/operator.js} \
-          node --test ${../tests/operator_js_harness.mjs}
         touch $out
       '';
   # EventCatalog exporter golden selftest: the exporter's

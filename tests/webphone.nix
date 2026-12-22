@@ -197,10 +197,10 @@ in
     bundle = machine.succeed("curl -k -f https://localhost/assets/vendor/sip.min.js")
     assert "SIP" in bundle, bundle[:100]
 
-    # The phone API is off in the base fixture: config.js says so, and the
-    # app's /phone-api proxy demands a session first (401; the nginx
-    # /phone-api location of the static-site era is gone — the app itself
-    # proxies with session-injected credentials).
+    # The phone API is off in the base fixture: config.js says so, and
+    # the app's own /phone-api routes demand a session first (401; no
+    # nginx location and no second app — the webphone serves the API
+    # itself since the operator app's retirement).
     cfg = machine.succeed("curl -k -f https://localhost/config.js")
     # The app renders MINIFIED JSON (encoding/json v2): match without
     # the spaces the old pretty-printed nginx-era render carried.
@@ -219,8 +219,8 @@ in
     # loads from the session-gated /api/contacts {shared} answer; the
     # lowercase-wire-keys + JSON-escaping pins moved with it — producer
     # side is webphone's internal/server/configjs_test.go), phoneApi
-    # mirroring telephony.webphone.phoneApi.enable (never the operator
-    # flag), TURN REST pairs derived PER RESPONSE from the fixture
+    # mirroring telephony.webphone.phoneApi.enable, TURN REST pairs
+    # derived PER RESPONSE from the fixture
     # secret — lives in tests/configjs_check.py, the shared fixture
     # whose docstring documents the cross-repo seam: this suite and
     # tests/browser-e2e.py the consumer side.

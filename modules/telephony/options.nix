@@ -11,8 +11,9 @@
     ./options/agent.nix
     ./options/textagent.nix
     ./options/messaging.nix
-    ./options/operator.nix
+    ./options/ringhook.nix
     ./options/monitoring.nix
     ./options/webphone.nix
+    ./options/ops.nix
   ];
 }

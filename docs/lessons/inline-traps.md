@@ -159,13 +159,12 @@ the bottom.
   (`minutes_now`). The proof shape is per-statement AST equality
   between the pre-split file and the split files plus the suite-reach
   check (every `module.X` the tests name still resolves).
-- `packages/telephony-operator/api.py` is the entry (config, auth,
-  Handler, main) and wraps two siblings, `operator_esl.py` and
-  `operator_readmodel.py`, which take the config as their first
-  argument; the tests load it by path and patch `api.CONFIG` and the
-  api-level wrapper names, so patch those, never the sibling. A
-  `ruff check --fix` pass strips a re-export the tests read
-  (`CDR_FIELDS_13`): mark re-exports `F401`.
+- The operator API's split (an entry wrapping two siblings that took
+  the config as their first argument) left with the app on 2026-12-19;
+  the rule it taught stands for every run-by-path service that remains:
+  the tests load the ENTRY by path and patch the entry's names, so
+  patch those, never a sibling. A `ruff check --fix` pass strips a
+  re-export the tests read: mark re-exports `F401`.
 - A socket makefile's `close()` blocks while a reader thread holds the
   file's read lock: close the socket first (the reader's blocking read
   fails), join the reader, close the file handle last
@@ -314,7 +313,8 @@ the bottom.
   throughout). `OidcSessionManager` now appends the scope when a group is
   required: a new OIDC surface must do the same, assert the authorize
   `Location` at the app layer, and gate its test fake on the request's
-  scope (docs/lessons/oidc-peers.md).
+  scope (docs/lessons/oidc-peers.md). The operator and recordings apps
+  were retired on 2026-12-19; the rule now guards the pbx-lens login.
 - The webphone relock ritual is codified in `docs/ops-runbook.md`
   ("Lock-bump runbook") and scriptable: `scripts/relock-ladder.sh` runs
   gates 2–6 with per-gate verdict capture (tee'd logs + `NIX_EXIT`, a
