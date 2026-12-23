@@ -107,13 +107,11 @@ let
   publicDialplanXml = ringGroupDidEval.config.services.freeswitch.configDir."dialplan/public.xml";
   ringGroupDidToplevel = builtins.unsafeDiscardStringContext ringGroupDidEval.config.system.build.toplevel.drvPath;
 
-  # settings.identities derivation: a gateway DID is presented by the
-  # extension it routes to, and a DID routed to a ring group by the
-  # group's FIRST declared member only. The app refuses a number that
-  # two extensions present at boot (one number is one line: a login by
-  # number must resolve to exactly one extension), so the stack derives
-  # one owner by construction. With no gateway configured (the plain
-  # tls-mode fixtures) the key must be absent entirely.
+  # settings.identities derivation: one DID is declared on ONE line (the
+  # webphone's number-first rule) — a gateway DID presents for its
+  # destination extension, or for a ring-group destination on the
+  # group's FIRST declared member only; with no gateway configured (the
+  # plain tls-mode fixtures) the key must be absent entirely.
   identitiesCheck =
     let
       ids = ringGroupDidEval.config.services.webphone.settings.identities or { };
@@ -125,9 +123,93 @@ let
       }
       && builtins.length numbers == builtins.length (pkgs.lib.unique numbers)
     then
-      "PASS: identities derive extension -> gateway DID (a ring group's first member presents it; one number, one extension)"
+      "PASS: identities derive extension -> gateway DID (one line per number: the ring group's first member)"
     else
       "FAIL: identities derivation wrong: ${builtins.toJSON ids}";
+
+  # The ownership rule's corners, gateways folding in name order a..f:
+  # a ring group's number goes to its first UNNUMBERED member by member
+  # order (a to 1001, the group's first member; d to 1002, since 1001
+  # presents one by then), a DID two gateways carry to two lines stays
+  # with its first owner (c is skipped), a direct destination's last
+  # gateway wins (e replaces a's number on 1001), and a number every
+  # group member already has one for is declared on nobody (f).
+  identityOwnerEval = nixpkgs.lib.nixosSystem {
+    system = pkgs.stdenv.hostPlatform.system;
+    modules = [
+      telephonyModule
+      (import ./tls-mode-host.nix)
+      {
+        services.telephony = {
+          extensions."1001".password = "eval";
+          extensions."1002".password = "eval";
+          ringGroups."2000".members = [
+            "1001"
+            "1002"
+          ];
+          gateways = {
+            a = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960001";
+              didDestination = "2000";
+            };
+            b = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960002";
+              didDestination = "1000";
+            };
+            c = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960002";
+              didDestination = "1001";
+            };
+            d = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960003";
+              didDestination = "2000";
+            };
+            e = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960004";
+              didDestination = "1001";
+            };
+            f = {
+              proxy = "sip.provider.example";
+              username = "acct";
+              password = "eval";
+              did = "441632960005";
+              didDestination = "2000";
+            };
+          };
+        };
+      }
+    ];
+  };
+
+  identityOwnerCheck =
+    let
+      ids = identityOwnerEval.config.services.webphone.settings.identities or { };
+    in
+    if
+      ids == {
+        "1000" = "441632960002";
+        "1001" = "441632960004";
+        "1002" = "441632960003";
+      }
+    then
+      "PASS: identities ownership: ring-group numbers deal to unnumbered members in member order, a number keeps its first owner, a direct destination's last gateway wins, surplus numbers are declared on nobody"
+    else
+      "FAIL: identities ownership wrong: ${builtins.toJSON ids}";
 
   identitiesAbsentCheck =
     if !(tlsEvals.self-signed.config.services.webphone.settings ? identities) then
@@ -2413,6 +2495,7 @@ in
           ringhookCheck
           csrfCheck
           identitiesCheck
+          identityOwnerCheck
           identitiesAbsentCheck
           faxCheck
           agentCheck

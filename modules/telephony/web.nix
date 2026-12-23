@@ -67,48 +67,51 @@ let
 
   # settings.identities: extension -> presented PSTN number, derived
   # from the stack's own routing data — each gateway's didDestination.
-  # An extension presents the DID routed to it; a DID routed to a ring
-  # group is presented by the group's FIRST declared member only. One
-  # number belongs to one line BY CONSTRUCTION: the app refuses a
-  # number that two extensions present at boot (a login by number must
-  # resolve to exactly one extension), while the dialplan keeps ringing
-  # every member. The app validates keys as normalized extensions (our
-  # option keys are exactly the SIP logins) and rejects DIDs without
-  # dialable characters; digitString gateways satisfy both by
-  # construction. Collisions resolve deterministically in lexical
-  # gateway order: a number that two gateways route to different
-  # extensions belongs to the LAST of them, and a line reached by
-  # several DIDs presents the last gateway's number.
+  # The webphone's number-first lines (2026-12-03) REFUSE THE BOOT on
+  # one number presented by two extensions (rejection
+  # domain.identities.duplicate_did: a login typed as a number must say
+  # which line it binds), so one DID is declared on ONE line:
+  #   - didDestination an extension: that extension; two DIDs routing
+  #     to one extension resolve deterministically, the lexically last
+  #     gateway name wins (gateways fold in name order);
+  #   - didDestination a ring group: the number is dealt to the FIRST
+  #     member that presents no number yet (declared member order), so
+  #     every member gets one number while the group's numbers last; a
+  #     number every member already has one for is declared on nobody,
+  #     and a surplus member presents the bare extension. The group
+  #     still rings every member: only the own-number display is
+  #     declared here.
+  # A number another line already presents (two gateways carrying one
+  # DID to two destinations) stays with its first owner and is skipped,
+  # so the map satisfies the webphone's rule by construction.
+  # The app validates keys as normalized extensions (our option keys
+  # are exactly the SIP logins) and rejects DIDs without dialable
+  # characters; digitString gateways satisfy both by construction.
   webphoneIdentities =
     let
-      # lib.attrNames is lexical.
-      gatewayNames = lib.attrNames allGateways;
-      # The extension(s) presenting a gateway's DID: its destination,
-      # or the first declared member when that names a ring group.
-      presentingExtension =
-        destination:
-        if builtins.hasAttr destination cfg.ringGroups then
-          lib.take 1 cfg.ringGroups.${destination}.members
+      # declare <numbers> <ext> <did>: presents did on ext unless
+      # another line already presents it (the number keeps its first
+      # owner).
+      declare =
+        numbers: ext: did:
+        if lib.any (other: other != ext && numbers.${other} == did) (builtins.attrNames numbers) then
+          numbers
         else
-          [ destination ];
-      # number -> the extension presenting it (a later gateway wins).
-      numberOwners = lib.foldl' (
-        owners: name:
-        let
-          gateway = allGateways.${name};
-          presents = presentingExtension gateway.didDestination;
-        in
-        if presents == [ ] then owners else owners // { ${gateway.did} = lib.head presents; }
-      ) { } gatewayNames;
+          numbers // { ${ext} = did; };
     in
     lib.foldl' (
-      lines: name:
+      numbers: gw:
       let
-        gateway = allGateways.${name};
-        presents = presentingExtension gateway.didDestination;
+        members = cfg.ringGroups.${gw.didDestination}.members or null;
+        free = lib.findFirst (ext: !(numbers ? ${ext})) null members;
       in
-      if presents == [ ] then lines else lines // { ${numberOwners.${gateway.did}} = gateway.did; }
-    ) { } gatewayNames;
+      if members == null then
+        declare numbers gw.didDestination gw.did
+      else if free == null then
+        numbers
+      else
+        declare numbers free gw.did
+    ) { } (builtins.attrValues allGateways);
 
   # The policy value (edge-agnostic): the route table carries this so
   # an external edge renders the identical CSP the nginx add_header
@@ -503,9 +506,10 @@ in
           };
       }
       # Own-number display: extension -> the DID that routes to it
-      # (gateway didDestinations; a ring group's first member presents
-      # the group's DID). Absent when no gateway is configured — the
-      # app then simply shows no presented number.
+      # (gateway didDestinations; a ring group's number on its first
+      # member, see webphoneIdentities). Absent when no gateway is
+      # configured — the app then simply shows no
+      # presented number.
       // lib.optionalAttrs (webphoneIdentities != { }) {
         identities = webphoneIdentities;
       };

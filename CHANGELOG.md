@@ -7,28 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed (2026-12-22 — a DID routed to a ring group is one line's presented number, so the relocked webphone boots)
+### Changed (2026-12-23 — `main` merged; both Go inputs relock onto the tips of their merge branches)
 
-- **`settings.identities` derives one extension per number.** The stack
-  listed a ring group's DID under every member. Since 2026-12-03 the
-  webphone refuses such a map at boot (`domain.identities.duplicate_did`:
-  a login by number must resolve to exactly one extension), so from the
-  relock of 2026-12-19 every deployment that routes a DID to a ring
-  group with more than one member crash-looped its webphone. The DID is
-  now presented by the group's first declared member only; FreeSWITCH
-  keeps ringing every member. A number that two gateways route to
-  different extensions belongs to the lexically last gateway, and a
-  line reached by several DIDs presents the last gateway's number.
-- **Found by the full VM gate, hidden in three suites.**
-  `telephony-noreg-gateway-split` failed on its health unit (the
-  webphone probe); `telephony-noreg-gateway`, `-splice` and `-tcp`
-  carried the same crash loop under a green run because their scripts
-  never looked at the webphone. The three now wait for
-  `webphone.service`. `tests/eval.nix` pins the first-member rule and
-  the uniqueness of the numbers (proven red on the old derivation:
-  both members listed under one DID), and its lens-only render pin
-  names the real `wantedBy` (`multi-user.target` alone), which the
-  `requiredBy`-to-`wantedBy` change of the section below had left stale.
+- **The webphone input moves `c03e7a3a` -> `004aca40`, the pbx-lens
+  input `36a3302f` -> `8ff6a0dd`.** Each tip is this train's branch with
+  its repo's `main` in it: the webphone's native phone API branch
+  absorbed the 409 commits its base lacked (the PR's CI run passed all
+  ten jobs on `004aca40`: build, race tests, lints, duplication,
+  CHANGELOG coverage, catalog export, smoke and the browser E2E), and
+  the pbx-lens branch carries the operator surfaces (its tree is
+  `main` plus the branch; the two `main` commits it does not contain
+  change no file against the branch's base). The stack's `main` is
+  merged in the same commit: its one-number-per-line rule for a ring
+  group's DID (2026-12-18) replaces the first-member rule this branch
+  had derived on its own for the same boot refusal, and
+  `tests/eval.nix` pins main's rule.
+
+### Fixed (2026-12-23 — three suites look at the webphone they boot; one stale render pin)
+
+- **`telephony-noreg-gateway`, `-splice` and `-tcp` wait for
+  `webphone.service`.** The full VM gate on this branch met the crash
+  loop the `Fixed (2026-12-18)` section below describes (the webphone
+  refusing a number two extensions present) under three green runs:
+  their scripts never looked at the webphone the base node boots.
+  `telephony-noreg-gateway-split` had failed on its health unit first.
+  This branch had derived its own first-member rule before the merge
+  showed main's (one number per line, dealt to the first member that
+  presents none yet); main's rule stands and `tests/eval.nix` pins it,
+  plus that no number appears on two extensions.
+- **`tests/eval.nix` names the lens-only render's real `wantedBy`.**
+  The `requiredBy`-to-`wantedBy` change of the next section had left
+  the pin stale (`[ ]` instead of `[ "multi-user.target" ]`), which
+  `checks.telephony-eval` reported on its next run.
 
 ### Fixed (2026-12-22 — the shared event-socket password render fails closed and never strands the webphone)
 
@@ -246,6 +256,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   caller's mailbox membership check plus a non-empty uuid are the only
   guards. This closes the ROADMAP question about the `vm_delete`
   error shape: there is none to map.
+### Fixed (2026-12-18 — a ring group's numbers are declared one per line; the webphone's number-first contract)
+
+- CI run `50234560300` on `fdf40078` failed on one suite,
+  `telephony-noreg-gateway-split`: webphone `dda71ca2` refuses to boot on
+  `rejection:domain.identities.duplicate_did` (number-first lines since
+  2026-12-03: one number on one line, a login typed as a number must say
+  which line it binds). The module declared a ring group's DID on every
+  member. Daemon commits `4848b15`, `23b01af`, `9e3174f`, `85112ff`,
+  `fc765ca` and `5a3587d` carry the fix (no hand-authored commit; this
+  entry is its attribution).
+- `modules/telephony/web.nix` `webphoneIdentities`: a direct
+  `didDestination` keeps the lexically-last-gateway rule; a ring group's
+  number goes to its first member that presents no number yet (declared
+  member order); a number every member already has one for is declared on
+  nobody; a number another line already presents stays with its first
+  owner. The group still rings every member: only the own-number display
+  is declared.
+- `tests/eval.nix`: `identitiesCheck` expects the ring group's first
+  member alone; new `identityOwnerEval` / `identityOwnerCheck` (six
+  gateways) pin the dealing order, the first-owner rule, the direct
+  destination's last-gateway rule and the surplus number.
+- Gates (LOCAL): `telephony-eval`, `telephony-noreg-gateway-split` and
+  `format` rc 0. `telephony-browser` at this pin is GREEN on a quiet host
+  (run 4: 08:22 to 08:27 CET, load 6.6 falling to 4.1, rc 0, `E2E-OK`):
+  the verdict the 2026-12-17 entry owed. On the committed tree (`8c81b02`)
+  `nix run .#check-vm -- --system x86_64-linux` ran all 36 serialized VM
+  suites green (rc 0, `telephony-noreg-gateway-split` among them) and the
+  aggregate `nix flake check` after it answered "all checks passed" (rc 0;
+  08:52 to 09:32 CET). The CI run on the pushed head is the gate that
+  remains before any consumer relocks.
+- The check job's CI reads red on every push since the runner image moved to ubuntu-26.04,
+  and the product is not the cause: run `50265756729` on `a6a96ef` ran every serialized
+  VM suite green, then the aggregate flake-check step went silent 36 seconds after its
+  evaluation finished and the job ended as "The hosted runner lost communication with
+  the server" (the same annotation on `48817914183`; `48838792057` and `49527320301`
+  died the same way inside the cross-arch eval). The last green run is `48622298986` on
+  `1b61c43` (2026-12-10).
+  The workflow now puts the Nix store on `/mnt` through a `/nix` symlink before the
+  installer runs, adds 8G of swap, builds the aggregate step one derivation at a time on
+  two cores (`--max-jobs 1 --cores 2`), and writes `df` and `free` into the step summary
+  around both ends, so the next red run carries numbers instead of a guess. The installer
+  accepts the pre-existing store directory: its directory action stats `/nix` with the
+  symlink followed (`create_directory.rs`, read at `main` on 2026-12-18). Not yet proven
+  by a green run: the next push carries it. A second run named the class with its
+  own number: `50312743308` on `68cb503` ran every serialized VM suite green, and the
+  aggregate step died with exit code 137 (a SIGKILL) two minutes and forty-eight
+  seconds in, which is memory exhaustion under concurrent builds, the phase the
+  one-build-at-a-time flag removes.
+
+### Changed (2026-12-17 — webphone relock for the routing tab; one browser e2e assertion forward-pinned)
+
+- Relock record for lock-guard. Daemon commit `e12712d` (22:25 CET) moved
+  `webphone` `e5b9ea163773` → `dda71ca23fb8` (623 commits, the routing
+  tab among them); no other node moved. No hand-authored commit: this
+  entry is the attribution the lock-guard needs.
+- `tests/browser-e2e.py` forward-pinned (daemon commit `fdf4007`): the
+  wrong-password step asserted the wording before webphone `fe93a3a7`
+  ("wrong extension or password"); the webphone now answers "Wrong phone
+  number, extension or password." The assertion matches the shared tail
+  ("extension or password", "connect", "verbind").
+- Gates (LOCAL): the relock ladder ran binary-proof, fast-fmt, fast-eval,
+  telephony-webphone, -dynamic-directory, -empty-secret,
+  telephony-textagent, telephony-fax and telephony-fax-feed GREEN.
+  `telephony-browser`: the forward-pinned step passes (WRONGPASS-DONE at
+  93 s); the full run is NOT green yet. Two runs at a host load of 100
+  to 150 failed at different steps (a stall after the media proof; a
+  renderer timeout in the theme check), which the webphone release
+  runbook's flake heuristic classes as host load. Verdict owed: one run
+  on a quiet host (1-min loadavg under 8). The full `nix flake check`
+  was not run at this pin.
 
 ### Changed (2026-12-11 — archive drain: cadence green, the count gate wired, table damage gated)
 

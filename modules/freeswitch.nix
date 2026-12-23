@@ -576,14 +576,21 @@ let
     if hasGateways then
       (
         if callerIdRoutes == [ ] then
-          # Byte-identical to the pre-route-era render (no routes
-          # configured: the defaults stay inline and no chain exists).
+          # Byte-identical to the pre-route-era render apart from the
+          # ringback pair (no routes configured: the defaults stay inline
+          # and no chain exists). instant_ringback + ringback give the
+          # caller an audible ring for carriers that send bare 180
+          # Ringing without early media (the German PSTN norm); FS
+          # switches to the B-leg's own media the moment it arrives, so
+          # carriers that DO send early media never double-ring.
           ''
             <extension name="pstn_international">
               <condition field="''${toll_allow}" expression="international"/>
               <condition field="destination_number" expression="^\+?([1-9]\d{7,14})$">
                 <action application="set" data="effective_caller_id_number=''${outbound_caller_id_number}"/>
                 <action application="set" data="effective_caller_id_name=''${outbound_caller_id_name}"/>
+                <action application="set" data="instant_ringback=true"/>
+                <action application="set" data="ringback=''$''${us-ring}"/>
                 ${recordingActions "pstn"}
                 <action application="bridge" data="${lcrBridge}"/>
               </condition>
@@ -606,6 +613,8 @@ let
                     <extension name="pstn_international">
                       <condition field="''${toll_allow}" expression="international"/>
                       <condition field="destination_number" expression="^\+?([1-9]\d{7,14})$">
+                        <action application="set" data="instant_ringback=true"/>
+                        <action application="set" data="ringback=''$''${us-ring}"/>
                         ${recordingActions "pstn"}
                         <action application="bridge" data="${lcrBridge}"/>
                       </condition>
