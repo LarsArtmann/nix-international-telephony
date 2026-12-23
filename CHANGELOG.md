@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-22 — a DID routed to a ring group is one line's presented number, so the relocked webphone boots)
+
+- **`settings.identities` derives one extension per number.** The stack
+  listed a ring group's DID under every member. Since 2026-12-03 the
+  webphone refuses such a map at boot (`domain.identities.duplicate_did`:
+  a login by number must resolve to exactly one extension), so from the
+  relock of 2026-12-19 every deployment that routes a DID to a ring
+  group with more than one member crash-looped its webphone. The DID is
+  now presented by the group's first declared member only; FreeSWITCH
+  keeps ringing every member. A number that two gateways route to
+  different extensions belongs to the lexically last gateway, and a
+  line reached by several DIDs presents the last gateway's number.
+- **Found by the full VM gate, hidden in three suites.**
+  `telephony-noreg-gateway-split` failed on its health unit (the
+  webphone probe); `telephony-noreg-gateway`, `-splice` and `-tcp`
+  carried the same crash loop under a green run because their scripts
+  never looked at the webphone. The three now wait for
+  `webphone.service`. `tests/eval.nix` pins the first-member rule and
+  the uniqueness of the numbers (proven red on the old derivation:
+  both members listed under one DID), and its lens-only render pin
+  names the real `wantedBy` (`multi-user.target` alone), which the
+  `requiredBy`-to-`wantedBy` change of the section below had left stale.
+
 ### Fixed (2026-12-22 — the shared event-socket password render fails closed and never strands the webphone)
 
 - **`telephony-esl-auth` never renders an empty password.** The unit
@@ -29,8 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   (proven red without the ordering: the render failed closed at 12.9 s,
   the webphone recovered at its first restart, NRestarts 1).
   `tests/eval.nix` pins `wantedBy` carrying `webphone.service` and an
-  empty `requiredBy` for the phone API, and an empty `wantedBy` for the
-  lens-only shape.
+  empty `requiredBy` for the phone API, and a `wantedBy` of exactly
+  `multi-user.target` for the lens-only shape.
 
 ### Removed (2026-12-19 — the Python operator API, the operator window and the recordings view)
 

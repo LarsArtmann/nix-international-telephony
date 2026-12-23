@@ -85,6 +85,10 @@ in
     itsp.wait_until_succeeds("grep -q 'LISTEN tcp' /tmp/itsp.log",
                              timeout=datetime.timedelta(seconds=30))
     wait_for_freeswitch(pbx, "test-es-4d5e6f")
+    # The base node boots the webphone too (its DID routes to the ring
+    # group): a configuration the app refuses crash-loops below a green
+    # run unless the suite looks at it.
+    pbx.wait_for_unit("webphone.service")
 
     fs_cli = "fs_cli -p test-es-4d5e6f -x"
 

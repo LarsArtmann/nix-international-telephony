@@ -107,20 +107,25 @@ let
   publicDialplanXml = ringGroupDidEval.config.services.freeswitch.configDir."dialplan/public.xml";
   ringGroupDidToplevel = builtins.unsafeDiscardStringContext ringGroupDidEval.config.system.build.toplevel.drvPath;
 
-  # settings.identities derivation: the gateway DID presents for its
-  # ring-group destination's every member; with no gateway configured
-  # (the plain tls-mode fixtures) the key must be absent entirely.
+  # settings.identities derivation: a gateway DID is presented by the
+  # extension it routes to, and a DID routed to a ring group by the
+  # group's FIRST declared member only. The app refuses a number that
+  # two extensions present at boot (one number is one line: a login by
+  # number must resolve to exactly one extension), so the stack derives
+  # one owner by construction. With no gateway configured (the plain
+  # tls-mode fixtures) the key must be absent entirely.
   identitiesCheck =
     let
       ids = ringGroupDidEval.config.services.webphone.settings.identities or { };
+      numbers = pkgs.lib.attrValues ids;
     in
     if
       ids == {
         "1000" = "441632960961";
-        "1001" = "441632960961";
       }
+      && builtins.length numbers == builtins.length (pkgs.lib.unique numbers)
     then
-      "PASS: identities derive extension -> gateway DID (ring-group members included)"
+      "PASS: identities derive extension -> gateway DID (a ring group's first member presents it; one number, one extension)"
     else
       "FAIL: identities derivation wrong: ${builtins.toJSON ids}";
 
@@ -1949,7 +1954,9 @@ let
       && (lensSvc.serviceConfig.path or [ ]) != [ ]
       && lensHealthEval.config.systemd.services ? telephony-esl-auth
       && lensHealthEval.config.systemd.services.telephony-esl-auth.requiredBy == [ ]
-      && lensHealthEval.config.systemd.services.telephony-esl-auth.wantedBy == [ ]
+      # Health only: nothing pulls the render except the default target
+      # (the webphone does not read the file with the phone API off).
+      && lensHealthEval.config.systemd.services.telephony-esl-auth.wantedBy == [ "multi-user.target" ]
       && !(builtins.any (cred: hasInfix "esl-password:" cred) (lensOff.LoadCredential or [ ]))
       && !(hasInfix "-esl-password-file" lensOffExecStart)
       && !(lensEval.config.systemd.services ? telephony-esl-auth)
