@@ -28,6 +28,10 @@ jobs:
         # over to the build phase. This puts the store on /mnt (the large
         # disk), adds 8G of swap, and writes the real headroom into the
         # step summary so the next red run carries numbers.
+        # The store is bind-mounted, never symlinked: the installer
+        # refuses a `/nix` symlink ("this is not allowed for the Nix store
+        # and its parent directories"), which killed every run of this
+        # job from 50467178224 to 51433064500 before any flake command.
         run: |
           {
             echo '## Headroom before the store move'
@@ -35,7 +39,9 @@ jobs:
             free -m
           } | tee -a "$GITHUB_STEP_SUMMARY"
           sudo mkdir -p /mnt/nix
-          [ -e /nix ] || sudo ln -s /mnt/nix /nix
+          if [ -L /nix ]; then sudo rm /nix; fi
+          sudo mkdir -p /nix
+          mountpoint -q /nix || sudo mount --bind /mnt/nix /nix
           sudo fallocate -l 8G /mnt/swapfile
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile

@@ -23,6 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   had derived on its own for the same boot refusal, and
   `tests/eval.nix` pins main's rule.
 
+### Fixed (2026-12-23 — the CI check job can install Nix again)
+
+- **The `nix flake check` job bind-mounts the Nix store onto the big
+  disk instead of symlinking it.** The installer refuses a `/nix`
+  symlink, so since the store move landed (2026-12-18) every run of
+  that job died in its setup step, on `main` and on this branch, before
+  the first flake command (runs `50467178224` to `51433064500`). The
+  move itself stays: the store on `/mnt`, 8 GB of swap.
+
 ### Fixed (2026-12-23 — three suites look at the webphone they boot; one stale render pin)
 
 - **`telephony-noreg-gateway`, `-splice` and `-tcp` wait for
