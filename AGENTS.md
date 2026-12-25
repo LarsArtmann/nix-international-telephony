@@ -373,6 +373,14 @@ touching that area. The sharpest traps, inline:
   red on a cold CI store is a STORE-STATE delta, not a code delta —
   reach for `--no-eval-cache` and the pre-force pattern before
   touching the check (the 2026-11-07 lens-eval race).
+- The common `.git/hooks` shims (`pre-commit`, `commit-msg`) are `prek`
+  shims that pin their runner's store path. A linked worktree on a
+  branch that predates `prek` has none on `PATH`, and once a store GC
+  removes the pinned path every hand commit fails with `exec: prek: not
+  found` (2026-12-25). Commit with a store runner on `PATH`
+  (`PATH=/nix/store/<hash>-prek-0.6.N/bin:$PATH git commit ...`) and
+  read that the battery lists its hooks; `nix develop -c git commit`
+  does not help on such a branch.
 
 ## Conventions
 
