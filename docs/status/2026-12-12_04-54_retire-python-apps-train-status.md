@@ -249,3 +249,224 @@ of writing (the `main.go` verb registration and the event-socket capture peer).
   manager wrote the capture maker. Dispatching resumes when the quota is
   back.
 - Open: webphone tasks 8 to 10, stack 11 to 14, deploy 15, landing 16.
+
+### Addendum 22:15 CET, 2026-12-25: three pull requests are green; the deploy repo gets the fourth, after a push incident
+
+**Where the train stands.** Tasks 1 to 15 are done on branches and pushed;
+task 16 (landing) is the owner's. Proof tier for every CI line below is the
+airtight origin verdict (`gh run view`, event and job list read back).
+
+- Lens, PR <https://github.com/LarsArtmann/pbx-lens/pull/20> at `8ff6a0dd`:
+  nine of nine CI jobs success; the only red check is GitGuardian (owner
+  note 1). Main `36a3302f` equals the merge-base `fc048213` content-wise,
+  so nothing is left to merge.
+- Webphone, PR <https://github.com/LarsArtmann/webphone/pull/323> at
+  `004aca40`: main `eb178296` (409 commits past the base `735b2161`) is
+  merged into `go-apps-merge/native-phone-api`; CI run `51334984021` ten
+  of ten jobs success. The branch carries `e0166343` (the `phone_api`
+  config block), `5d164d20` (the phone API served natively from FreeSWITCH
+  instead of proxying to the Python operator), `7e6046ee`, `e3021b8e` and
+  `1b0c1286` (vendor hashes: the module graph, templ, this branch's
+  dependency set), `e60275ce` (the two clone groups the phone API adds),
+  `57882351` (the captured socket fixtures byte-exact), `24546460` (the
+  typed error assertion in the phone_api config test).
+- Stack, PR <https://github.com/LarsArtmann/nix-international-telephony/pull/10>
+  at `dcd8796`: `6364108` (relock webphone `e5b9ea1` to `2454646`, pbx-lens
+  `31d1b23` to `7b8b356`), `a363998` (relock pbx-lens `7b8b356` to
+  `8ff6a0dd`; wire the lens health cards and simulator), `5fa1df9` (prove
+  the native phone API against the webphone's own service), `3c0a2f3`
+  (dry-run the generated dialplan through the pbx-lens simulator),
+  `74ac2a4` (retire the Python operator and recordings apps), `c242012`
+  (a ring group's DID as one line's number so the webphone boots), the
+  merge `a9cf967` (main `ae25e2b`, webphone `004aca40`, pbx-lens
+  `8ff6a0dd`) and `dcd8796` (the CI store mount, below). Gates on the
+  merged tree: `python -m unittest discover -s tests -t .` 589 tests green;
+  the 18 non-VM checks, `nix flake check --no-build --no-eval-cache`,
+  `check-vm` over the whole VM table and `pre-commit run --all-files` all
+  exit 0. CI run `51449287679` (event `pull_request`, head `dcd87965`)
+  completed success: `nix flake check (eval, packages, VM test)` 22:06:20
+  to 23:18:29 UTC, `aarch64 VM test (telephony-boot, TCG)`, `marker
+  history arms` and `stdlib python suites` success; three jobs skipped by
+  design. It is the repo's first green run since 2026-12-18.
+- The stack CI was red at base, not on the branch: every run from
+  `50467178224` to `51433064500` (main and the merge commit's own run)
+  died in the `check` job's setup, `the path "/nix" is a symlink; this is
+  not allowed for the Nix store`, from the store-move step the daemon
+  committed on 2026-12-18. `dcd8796` bind-mounts the big disk's store
+  directory instead; run `51449287679` proves it.
+
+**Defects the gates caught before the pushes.**
+
+- `74ac2a4` first rendered the recordings feed with `wantedBy`; the unit
+  needs `Requires` beside it or the feed never starts after a switch.
+- `c242012` left a stale pin in `tests/eval.nix` (the single-extension
+  DID assertion) that no longer matched the generated directory.
+- Main's identities rule of 2026-12-18 (one number per line, dealt to the
+  first member that presents none yet) crashed the webphone in a loop on a
+  ring group's DID until `c242012` presented that DID as one line's number.
+
+**Browser E2E lane (`legacyPackages.telephony-browser`): red at base.**
+Session proof (local reproduction), not a CI verdict: the lane is outside
+`checks` and CI runs it on demand only.
+
+- Theme stall (A): `theme_fouc_check`'s throttled `Page.reload` ends in
+  chromedriver's `Timed out receiving message from renderer: 90.000`. On
+  stack `origin/main` `ae25e2b` (webphone `c03e7a3a`) it reproduced in 3 of
+  3 instrumented runs at host loads 10.8, 17.5 and 37.7; on this branch in
+  7 of 8 runs at loads 24 to 94. The browser's network log (captured in
+  the guest, embedded in the build logs of the instrumented runs) reads
+  the same on both trees: the server finishes all 33 streams of that
+  reload within 3 s (264,728 bytes), the emulated throttle delivers about
+  23 chunks of 1500 bytes of `/messages` and then nothing until
+  `Page.stopLoading`. The runbook's reading of the signature (a host-load
+  flake) does not hold: it stalls at load 11 and at 94.
+- `ICE-PANEL-SHOWN` stall (B): the runs that pass the theme step stop at an
+  unanswered click on `#ice-wrap summary` with the one-vCPU guest at 100 %
+  CPU, on both trees.
+- Home: the Medium Impact row in `TODO_LIST.md` (root-cause the throttle
+  stall in the guest or re-shape the theme probe). Not fixed here: the lane
+  is the owner's.
+
+**Deploy repo (task 15): `go-apps-merge/operator-surfaces`, PR
+<https://github.com/Artmann-Technologies/pbx-artmann/pull/60> at `56e5e54f`: MERGEABLE against `master` `cc4493e5`.**
+
+- Branch commit `3adcb10b` (19 files): both option blocks leave
+  `hosts/pbx/default.nix`, the lens serves the recordings browser, the
+  health cards and the dialplan simulator, the PBX vhost answers
+  `/operator*` and `/recordings*` with a 301 to the lens, and
+  `verify-live.sh` checks those redirects instead of the two apps.
+- Master moved 665 commits while the branch was built, so master
+  `cc4493e5` is merged in (conflicts in `CHANGELOG.md`, `FEATURES.md`,
+  `docs/agents/webphone.md`, `flake.lock` and `verify-live.sh`, resolved
+  by hand). The lock is master's with three nodes moved: telephony
+  `ae25e2be` to `a9cf9676`, and with it webphone `c03e7a3a` to `004aca40`
+  and pbx-lens `36a3302f` to `8ff6a0dd`. The pin is declared in
+  `flake/lock-pins.nix`, the deploy repo's one list of behind-branch pins
+  (`bash scripts/pins.sh check`: every declared pin holds); lifting it is
+  `nix flake update telephony` plus deleting the entry.
+- The Go suite had pinned the retired apps in three places and is updated
+  with them: three `internal/verifylive` tests of the old gate legs now
+  pin the redirect leg and that no probe of a retired app survives;
+  `internal/secretslist` expects `pbx-lens` where `telephony-operator-auth`
+  stood; `scripts/review/system.sh` no longer lists the two units.
+- The three commits that follow close what the pushes set off (below):
+  `28b06505` is the hermetic git environment and the hook's unset, `9ff81146` takes
+  the shut-door probe port from the privileged range, `56e5e54f` names bash in
+  the hook contract fixture's tool path.
+- Proof on the merged tree: the x86 `pbx` toplevel builds;
+  `nix flake check --all-systems --no-build` passes; fourteen contract,
+  docs and eval checks build (among them gates-contract at 88 invariants,
+  caddy-front-flip-eval, format-safety, docs-annotations,
+  pbx-aarch64-eval); the VM checks caddy-front-flip-proof,
+  stalwart-host-wiring, voicemail-mailer-args and pbx-metal-boot pass;
+  `go test ./...` is green with `PBX_STAGED_ROOT` at the branch's
+  toplevel. Not run: the installer boot smoke and any deployment.
+- Proof on the final tree: `go test ./...` green in 62 packages, also
+  with `GIT_DIR` and `GIT_WORK_TREE` pointed at a canary repository that
+  is unchanged afterwards (HEAD, config, refs, status), against the
+  branch's own toplevel (`9ha5icnv`) as the staged root, and under a
+  hook's `PATH` (git's exec path first); `golangci-lint run ./...` clean;
+  `nix flake check --all-systems --no-build` passes; the toplevel builds
+  again; `docs-freshness`, `docs-freshness-audit` (563 reports, 0
+  unharvested, master's count), `docs-cadence`, `docs-annotations` and
+  `format-safety` pass; `docs-numbers` keeps one of master's three
+  drifts. The eighth push ran the branch's own hook end to end from a
+  top-level clone and passed. CI run `51848311650` (dispatched, the
+  flake check opted in) was queued when this was written.
+
+**The push incident (2026-12-24, 15:16 CET), repaired and closed.**
+
+- The first `git push` ran from a linked worktree. git exports the
+  worktree's `GIT_DIR` to a hook that starts there (git 2.56.1, proven
+  with a scratch repository: a top-level clone's hook gets none), and the
+  hook's Go-test leg handed it to the suite. The fixtures build their
+  throwaway checkouts with `git -C <dir>`, which does not override an
+  inherited `GIT_DIR`, so four packages wrote into the real repository:
+  two fixture commits on local `master` (`base`, `recent parallel work`),
+  one on the branch (`init`), `core.bare = true`, a fixture
+  `core.hooksPath`, a fixture `[user]` and `commit.gpgsign = false` in
+  the shared config, and four worktree files rewritten. The push itself
+  was refused (`go tests red`); nothing left the machine.
+- Repaired in the same session: `git update-ref` put `master` back to
+  `d3057433` and the branch to `e371865d` from the reflog; the four
+  config entries were removed (the damaged copy is kept); the worktree
+  files were restored from `e371865d`. No fixture commit is reachable
+  from any branch.
+- `28b06505`: `internal/gitenv` is the one environment for a git command
+  that names its repository (`Hermetic`, `Command`); six test helpers and
+  four tool call sites go through it, and the four test packages that run
+  scripts build their environments on it (22 of their tests failed under
+  an inherited `GIT_DIR`). The hook's suite leg runs the tests with the
+  repository variables unset, pinned by
+  `TestPrePushGoTestLegDropsTheRepositoryVariables`, which fails against
+  the hook as master has it.
+- `9ff81146`: the second push attempt was refused by a port race (its
+  tail names the test). `TestPyfrontdoorReadsTheDoor` took its shut-door
+  port from a listener closed again; a sibling package's listener of the
+  parallel suite had it by the time the test dialled (all three full
+  parallel runs from the fresh clone failed, this test named in two;
+  green with one package at a time and alone in thirty). The port now comes from below 1024, where only root can
+  bind.
+- `56e5e54f`: the five pushes after that were refused as well. The hook
+  prints only the tail of the suite's output; the two tails kept by a
+  scratch copy of the hook name the cause: a pre-push hook's `PATH`
+  starts with git's exec path, the hook contract fixture then resolved
+  git from `libexec/git-core`, a directory without bash, and the
+  fixture's pre-commit hook died with `env: bash: No such file` in four
+  tests. The fixture's tool path names bash now (red with git's exec path
+  first before the change, the whole suite green after).
+
+**Owner notes.**
+
+1. GitGuardian flags test fixtures on two of the pull requests: lens
+   `internal/pbxhealth/esl_test.go` (`4492728`) and `health_test.go`
+   (`8582924`), stack commit `83ca6a51` (`tests/test_esl_capture_make.py`,
+   the `ClueCon` fixture). A history rewrite needs the owner's approval
+   and was not done.
+2. The Pocket ID clients `pbx-recordings` and `pbx-operator`, their two
+   groups and four secret files have had no reader since the apps left.
+   They stay in place (deploy `TODO_LIST.md` section 4); removing them is
+   an owner action.
+3. Assumption to confirm: the operator window's SMS tab lives on in the
+   webphone's Admin surface and may disappear from the operator surface.
+4. Lens, found while reviewing: `logf` is called with printf-style
+   arguments that it does not format (`internal/web/errors.go`,
+   `freshness.go`, `ops.go`, `server.go`), and the health report's
+   `tlsCertificate` card stays off on a host whose certificate comes from
+   ACME.
+5. Deploy repo, red at master before this branch: `docs-numbers` drifts
+   three times (757 against 760 tests in two living docs, and the deploy
+   ledger's system path); the scheduled CI run `50800200347` fails at
+   `format-safety`; `nix flake check --no-build` ends in `path
+   ...bulwark-plugin-external-link-warning-2.0.0.drv is not valid` on a
+   store that lacks that derivation (master in a pristine worktree the
+   same), and passes after `nix eval
+   '.#checks.x86_64-linux.installer-envelope.drvPath'` puts it there.
+   The branch carries the test count to the derived 763 and leaves one
+   drift, the ledger's system path, which only a landed switch settles.
+6. Landing order: lens, webphone, stack, then in the deploy repo
+   `nix flake update telephony` and the pin's entry out of
+   `flake/lock-pins.nix`, then stage and switch.
+7. Seven pushes of the deploy branch were refused before the fixes (one
+   from the linked worktree on 2026-12-24, six from a top-level clone on
+   2026-12-25), none bypassed; the eighth passed the branch's own hook.
+   Until the deploy pull request lands, the hook installed in
+   `/home/lars/projects/pbx-artmann/.git/hooks` carries all three gaps: a
+   push from a linked worktree of that clone runs the Go suite under
+   `GIT_DIR` again and repeats the damage above, and on this machine the
+   suite cannot pass inside the hook at all. Push from a top-level clone
+   with the branch's hook, or land the fixes first. The commit message of
+   `9ff81146` says the port race refused two pushes in a row; one is
+   on record, the third attempt's failing package is not in its tail.
+8. A parallel fix of the same hazard is being written on the deploy
+   repo's local `master` (daemon commits since 2026-12-25 18:05, not on
+   origin when this was written): its own `internal/gitenv`, an `unset`
+   of five variables at the top of `scripts/hooks/pre-push`, the
+   call-site conversions and a test that enforces them. Once pushed, the
+   deploy pull request conflicts with it in `internal/gitenv/*`,
+   `scripts/hooks/pre-push`, `internal/hookscontract/*`, the converted
+   test files and `CHANGELOG.md`; one implementation has to yield. Under
+   a hook's `PATH` that `master` (`a84b18d7`, run in a scratch clone)
+   fails five tests of `internal/hookscontract` with the same `env: bash`
+   message, and its shut-door port still comes from a listener closed
+   again: two fixes of the pull request are needed either way.
