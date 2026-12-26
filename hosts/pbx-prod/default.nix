@@ -194,33 +194,20 @@ in
     # endpoint that accepts a POST body works).
     alerts.urlFile = "${secretsDir}/telephony_alert_url";
 
-    # Recordings are personal data: keep consent law in mind (recording.enable
-    # defaults to true; disable here if in doubt). Serving them over HTTPS is
-    # opt-in and password-file-only by design:
-    # recording.serve = {
-    #   enable = true;
-    #   basicAuthPasswordFile = "${secretsDir}/telephony_recordings";
-    # };
+    # Recordings are personal data: keep consent law in mind
+    # (recording.enable defaults to true; disable here if in doubt).
+    # Browsing and playing them is the pbx-lens recordings browser
+    # (services.telephony.pbx-lens), behind the lens's own login.
 
-    # Webphone voicemail/history panels (authenticated per extension with
-    # the extension's SIP credentials).
+    # Webphone voicemail/history panels (the session is the door; the
+    # app reads FreeSWITCH through the stack's read-only mirror).
     webphone.phoneApi.enable = true;
 
-    # The operator window at https://<domain>/operator/ — read-only CDR
-    # viewer, live health cards and the offline dialplan simulator.
-    # CHANGEME: render the file —
-    #   telephony_operator_password  openssl rand -hex 12
-    # (shares the /recordings/ basic-auth realm; both surfaces answer to
-    # this one credential).
-    operator = {
-      enable = true;
-      apiUser = "admin";
-      apiPasswordFile = "${secretsDir}/telephony_operator_password";
-      # Inbound SMS for the operator SMS tab: point at the JSONL store an
-      # SMS webhook receiver keeps (Telnyx delivers SMS via HTTP API, not
-      # the SIP trunk). The PBX never writes to this file.
-      # smsMessageStore = "/var/lib/telnyx-webhooks/inbound.jsonl";
-    };
+    # The operator surfaces — CDR browsing, the PBX health cards, the
+    # dialplan simulator, the recordings browser — are the pbx-lens's
+    # (services.telephony.pbx-lens). This template leaves the lens to
+    # the deployment repo, which fronts its loopback listener through
+    # the host's edge.
 
     # Inbound fax: answers the fax extension with mod_spandsp's rxfax and
     # writes TIFFs next to the recordings. OFF by default (2026-10-30,
@@ -244,10 +231,7 @@ in
     #   webphone_gateway_secret   shared with WEBPHONE_GATEWAY__WEBHOOK_SECRET
     #   telnyx_api_key            Telnyx V2 API key (PLACEHOLDER* fails closed)
     #   telephony_webhook_token   bearer token for the /recent log reader
-    # The webphone's outbound gateway auto-wires from gatewaySecretFile;
-    # point
-    # operator.smsMessageStore at /var/lib/telnyx-webhooks/inbound.jsonl
-    # for the operator SMS tab.
+    # The webphone's outbound gateway auto-wires from gatewaySecretFile.
     # messaging = {
     #   enable = true;
     #   gatewaySecretFile = "${secretsDir}/webphone_gateway_secret";

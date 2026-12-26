@@ -79,17 +79,24 @@ in
     # The missed-call failover must be visible in the CDR: phone-API
     # History rows ride on Master.csv. Row SHAPE (2026-11-07, the
     # suite's own green-run evidence): 13 CSV fields, dst=2000 at [2],
-    # billsec=0 at [7] (never answered — that IS the missed call), and
-    # a known hangup cause at [9] (the failover clears the parked leg
-    # with NORMAL_CLEARING; ORIGINATOR_CANCEL covers the mid-ring
-    # family).
+    # never answered (that IS the missed call), and a known hangup
+    # cause at [9] (the failover clears the parked leg with
+    # NORMAL_CLEARING; ORIGINATOR_CANCEL covers the mid-ring family).
+    # mod_cdr_csv's default template: [5] answer_stamp, [7] duration,
+    # [8] billsec. "Never answered" is an empty answer_stamp and
+    # billsec 0. The suite asserted [7] until 2026-12-26 and read a
+    # duration of 1 on a loaded CI runner (run 51850570772: the parked
+    # leg lived from one second into the next; answer_stamp empty and
+    # billsec 0 in the same row). Duration is wall time and is not
+    # asserted.
     import csv
     import io
     last_line = rows[1].strip().split("\n")[-1]
     fields = next(csv.reader(io.StringIO(last_line)))
     assert len(fields) == 13, fields
     assert fields[2] == "2000", fields
-    assert fields[7] == "0", fields
+    assert fields[5] == "", fields
+    assert fields[8] == "0", fields
     assert fields[9] in (
         "NORMAL_CLEARING",
         "ORIGINATOR_CANCEL",

@@ -1,5 +1,5 @@
-# Web wiring: the nginx vhost (TLS modes, SIP WebSocket proxy, recordings
-# browsing) fronting the webphone service — the v2 Go binary from the
+# Web wiring: the nginx vhost (TLS modes, SIP WebSocket proxy, dashboard,
+# messaging bridge) fronting the webphone service — the v2 Go binary from the
 # webphone input's services.webphone module. TURN REST credentials are
 # derived PER RESPONSE by the app itself (/config.js) from the shared
 # secret injected via the runtime-rendered environment file — the old
@@ -15,10 +15,7 @@ let
   cfg = config.services.telephony;
   shared = import ./shared.nix { inherit config lib; };
   inherit (shared)
-    recordingsDir
-    recordingsHtpasswd
     oneshotHardening
-    operatorPort
     nginxScannerLog
     turnPlainPort
     webphoneOAuth2
@@ -33,23 +30,6 @@ let
   # The fail2ban nginx scanner jail (security.nix) tails the vhost's
   # access log, so web.nix pins it to a deterministic path when active.
   nginxScannerActive = cfg.fail2ban.enable && cfg.fail2ban.nginxScanner.enable && cfg.webphone.enable;
-
-  # The operator window: read-model API + dashboard (packaged separately;
-  # nginx locations below are gated on operator/phoneApi enablement).
-  operatorPkg = pkgs.callPackage ../../packages/telephony-operator { };
-
-  # The native-OAuth recordings browser (2026-10-28 owner directive: apps
-  # do OAuth natively — no oauth2-proxy, no nginx auth_request).
-  recordingsViewPkg = pkgs.callPackage ../../packages/telephony-recordings-view { };
-
-  # Native-OAuth recordings mode: the app owns the login, nginx is a
-  # dumb prefix-stripping proxy.
-  recordingsOidc = cfg.recording.serve.enable && cfg.recording.serve.authMode == "oidc";
-  recordingsOidcRedirectUrl =
-    if cfg.recording.serve.oidc.redirectUrl != null then
-      cfg.recording.serve.oidc.redirectUrl
-    else
-      "https://${cfg.domain}/recordings/oidc/callback";
 
   tlsDir = "/var/lib/telephony/tls";
 
@@ -136,14 +116,6 @@ let
   # The policy value (edge-agnostic): the route table carries this so
   # an external edge renders the identical CSP the nginx add_header
   # ships. ONE literal: the add_header line below interpolates it.
-  staticCspPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' wss:; img-src 'self'; media-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-
-  # The CSP the v2 app sends itself (server.go) allows img-src data:;
-  # for OUR static locations (recordings, operator) keep the strict
-  # static-site posture the vhost always shipped.
-  staticCsp = ''
-    add_header Content-Security-Policy "${staticCspPolicy}" always;
-  '';
 
   # The app-facing crm settings value, built in ONE place so the two
   # facts (url, private-CA trust) merge INSIDE the value: the settings
@@ -165,6 +137,14 @@ let
   # file renders once at boot — no timer, no rotation (the app derives
   # short-lived TURN credentials per /config.js response itself).
   webphoneEnvFile = "/var/lib/telephony/webphone-env";
+
+  # The ONE predicate of the native phone API: the settings block and
+  # the unit grants below hang on it, and pbx.nix renders the password
+  # file (telephony-esl-auth) for exactly the same predicate, so none
+  # of the three can exist without the others (a block without its
+  # password file fails the boot; a grant without the block would be
+  # dead surface).
+  webphonePhoneApi = cfg.webphone.enable && cfg.webphone.phoneApi.enable;
 
   # The env file carries content only when at least one file-sourced
   # secret exists — an empty EnvironmentFile is pointless (and would
@@ -216,17 +196,6 @@ in
       defaults.email = cfg.tls.acmeEmail;
     };
 
-    # nginx workers call initgroups(), so membership comes from the user,
-    # not the unit (systemd SupplementaryGroups is not enough). Only touch
-    # the nginx user when an authenticated location actually exists —
-    # defining a sub-attribute alone would create an empty user and fail
-    # NixOS's user assertions (the boot suite runs without the webphone).
-    users.users.nginx =
-      lib.mkIf ((cfg.recording.serve.enable || cfg.operator.enable) && cfg.web.edge == "nginx")
-        {
-          extraGroups = [ "telephony" ];
-        };
-
     systemd.services = {
       # nixpkgs' acme-order-renew-<cert> unit ships RestartSec=15min (chosen
       # against Let's Encrypt's 5-failed-validations-per-hour limit) but no
@@ -239,53 +208,6 @@ in
       "acme-order-renew-${cfg.domain}" = lib.mkIf (cfg.tls.mode == "acme") {
         unitConfig.StartLimitIntervalSec = 0;
         serviceConfig.Restart = "on-failure";
-      };
-
-      # The native-OAuth recordings viewer: owns its own Pocket ID login
-      # (the shared oidc_session helper), reads the recordings dir via
-      # the telephony group, secrets via LoadCredential (the stable
-      # /run/credentials/<unit>/ path). Discovery inside the app is
-      # lazy, so this unit never orders after the IdP.
-      telephony-recordings-view = lib.mkIf recordingsOidc {
-        description = "Native-OAuth recordings browser (listing + streaming, OIDC login)";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "network.target" ];
-        environment = {
-          PYTHONDONTWRITEBYTECODE = "1";
-          RECORDINGS_DIR = recordingsDir;
-          HTTP_PORT = toString cfg.recording.serve.oidc.port;
-          URL_PREFIX = "/recordings";
-          OIDC_ISSUER = cfg.recording.serve.oidc.issuer;
-          OIDC_CLIENT_ID = cfg.recording.serve.oidc.clientId;
-          OIDC_CLIENT_SECRET_FILE = "/run/credentials/telephony-recordings-view.service/oidc-client-secret";
-          OIDC_REDIRECT_URL = recordingsOidcRedirectUrl;
-          OIDC_REQUIRED_GROUP = cfg.recording.serve.oidc.requiredGroup;
-          SESSION_SECRET_FILE = "/run/credentials/telephony-recordings-view.service/session-secret";
-        };
-        serviceConfig = {
-          Type = "simple";
-          DynamicUser = true;
-          SupplementaryGroups = [ "telephony" ];
-          LoadCredential = [
-            "oidc-client-secret:${cfg.recording.serve.oidc.clientSecretFile}"
-            "session-secret:${cfg.recording.serve.oidc.sessionSecretFile}"
-          ];
-          NoNewPrivileges = true;
-          PrivateTmp = true;
-          ProtectSystem = "strict";
-          ProtectHome = true;
-          ProtectKernelTunables = true;
-          ProtectKernelModules = true;
-          ProtectControlGroups = true;
-          RestrictAddressFamilies = [
-            "AF_UNIX"
-            "AF_INET"
-          ];
-          IPAddressAllow = [ "localhost" ] ++ cfg.recording.serve.oidc.egressCidrs;
-          IPAddressDeny = [ "any" ];
-          Restart = "on-failure";
-          ExecStart = "${recordingsViewPkg}/bin/telephony-recordings-view";
-        };
       };
 
       # restic carries the webphone snapshot dir (state.paths): pull a
@@ -411,9 +333,28 @@ in
         };
       }
       // lib.optionalAttrs cfg.webphone.phoneApi.enable {
-        # The app proxies the island's /phone-api/* calls here itself,
-        # injecting Basic auth from the signed-in extension's session.
-        phone_api_url = "http://127.0.0.1:${toString operatorPort}";
+        # The native phone API: the app reads FreeSWITCH DIRECTLY (the
+        # event socket, the voicemail database, the CDR CSV) through the
+        # stack's read-only mirror of its state, the same ro bind +
+        # telephony-fs group path the lens reads. The block is
+        # all-or-nothing in the binary: with any key set the boot demands
+        # esl_password_file, domain, voicemail_db and cdr_file. domain is
+        # the directory domain every mailbox and history lookup keys on
+        # (the value sip_domain above carries). fs_root is the tree THIS
+        # process reads FreeSWITCH's files from: the voicemail DB stores
+        # recording paths under FreeSWITCH's own /var/lib/freeswitch
+        # prefix, which the app swaps for fs_root. phone_api_url (the
+        # proxy hop to the retired Python operator API) fails the
+        # binary's boot. Keep this ONE attrs value: a second top-level
+        # phone_api.* block in the chain below would REPLACE it, not
+        # merge.
+        phone_api = {
+          esl_password_file = shared.eslPasswordFile;
+          inherit (cfg) domain;
+          voicemail_db = "/var/lib/telephony/freeswitch-ro/db/voicemail_default.db";
+          cdr_file = "/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv";
+          fs_root = "/var/lib/telephony/freeswitch-ro";
+        };
       }
       // lib.optionalAttrs cfg.webphone.dashboard.enable {
         # The go-health dashboard mount: the app owns the page and its SSE
@@ -629,26 +570,6 @@ in
             sse = true;
           };
         }
-        // lib.optionalAttrs (cfg.recording.serve.enable && cfg.recording.serve.authMode == "oidc") {
-          "/recordings/" = {
-            upstream = "http://127.0.0.1:${toString cfg.recording.serve.oidc.port}/";
-            stripPrefix = true;
-            contentSecurityPolicy = staticCspPolicy;
-          };
-        }
-        // lib.optionalAttrs (cfg.operator.enable && cfg.operator.authMode == "oidc") {
-          "= /operator".redirectTo = "/operator/";
-          "/operator/" = {
-            upstream = "http://127.0.0.1:${toString operatorPort}/";
-            stripPrefix = true;
-            contentSecurityPolicy = staticCspPolicy;
-          };
-          "/operator-api/" = {
-            upstream = "http://127.0.0.1:${toString operatorPort}/api/";
-            readTimeout = "30s";
-            contentSecurityPolicy = staticCspPolicy;
-          };
-        }
         // lib.optionalAttrs cfg.messaging.enable {
           "= /telnyx/webhooks" = {
             upstream = "http://127.0.0.1:${messagingPort}";
@@ -681,8 +602,8 @@ in
         sslCertificate = lib.mkIf (cfg.tls.mode != "acme") tlsCert;
         sslCertificateKey = lib.mkIf (cfg.tls.mode != "acme") tlsKey;
         enableACME = cfg.tls.mode == "acme";
-        # The v2 app (pages, assets, session API, SSE, its server-side
-        # /phone-api proxy) rides this catch-all; the app sends its own
+        # The v2 app (pages, assets, session API, SSE, its native
+        # /phone-api routes) rides this catch-all; the app sends its own
         # CSP on every response, so the vhost adds none.
         locations."/" = {
           recommendedProxySettings = true;
@@ -718,59 +639,6 @@ in
           '';
         };
         extraConfig = lib.optionalString nginxScannerActive "access_log ${nginxScannerLog};";
-        # Recorded-call browsing. basic: nginx alias + htpasswd. oidc:
-        # the telephony-recordings-view app owns the login; nginx is a
-        # dumb prefix-stripping proxy (trailing slash on proxy_pass).
-        locations."/recordings/" = lib.mkIf cfg.recording.serve.enable {
-          alias = lib.mkIf (cfg.recording.serve.authMode != "oidc") "${recordingsDir}/";
-          proxyPass = lib.mkIf (
-            cfg.recording.serve.authMode == "oidc"
-          ) "http://127.0.0.1:${toString cfg.recording.serve.oidc.port}/";
-          recommendedProxySettings = lib.mkIf (cfg.recording.serve.authMode == "oidc") true;
-          extraConfig = ''
-            ${lib.optionalString (cfg.recording.serve.authMode != "oidc") "autoindex on;"}
-            ${lib.optionalString (cfg.recording.serve.authMode == "basic") ''
-              auth_basic "PBX operator";
-              auth_basic_user_file ${recordingsHtpasswd};
-            ''}
-            ${staticCsp}
-          '';
-        };
-        # Operator window: static dashboard + read-model JSON API. In
-        # basic mode both sit behind the same basic-auth realm as
-        # /recordings/ (one operator credential); the API itself binds
-        # loopback only and never mutates PBX state (a window, not an
-        # editor).
-        locations."= /operator" = lib.mkIf cfg.operator.enable {
-          return = "301 /operator/";
-        };
-        locations."/operator/" = lib.mkIf cfg.operator.enable {
-          # oidc mode: the app serves the webroot itself; nginx is a dumb
-          # prefix-stripping proxy (trailing slash), no alias, no auth.
-          alias = lib.mkIf (
-            cfg.operator.authMode != "oidc"
-          ) "${operatorPkg}/share/telephony-operator/webroot/";
-          proxyPass = lib.mkIf (cfg.operator.authMode == "oidc") "http://127.0.0.1:${toString operatorPort}/";
-          recommendedProxySettings = lib.mkIf (cfg.operator.authMode == "oidc") true;
-          extraConfig = ''
-            ${lib.optionalString (cfg.operator.authMode == "basic") ''
-              auth_basic "PBX operator";
-              auth_basic_user_file ${recordingsHtpasswd};
-            ''}
-            ${staticCsp}
-          '';
-        };
-        locations."/operator-api/" = lib.mkIf cfg.operator.enable {
-          proxyPass = "http://127.0.0.1:${toString operatorPort}/api/";
-          extraConfig = ''
-            ${lib.optionalString (cfg.operator.authMode == "basic") ''
-              auth_basic "PBX operator";
-              auth_basic_user_file ${recordingsHtpasswd};
-            ''}
-            proxy_read_timeout 30s;
-            ${staticCsp}
-          '';
-        };
         # Exact match: this is also a prefix trap — `location /sip` would
         # capture /sip.min.js (the SIP.js bundle) and proxy it to sofia,
         # which answers 400 to the plain GET and leaves the webphone dead.
@@ -832,6 +700,29 @@ in
         Type = "oneshot";
         ReadWritePaths = [ "/var/lib/telephony" ];
         ExecStart = renderWebphoneEnv;
+      };
+    };
+
+    # The webphone unit's user, hardening and the config rendering come
+    # from the webphone input's services.webphone module; the stack only
+    # adds the read-only view of FreeSWITCH's state the native phone API
+    # reads: the ACL group and the bind that escapes /var/lib/private
+    # (0700 root), the same two grants the lens gets. Ordered after the
+    # ACL oneshot (itself ordered after
+    # FreeSWITCH: the bind source exists and carries its group ACLs
+    # before the app reads it) and after the event-socket password
+    # render, which the unit wants: a failed render must not cancel this
+    # start, because the app's own fail-closed check on the password
+    # file and its restart loop pick up a render that was merely late.
+    systemd.services.webphone = lib.mkIf webphonePhoneApi {
+      after = [
+        "telephony-esl-auth.service"
+        "telephony-fs-state-acl.service"
+      ];
+      wants = [ "telephony-fs-state-acl.service" ];
+      serviceConfig = {
+        SupplementaryGroups = [ "telephony-fs" ];
+        BindReadOnlyPaths = [ "/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro" ];
       };
     };
   };

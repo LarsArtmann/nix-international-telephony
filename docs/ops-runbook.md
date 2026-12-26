@@ -6,20 +6,21 @@ and defaults. All commands assume a root shell on the PBX host.
 
 ## Service inventory
 
-| Unit                                  | What it does                                                                                                                                                                                             |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `freeswitch.service`                  | The PBX (sofia SIP profiles, dialplan, voicemail, recordings)                                                                                                                                            |
-| `webphone.service`                    | The webphone app (v2 Go binary: UI shell, sessions, messages/fax/voicemail tabs) on loopback :8080                                                                                                       |
-| `nginx.service`                       | TLS vhost reverse-proxying the webphone + `/recordings/`, `wss` proxy at `/sip`                                                                                                                          |
-| `coturn.service`                      | STUN/TURN relay for WebRTC media                                                                                                                                                                         |
-| `telephony-tls.service`               | `tls.mode = "self-signed"` only: renders the throwaway cert at boot                                                                                                                                      |
-| `telephony-fs-cert.service` + `.path` | `tls.mode = "acme"` only: provisions the cert to FreeSWITCH, re-runs on renewal                                                                                                                          |
-| `telephony-webphone-env.service`      | Only when a file-sourced secret exists (`turn.authSecretFile`, `webphone.crm.tokenFile`, `webphone.push.ntfy.tokenFile`, `webphone.asr.tokenFile`): renders the umask-077 webphone env file once at boot |
-| `telephony-recordings-dir.service`    | Creates the shared recordings dir (`root:telephony 2770`) before FreeSWITCH                                                                                                                              |
-| `telephony-recordings-auth.service`   | Renders the `/recordings/` basic-auth htpasswd from the password file                                                                                                                                    |
-| `telephony-recording-retention.timer` | Daily prune of recordings past `recording.retentionDays`                                                                                                                                                 |
-| `sshd.service`                        | Hardened keys-only SSH (nix-ssh-config input); demo VM: `ssh -p 2222 root@localhost`                                                                                                                     |
-| `telnyx-webhooks.service`             | Only when `messaging.enable`: the Telnyx messaging bridge on loopback :8069 — webhook receiver, webphone message bridge, outbound SMS/MMS gateway (see the Messaging bridge section)                     |
+| Unit                                  | What it does                                                                                                                                                                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `freeswitch.service`                  | The PBX (sofia SIP profiles, dialplan, voicemail, recordings)                                                                                                                                                                                      |
+| `webphone.service`                    | The webphone app (v2 Go binary: UI shell, sessions, messages/fax/voicemail tabs) on loopback :8080                                                                                                                                                 |
+| `nginx.service`                       | TLS vhost reverse-proxying the webphone, `wss` proxy at `/sip`                                                                                                                                                                                     |
+| `coturn.service`                      | STUN/TURN relay for WebRTC media                                                                                                                                                                                                                   |
+| `telephony-tls.service`               | `tls.mode = "self-signed"` only: renders the throwaway cert at boot                                                                                                                                                                                |
+| `telephony-fs-cert.service` + `.path` | `tls.mode = "acme"` only: provisions the cert to FreeSWITCH, re-runs on renewal                                                                                                                                                                    |
+| `telephony-webphone-env.service`      | Only when a file-sourced secret exists (`turn.authSecretFile`, `webphone.crm.tokenFile`, `webphone.push.ntfy.tokenFile`, `webphone.asr.tokenFile`): renders the umask-077 webphone env file once at boot                                           |
+| `telephony-recordings-dir.service`    | Creates the shared recordings dir (`root:telephony 2770`) before FreeSWITCH                                                                                                                                                                        |
+| `telephony-esl-auth.service`          | When the webphone's phone API or the lens health cards read the event socket: renders the one shared password file `/var/lib/telephony/esl-password` (`root:webphone` 0640, or `root:root` when only the lens reads it) before the webphone starts |
+| `telephony-recording-retention.timer` | Daily prune of recordings past `recording.retentionDays`                                                                                                                                                                                           |
+| `sshd.service`                        | Hardened keys-only SSH (nix-ssh-config input); demo VM: `ssh -p 2222 root@localhost`                                                                                                                                                               |
+| `telnyx-webhooks.service`             | Only when `messaging.enable`: the Telnyx messaging bridge on loopback :8069 — webhook receiver, webphone message bridge, outbound SMS/MMS gateway (see the Messaging bridge section)                                                               |
+| `pbx-lens.service`                    | Only when `pbx-lens.enable`: the call-history index, PBX health cards, dialplan simulator and recordings browser on loopback `127.0.0.1:8300` (see the pbx-lens section)                                                                           |
 
 Everything is declarative: the recovery action for any broken oneshot is
 usually "fix the option, `nixos-rebuild switch`", not manual surgery.
@@ -31,17 +32,17 @@ The host shell ships an operator baseline
 below work without ad-hoc installs. `curl`, `strace` and `ss` come with
 the base system; `fs_cli` ships with the freeswitch package.
 
-| Need                           | Tool on the host                                  |
-| ------------------------------ | ------------------------------------------------- |
-| System monitor                 | `btop` / `htop`                                   |
-| DNS (CAA ladder, propagation)  | `dig`                                             |
-| On-wire SIP/RTP capture        | `tcpdump` (e.g. `tcpdump -ni ens3 udp port 5060`) |
-| JSON (operator API, SMS JSONL) | `jq`                                              |
-| Port/fd owner                  | `lsof` (plus `ss -ltnp`)                          |
-| SQLite (sofia/voicemail DBs)   | `sqlite3`                                         |
-| Cert/TLS inspection            | `openssl` (`x509`, `s_client`)                    |
-| Scratch editing, long sessions | `vim`, `tmux`                                     |
-| FreeSWITCH control             | `fs_cli` (cheat-sheet below)                      |
+| Need                             | Tool on the host                                  |
+| -------------------------------- | ------------------------------------------------- |
+| System monitor                   | `btop` / `htop`                                   |
+| DNS (CAA ladder, propagation)    | `dig`                                             |
+| On-wire SIP/RTP capture          | `tcpdump` (e.g. `tcpdump -ni ens3 udp port 5060`) |
+| JSON (lens JSON APIs, SMS JSONL) | `jq`                                              |
+| Port/fd owner                    | `lsof` (plus `ss -ltnp`)                          |
+| SQLite (sofia/voicemail DBs)     | `sqlite3`                                         |
+| Cert/TLS inspection              | `openssl` (`x509`, `s_client`)                    |
+| Scratch editing, long sessions   | `vim`, `tmux`                                     |
+| FreeSWITCH control               | `fs_cli` (cheat-sheet below)                      |
 
 For anything else, the flake nix CLI is enabled and the `nixpkgs`
 registry entry is pinned to the exact source the running system was
@@ -178,7 +179,7 @@ any hoster/VPS firewall):
 | ----------- | ----------------- | ----------------------------------------------------------------------------------- |
 | 22          | sshd              | operator SSH (hardened keys-only; not a telephony port — opened by the sshd module) |
 | 80          | nginx             | ACME HTTP-01 challenge + redirect to https (module, acme mode only)                 |
-| 443         | nginx             | webphone, `config.js`, `/recordings/`, `wss://<domain>/sip` proxy (module)          |
+| 443         | nginx             | webphone, `config.js`, its `/phone-api`, `wss://<domain>/sip` proxy (module)        |
 | 5060        | sofia             | internal SIP UDP/TCP (softphones) (module)                                          |
 | 5061        | sofia             | internal SIP TLS (module)                                                           |
 | 5080        | sofia             | external profile: ITSP trunk (module; restrict with `allowedCidrs`!)                |
@@ -813,19 +814,19 @@ Common failure modes:
 
 ## Recordings
 
-- Files: `/var/lib/telephony/recordings/*.wav`, written by FreeSWITCH,
-  served by nginx at `https://<domain>/recordings/` behind basic auth
-  (user `recording.serve.basicAuthUser`, password from
-  `recording.serve.basicAuthPasswordFile`).
-- Rotate the password: change the file's contents (or path), rebuild —
-  `telephony-recordings-auth.service` re-renders the htpasswd before
-  nginx starts.
+- Files: `/var/lib/telephony/recordings/*.wav`, written by FreeSWITCH;
+  browsable and playable in the pbx-lens recordings browser
+  (`/recordings` on the lens, behind its own login) when `pbx-lens.enable`
+  is on. The stack's nginx vhost serves no recording:
+  the basic-auth listing and its htpasswd unit left with the Python
+  recordings view on 2026-12-19 (a deployment repo that still routes
+  `/recordings/` to the stack vhost gets nginx's 404).
 - Retention: `telephony-recording-retention.timer` runs daily (Persistent)
   and deletes files older than `recording.retentionDays`; run it on
   demand with `systemctl start telephony-recording-retention.service`.
 - The directory is setgid (`root:telephony`, mode 2770): files stay
-  group-readable by nginx through the `telephony` group — never chmod it
-  wider.
+  group-readable for the pbx-lens (and the webphone, for message audio)
+  through the `telephony` group — never chmod it wider.
 
 ### Voicemail messages and greetings (2026-11-08)
 
@@ -892,30 +893,50 @@ contract).
   dialplan (no curl arms anywhere — eval-checked in tests/eval.nix) and
   no unit.
 
-## Operator window and phone API
+## Operator surfaces (the pbx-lens) and phone API
 
-- Operator window: `https://<domain>/operator/` (basic auth, shared with
-  `/recordings/`). Health cards poll `/operator-api/health` (sofia
-  profiles, tracked units, cert expiry); `/operator-api/cdr` renders
-  Master.csv; `/operator-api/simulate?dest=<n>` dry-runs the dialplan
-  without placing a call.
-- Phone API: `https://<domain>/phone-api/voicemail/<ext>/summary`
-  (basic auth with the EXTENSION's SIP credentials — the API shares
-  auth with SIP, not the operator realm). Audio streams carry expiring
-  HMAC tokens minted into `audio_url`; DELETE routes to mod_voicemail's
-  `vm_delete` (the API itself never writes FS state).
-- The API reads FreeSWITCH's tree through a read-only bind at
-  `/var/lib/telephony/freeswitch-ro` (unit `telephony-operator`); group
-  read access is granted by POSIX ACLs from
-  `telephony-fs-state-acl.service`. If voicemail/audio 404s appear,
-  check that unit first (`systemctl status telephony-fs-state-acl`).
-- Extension-password rotation vs the auth cache: the phone API caches a
-  successful extension login for `AUTH_CACHE_TTL` (300s, enforced in
-  packages/telephony-operator/api.py). After rotating an extension's
-  SIP password the OLD password keeps answering the phone API for up to
-  five minutes — wait out the window, or
-  `systemctl restart telephony-operator` to drop the cache immediately
-  (the API is stateless; the restart is safe).
+- The operator surfaces are the pbx-lens's (`services.telephony.pbx-lens.*`,
+  loopback by default; the deployment repo puts its vhost in front): the
+  call-history index, the PBX health cards (`pbx-lens.health.enable`: the
+  report behind `/api/pbx-health` lists each sofia profile's state, the
+  tracked systemd units and the TLS certificate's expiry), the dialplan
+  simulator (`pbx-lens.simulate.enable`, default on;
+  `/simulate?dest=<n>` dry-runs the generated dialplan without placing
+  a call — the same engine runs on the host as
+  `pbx-lens simulate -dest <n> <dialplan-dir>`) and the recordings
+  browser (`/recordings`). The Python operator window at `/operator/`
+  and its `/operator-api/` left on 2026-12-19: on a vhost that still
+  carries those routes they answer nginx's 404 until the deployment
+  repo drops them.
+- Event-socket access is ONE file: `telephony-esl-auth.service` renders
+  `/var/lib/telephony/esl-password` before the webphone starts, the
+  webphone reads it, and the lens receives it as a credential. The unit
+  fails closed on a missing or empty source (it never renders an empty
+  password) and names the source in the journal; the webphone and the
+  lens WANT it, so a failed render does not cancel their start: each
+  fails its own check and its restart loop pulls the render again once
+  the secret exists. A provisioner that writes the secret during boot
+  orders itself before `telephony-esl-auth.service` (the stand-in in
+  `tests/prod-boot.nix` is the shape). An empty health report or a
+  phone API failing on FreeSWITCH state: check
+  `systemctl status telephony-esl-auth` first, then the `pbx-lens` /
+  `webphone` journal.
+- Phone API: `https://<domain>/phone-api/voicemail/<ext>/summary` — the
+  webphone's own routes, opened by the signed-in browser session (the
+  webphone login; the mutating routes also want the session's CSRF
+  token). No SIP-credential basic auth and no stream tokens any more:
+  another extension's mailbox answers 401, an unknown message 404;
+  DELETE routes to mod_voicemail's `vm_delete` (the API checks the
+  message belongs to the session's mailbox first).
+- The phone API reads FreeSWITCH's tree through a read-only bind at
+  `/var/lib/telephony/freeswitch-ro`; group read access is granted by
+  POSIX ACLs from `telephony-fs-state-acl.service`. If voicemail/audio
+  404s appear, check that unit first (`systemctl status
+  telephony-fs-state-acl`).
+- Extension-password rotation does not revoke a signed-in browser
+  session (the retired operator API's five-minute SIP-credential auth
+  cache is gone with it); ending sessions is the webphone's own
+  concern.
 
 ## Messaging bridge (telnyx-webhooks)
 
@@ -935,10 +956,11 @@ contracts pinned by `tests/test_telnyx_bridge.py`):
 
 - **Receiver**: `POST /telnyx/webhooks` (nginx-exposed on the stack vhost)
   logs every Telnyx messaging event to
-  `/var/lib/telnyx-webhooks/inbound.jsonl` — the file the operator SMS
-  tab reads (`operator.smsMessageStore` defaults to it when messaging is
-  enabled; the operator reaches it through a read-only bind +
-  `telephony-sms-store-acl.service` group grant). logrotate keeps the
+  `/var/lib/telnyx-webhooks/inbound.jsonl` — the file the pbx-lens
+  reads for its messaging lane (and the text agent when it is on;
+  both reach it through a read-only bind +
+  `telephony-sms-store-acl.service` group grant, rendered when either
+  is enabled). logrotate keeps the
   JSONL bounded (daily, 14 rotations, 50 MB maxsize, copytruncate).
 - **Inbound bridge**: `message.received` forwards to the webphone
   (`messaging.ownerExtension`, default 1000); MMS media is fetched,
@@ -949,7 +971,7 @@ contracts pinned by `tests/test_telnyx_bridge.py`):
   **503 retry semantics** (2026-11-08): the 503 the bridge answers on a
   forward failure is a deliberate REQUEST-TO-RETRY — Telnyx redelivers
   the webhook with backoff for up to ~24h, so a transient webphone
-  outage self-heals (the operator window: restart webphone, the queued
+  outage self-heals (operator action: restart webphone; the queued
   verdicts land without operator action). The flip side: a PERSISTENT
   failure (a wrong ownerExtension, a deleted thread) retries the whole
   window — fix the cause, not just the symptom, or the JSONL fills with
@@ -1297,6 +1319,18 @@ staging) ride the host backup tool and the index itself does not.
   (Go duration). The Telnyx API key file feeds both the poller and the
   recording proxy; a missing key fails the affected lane with setup
   guidance, not silently.
+- **Operator surfaces (2026-12-19)** — the lens also serves what the
+  stack's two retired Python apps served: the PBX health cards
+  (`health.enable`: sofia profiles read over the event socket with the
+  stack's one rendered password file, the watched systemd units —
+  `health.extraUnits` extends the stack's own fold — and the TLS
+  certificate's expiry, `health.tlsCertificate` defaulting to the
+  stack's), the dialplan simulator (`simulate.enable`, default on:
+  `/simulate` and the `pbx-lens simulate` verb read the GENERATED
+  dialplan from the store, so a rebuild is what updates them) and the
+  recordings browser (`/recordings`: the shared tree through the
+  `telephony` group). A red card on a healthy host, or a report that
+  stays empty: `journalctl -u pbx-lens -n 40 --no-pager -o cat`.
 - **Retention** — the ingest-side window (`retention.*`, e.g. "720h"
   with a `retention:age-cutoff` label) is OPT-IN: null (the default,
   owner decision 2026-10-12) keeps everything. When enabled, the
@@ -1388,9 +1422,8 @@ its edge from the emitted route table
 (`services.telephony.web.routes`, location-keyed with typed routing
 semantics: sse, websockets, tlsSkipVerify, loopbackOnly, stripPrefix,
 redirectTo, readTimeout/sendTimeout, contentSecurityPolicy). External
-mode ASSERTS the fail-closed shape: recordings/operator authMode
-"oidc" (basic's htpasswd/alias chains are nginx-native),
-fail2ban.nginxScanner off, and — with tls.mode "acme" — the host
+mode ASSERTS the fail-closed shape: fail2ban.nginxScanner off,
+and — with tls.mode "acme" — the host
 provisioning `security.acme.certs.<domain>` itself (the module's
 fs-cert + renewal wiring keeps reading /var/lib/acme/<domain>). The
 external-edge scanner twin is `fail2ban.caddyScanner` (JSON failregex
@@ -1507,8 +1540,10 @@ an auth seam runs this clause in addition to the browser suite:
    auto-dismiss. Grep the upstream `.templ` sources for every
    selector BEFORE running the browser suite (the contacts revert
    6989b99 survived the E2E only because selectors were pre-checked).
-4. **`/phone-api` gate** — the session-injected Basic auth shape (401
-   without a session) is asserted in `tests/webphone.nix`; credential
+4. **`/phone-api` gate** — the listener gate (401 without a session
+   while the API is off) is asserted in `tests/webphone.nix`; the native
+   API's own behaviour (session + CSRF, another extension 401, range
+   seek, delete) in `tests/webphone-phone-api.nix`; credential
    brokering may move WHERE the SIP password comes from — if upstream
    stops serving `authpassword` via the legacy path, the vhost/domain
    derivation of `services.telephony.webphone.passkey.*` and the

@@ -1,6 +1,6 @@
 # Integration NixOS VM test for the multi-node scenarios:
-#   * recorded calls land in the shared recordings dir, which nginx serves
-#     behind basic auth, and the retention timer prunes aged files (machine)
+#   * recorded calls land in the shared recordings dir, and the retention
+#     timer prunes aged files (machine)
 #   * a configured ITSP gateway shows a live REG state, international
 #     dialling without toll_allow is denied (603), inbound ACL rejects
 #     non-listed sources (403), DIDs route and unknown DIDs 404, and the
@@ -15,18 +15,9 @@
 let
   common = import ./common.nix { inherit telephonyModule webphonePackage; };
 
-  # machine only: serve recordings over HTTPS behind basic auth, plus a
-  # retention window. The password file is an /etc symlink into the store —
-  # throwaway credentials, fine for the test VM.
-  recordingServeConfig = {
-    environment.etc."telephony-recordings-password".text = "test-recordings-pw";
-    services.telephony = {
-      recording.serve = {
-        enable = true;
-        basicAuthPasswordFile = "/etc/telephony-recordings-password";
-      };
-      recording.retentionDays = 7;
-    };
+  # machine only: a retention window, so the prune timer has a job.
+  recordingConfig = {
+    services.telephony.recording.retentionDays = 7;
   };
 
   # machine2 only: a fictitious ITSP gateway (TEST-NET-3 proxy that never
@@ -83,7 +74,7 @@ in
   nodes.machine =
     { ... }:
     {
-      imports = common.baseNode ++ [ recordingServeConfig ];
+      imports = common.baseNode ++ [ recordingConfig ];
     };
 
   nodes.machine2 =
@@ -115,7 +106,8 @@ in
     machine.wait_until_succeeds(f"{fs_cli} 'sofia status' | grep internal")
 
     # --- Recording: dialled extension calls leave a growing WAV on disk ---
-    # The directory is shared (root:telephony 2770) so nginx can serve it.
+    # The directory is shared (root:telephony 2770) so the lens and the
+    # agents can read it.
     machine.succeed("rm -f /var/lib/telephony/recordings/*.wav")
     machine.succeed(
         "test \"$(stat -c %a /var/lib/telephony/recordings)\" = 2770"
@@ -127,23 +119,6 @@ in
         timeout=datetime.timedelta(seconds=60),
     )
     machine.succeed(f"{fs_cli} 'hupall'")
-
-    # --- Recordings serving: basic auth gates the listing, the WAV is
-    # browsable with credentials (htpasswd rendered from the password file) ---
-    machine.wait_until_succeeds("test -s /var/lib/telephony/recordings.htpasswd")
-    no_auth = machine.succeed(
-        "curl -k -s -o /dev/null -w '%{http_code}' https://localhost/recordings/"
-    ).strip()
-    assert no_auth == "401", no_auth
-    bad_auth = machine.succeed(
-        "curl -k -s -o /dev/null -w '%{http_code}'"
-        " -u admin:wrong https://localhost/recordings/"
-    ).strip()
-    assert bad_auth == "401", bad_auth
-    listing = machine.succeed(
-        "curl -k -f -u admin:test-recordings-pw https://localhost/recordings/"
-    )
-    assert "_1001.wav" in listing, listing
 
     # --- Retention: files past the window are pruned, fresh ones survive ---
     machine.succeed("touch -d '30 days ago' /var/lib/telephony/recordings/aged.wav")
@@ -374,9 +349,9 @@ in
     machine3.succeed("test ! -e /var/lib/telephony/recordings")
     machine3.succeed(f"{fs_cli} 'hupall'")
 
-    # Serving is opt-in on top of recording: with recording.serve off the
-    # /recordings/ location must not exist at all (no accidental HTTP
-    # exposure of call audio).
+    # No vhost route serves the recordings tree (the pbx-lens recordings
+    # browser is the only way in since 2026-12-19): /recordings/ must
+    # answer 404 (no accidental HTTP exposure of call audio).
     serve_status = machine3.execute(
         "curl -k -s -o /dev/null -w '%{http_code}' https://localhost/recordings/"
     )[1].strip()

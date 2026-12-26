@@ -141,7 +141,7 @@ in
         # Writes only its two subtrees of the shared recordings dir
         # (turn WAVs and transcripts), never the call recordings next to
         # them; the group is the recordings story shared with FreeSWITCH
-        # (writer) and nginx (serves them when recording.serve is on).
+        # (writer) and the pbx-lens (serves them in its recordings browser).
         # tmpfiles below creates both directories before the unit starts.
         SupplementaryGroups = [ "telephony" ];
         ReadWritePaths = [

@@ -34,6 +34,23 @@ import BOTH themselves; every VM suite imports the wrapper via
 `tests/browser-e2e.py` assert) is documented in that repo's AGENTS.md;
 changing markup or bundle flags requires re-running those suites here.
 
+The operator surfaces are Go code in the two apps above since 2026-12-19:
+the pbx-lens serves the PBX health cards (`pbx-lens.health.enable`), the
+dialplan simulator (`pbx-lens.simulate.enable`, default on) and the
+recordings browser, and the webphone answers `/phone-api` itself
+(`webphone.phoneApi.enable`: voicemail, history, reading FreeSWITCH's
+state through the stack's read-only mirror). The two Python apps that
+served them — `telephony-operator` (window, API, dialplan simulator) and
+`telephony-recordings-view`, with `modules/telephony/oidc_session.py`,
+the nginx basic-auth htpasswd and the `/operator/` and `/recordings/`
+vhost routes — are deleted; `packages/` holds no Python app. Both Go
+apps authenticate to the event socket with ONE rendered file
+(`/var/lib/telephony/esl-password`, oneshot `telephony-esl-auth`: the
+webphone process reads it, the lens receives it as a credential).
+`tests/webphone-phone-api.nix` proves the phone API, `tests/lens.nix` the
+three lens surfaces, and the hermetic `dialplan-sim` check rides the
+lens input's `simulate` verb.
+
 The call-history index (pbx-lens, extracted 2026-10-11) rides the same
 pattern: a flake input's Go binary plus THIS repo's module
 (`modules/telephony/lens.nix`, `services.telephony.pbx-lens.*` — service,
@@ -82,7 +99,7 @@ hardening guide: `docs/security.md`.
 
 ```console
 nix flake check            # eval + build + lint + NixOS VM test (the CI gate)
-nix fmt                    # treefmt: nixfmt (nix) + prettier (operator webroot)
+nix fmt                    # treefmt: nixfmt (nix) + statix + deadnix
 nix build .#webphone       # webphone v2 Go binary (from the webphone input)
 nix build .#freeswitch-sounds
 nix run .#vm               # ephemeral demo VM (root autologin)
@@ -92,7 +109,7 @@ gh run view <id> --json headSha,status,conclusion,event,jobs && gh run list -b m
 python3 scripts/markers_check.py          # per-item marker gate over archived snapshots + git-history verdict-count monotonicity arm + the stub-provenance arm (every Stub*/_Fake* test peer and tests/*_stub.py needs a `Capture:` docstring line, 2026-12-03) (--self-test covers all); ALSO wired as checks.markers-check
 python3 scripts/lock_guard.py             # tracked-input lock-move attribution gate (flake.lock webphone + pbx-lens revs must appear in CHANGELOG.md; --self-test seven arms, incl. per-input independence); ALSO wired as checks.lock-guard — a webphone/pbx-lens relock without a CHANGELOG rev mention fails CI
 python3 scripts/live_reports.py docs/status  # live-report cadence tripwire: more than 15 unarchived reports fails (deterministic; `--max-age-days N --today YYYY-MM-DD` adds the age arm for a manual run); ALSO wired as checks.docs-cadence — the one docs-health gate no native check covered before 2026-12-11
-python3 -m unittest discover -s tests -t .  # the whole suite: 685 stdlib tests (scripts/doc_counts.py re-derives the number, checks.doc-counts fails on drift). Discovery is the SAME walk doc_counts.py counts, so the documented command can never run fewer suites than the gate counts — the explicit module list it replaced skipped 5 modules. Covers the messaging bridge (SMS/MMS + WhatsApp), the Telnyx reconciler, the operator API + SMS store + OIDC session + recordings view, the Gemini voice agent and its socket/HTTP E2E, the marker/rendering/doc gates, the ringhook shim (incl. the wire-contract lock) and the captured-ESL fixtures
+python3 -m unittest discover -s tests -t .  # the whole suite: 589 stdlib tests (scripts/doc_counts.py re-derives the number, checks.doc-counts fails on drift). Discovery is the SAME walk doc_counts.py counts, so the documented command can never run fewer suites than the gate counts — the explicit module list it replaced skipped 5 modules. Covers the messaging bridge (SMS/MMS + WhatsApp), the Telnyx reconciler, the Gemini voice agent and its socket/HTTP E2E, the marker/rendering/doc gates, the ringhook shim (incl. the wire-contract lock) and the captured-ESL fixtures
 PW=$(cat <trunk-password-file>) TELNYX_TRUNK_USER=<user> python3 tests/vantage_probe.py --did <e164-did>  # trunk vantage probe from this IP (exit 0 SUCCESS / 2 BLOCKED_403 / 3 UNEXPECTED / 4 AUTH_LOOP; run from several machines to map the source-tuple discrimination — SUPERSEDED 2026-11-18: the 403 class is the (IP, source-port) tuple, NOT IP screening; pbx-artmann docs/evidence/2026-11-18-trunk-source-port; the fix is services.telephony.trunkProfilePort, machine-proven by tests/noreg-gateway-split.nix)
 TELNYX_API_KEY=$(cat <key>) TELNYX_WEBHOOK_TOKEN=$(cat <token>) python3 tests/whatsapp_probe.py --from <wa-did> --to <mobile> --bridge https://<host>  # WhatsApp round-trip smoke probe (exit 0 ROUND_TRIP / 2 SEND_FAILED / 3 NO_ECHO / 4 UNREACHABLE; replies on the phone close the loop)
 ```
@@ -291,11 +308,19 @@ touching that area. The sharpest traps, inline:
   2026-10-07 stash ritual held only because the commit was delayed).
 - Read-only probe discipline: CI logs are for TRIAGE, local
   reproduction is for VERDICTS — prefer reproducing the failing
-  artifact locally whenever it is reproducible.
+  artifact locally whenever it is reproducible. A red VM run's log is
+  saved (`nix log <drv>`) BEFORE any rerun: a 2026-11-29 red under load
+  had no failing assertion, and only the green reruns were kept, so its
+  cause was lost.
 - Archive snapshots through `scripts/archive_snapshot.py` (annotate →
   content gate → row gate → `git mv` → post-move gates, in one
   command), never by hand-ordering the gates: the 2026-12-02 revert
   and the 2026-12-11 hand run both re-derived the order from memory.
+  `git add` the annotated file BEFORE the script: its `git mv` stages
+  the index blob, so an unstaged annotation stays out of the commit
+  (2026-12-18; the status line `RM` is the tell). A `| Plan task |`
+  header is not a header to the marker gate (its first-cell list is
+  fixed: `#`, `ID`, `Task`, ...); name the first cell `Task`.
 - A NEW gate must be proven RED once — a crafted corpus or an
   `--expect-fail` fixture, recorded in the check comment. A gate whose
   failing polarity was never exercised is a build that never reached
@@ -348,6 +373,14 @@ touching that area. The sharpest traps, inline:
   red on a cold CI store is a STORE-STATE delta, not a code delta —
   reach for `--no-eval-cache` and the pre-force pattern before
   touching the check (the 2026-11-07 lens-eval race).
+- The common `.git/hooks` shims (`pre-commit`, `commit-msg`) are `prek`
+  shims that pin their runner's store path. A linked worktree on a
+  branch that predates `prek` has none on `PATH`, and once a store GC
+  removes the pinned path every hand commit fails with `exec: prek: not
+  found` (2026-12-25). Commit with a store runner on `PATH`
+  (`PATH=/nix/store/<hash>-prek-0.6.N/bin:$PATH git commit ...`) and
+  read that the battery lists its hooks; `nix develop -c git commit`
+  does not help on such a branch.
 
 ## Conventions
 
@@ -426,7 +459,9 @@ touching that area. The sharpest traps, inline:
 - Python daemon policy (ruling 2026-12-02, issue #9): no NEW Python
   daemons; existing ones may be split for navigability, but a file that
   needs a rewrite is ported to Go at that moment instead of rewritten in
-  Python (out of scope either way: `scripts/telnyx_reconcile.py`, the
+  Python; the telephony-operator and telephony-recordings-view apps were
+  the first such port (2026-12-19, into pbx-lens and webphone) (out of
+  scope either way: `scripts/telnyx_reconcile.py`, the
   engine).
 - Generated XML lives in `modules/freeswitch.nix` (pure function, no module
   system); `modules/telephony/` owns options and service wiring

@@ -198,9 +198,8 @@ in
 
     directory.bridge.port = lib.mkOption {
       type = lib.types.port;
-      # 8074, not 8071: the operator API defaults to 8071 (operator.port)
-      # and two loopback listeners on one port crash-loop the second to
-      # start.
+      # Two loopback listeners on one port crash-loop the second to
+      # start, so every bridge keeps a default of its own.
       default = 8074;
       description = "Loopback port the fs-directory bridge listens on.";
     };

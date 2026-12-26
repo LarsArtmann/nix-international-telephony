@@ -81,9 +81,10 @@
     #   didDestination = "2000";
     # };
 
-    # Webphone panels (voicemail, server-backed history) and the operator
-    # window at https://localhost:8443/operator/ — demo password in the
-    # store like every other demo secret.
+    # Webphone panels (voicemail, server-backed history) at
+    # https://localhost:8443/. The operator surfaces (health cards,
+    # dialplan simulator, recordings browser) are the pbx-lens's: on the
+    # demo VM they answer on its loopback listener, 127.0.0.1:8300.
     webphone.phoneApi.enable = true;
     webphone.contacts = [
       {
@@ -105,16 +106,16 @@
       displayName = "Alice";
     };
     webphone.passkey.extensionPasswordFiles."1000" = "/etc/telephony/passkey-ext-1000";
-    operator.enable = true;
-    operator.apiUser = "admin";
-    operator.apiPasswordFile = "${pkgs.writeText "demo-operator-password" "demo-operator-change-me"}";
 
     # pbx-lens: the call-history index UI on loopback (demo runs it
     # without the native login; auth.enable + auth.publicOrigin bring up
     # the passkey/OIDC lanes when a TLS vhost fronts it — htpasswd is
-    # gone upstream since 2026-11-11). Nightly backup staging + a 90-day
-    # retention window exercise the module's timers end to end.
+    # gone upstream since 2026-11-11). Its health cards dial the event
+    # socket and its simulator reads the generated dialplan; nightly
+    # backup staging + a 90-day retention window exercise the module's
+    # timers end to end.
     pbx-lens.enable = true;
+    pbx-lens.health.enable = true;
     pbx-lens.retention.maxAge = "2160h";
     # The observability pair: the /metrics scrape target lands in the
     # shared scrapeJobs list, and the freshness check pages (OnFailure

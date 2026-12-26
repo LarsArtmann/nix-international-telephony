@@ -12,7 +12,6 @@
   packages = {
     default = self'.packages.webphone;
     webphone = webphonePackage;
-    telephony-operator = pkgs.callPackage ../packages/telephony-operator { };
     freeswitch-sounds = pkgs.callPackage ../packages/sounds.nix { };
     initrd-audit = pkgs.callPackage ../packages/initrd-audit { };
   };

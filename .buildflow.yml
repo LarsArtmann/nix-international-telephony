@@ -6,13 +6,6 @@
 # default 5m hard-kill mid-nix-build again.
 build_mode: fast
 #
-# exclude: the operator webroot is owned by the flake's treefmt gate
-# (prettier); BuildFlow's oxfmt rewrites operator.js into a style
-# prettier rejects, re-breaking checks.format on every full run (the
-# two-formatters-one-file-set war, same as webphone's island assets).
-exclude:
-  - "packages/telephony-operator/webroot/**"
-#
 # pytest-test collects every tests/test_*.py stdlib unittest module (the
 # count is re-derived by scripts/doc_counts.py and pinned in AGENTS.md);
 # the VM checks in `nix flake check` remain the system-level gate. The

@@ -64,6 +64,11 @@ let
     # the mapped identity through the front all the way to
     # GET /api/session (tests/webphone-sso-only.nix).
     telephony-webphone-sso-only = plainSuite pkgs.testers.runNixOSTest ../tests/webphone-sso-only.nix;
+    # Phone API against the webphone's own service: voicemail
+    # deposit -> summary, messages, ranged audio, read state,
+    # delete; the session as the door; own-accountcode CDR
+    # history (tests/webphone-phone-api.nix).
+    telephony-webphone-phone-api = plainSuite pkgs.testers.runNixOSTest ../tests/webphone-phone-api.nix;
     # File-based secrets (*File options): store purity, runtime
     # splicing, mixed plain/file modes (see tests/secrets.nix).
     telephony-secrets = plainSuite pkgs.testers.nixosTest ../tests/secrets.nix;
@@ -120,21 +125,11 @@ let
     # Conference rooms: two legs join, the mix streams to both
     # (see tests/conference.nix).
     telephony-conference = plainSuite pkgs.testers.nixosTest ../tests/conference.nix;
-    # Operator window + phone API: voicemail list/play/delete over
-    # HTTP, CDR viewer, health cards, dialplan simulator
-    # (see tests/operator.nix).
-    telephony-operator = plainSuite pkgs.testers.nixosTest ../tests/operator.nix;
     # Forward-auth mode RETIRED (2026-10-29, native-OAuth phase 1:
     # the oauth2-proxy gates are deleted from the only consumer
     # deployment, authMode "oidc" is the native path — the mode,
     # its options and this VM test died together; the shape is
     # preserved in git history).
-    # Native-OAuth recordings mode: the telephony-recordings-view
-    # app owns its own OIDC login (PKCE + signed sessions) behind
-    # a dumb nginx proxy — the whole browser dance driven from the
-    # client node against a loopback stub IdP, group gate
-    # fail-closed (see tests/native-oidc-recordings.nix).
-    telephony-native-oidc-recordings = plainSuite pkgs.testers.nixosTest ../tests/native-oidc-recordings.nix;
     # Inbound fax: spandsp loaded, the fax extension answers a
     # G.711 call and runs rxfax with T.38 disabled
     # (see tests/fax.nix).
@@ -415,22 +410,6 @@ in
         python3 -m py_compile ${../tests/browser-e2e.py}
         touch $out
       '';
-  # Operator dashboard logic under Node: the real operator.js
-  # runs in a vm context over a fake document/fetch/timers
-  # (tests/operator_js_harness.mjs). Pins the three race and
-  # error-surface fixes that landed without a test: latest
-  # request wins, banner + Retry, stale render kept.
-  operator-js-harness =
-    pkgs.runCommand "operator-js-harness"
-      {
-        meta.description = "operator.js: latest-request-wins, error banner with Retry, stale data kept";
-        nativeBuildInputs = [ pkgs.nodejs ];
-      }
-      ''
-        OPERATOR_JS=${../packages/telephony-operator/webroot/operator.js} \
-          node --test ${../tests/operator_js_harness.mjs}
-        touch $out
-      '';
   # EventCatalog exporter golden selftest: the exporter's
   # output contract (determinism, idempotence, isolated
   # refs, --plain parity) ran only on authoring machines
@@ -448,15 +427,19 @@ in
       ''
         python3 ${../scripts/export-catalog.py} --selftest | tee $out
       '';
-  # Hermetic dialplan dry-run: the operator VM suite proves
-  # the simulator against a booted stack in minutes; this
+  # Hermetic dialplan dry-run: the lens VM suite proves the
+  # simulator page against a booted stack in minutes; this
   # check renders the SAME generated dialplan XML through
   # flake.lib.telephony.mkFreeSwitchConfig (the pure
   # generator behind modules/telephony/pbx.nix) and
-  # dry-runs the routing semantics in build-seconds. The
-  # fixture spells out every gateway/IVR/conference field
-  # with the option defaults' values, so the XML matches
-  # what an equivalently configured host serves.
+  # dry-runs the routing semantics through the pbx-lens
+  # input's `simulate` verb in build-seconds. The fixture
+  # spells out every gateway/IVR/conference field with the
+  # option defaults' values, so the XML matches what an
+  # equivalently configured host serves. Proven red on
+  # 2026-12-19, the day it moved onto the lens: with the IVR
+  # lane's fed digit removed the menu reports "input: none"
+  # and the build fails on that assertion.
   dialplan-sim =
     let
       mkFsConfig = import ../modules/freeswitch.nix {
@@ -556,7 +539,9 @@ in
     pkgs.runCommand "dialplan-sim"
       {
         meta.description = "Dialplan dry-run: routing semantics of the generated XML prove in build-seconds, not VM-minutes";
-        nativeBuildInputs = [ self'.packages.telephony-operator ];
+        nativeBuildInputs = [
+          inputs.pbx-lens.packages.${pkgs.stdenv.hostPlatform.system}.default
+        ];
         dialplanDefault = simFixture."dialplan/default.xml";
         dialplanPublic = simFixture."dialplan/public.xml";
       }
@@ -565,50 +550,48 @@ in
         ln -s "$dialplanDefault" dialplan/default.xml
         ln -s "$dialplanPublic" dialplan/public.xml
 
-        # Tuesdays: wday 3, inside and outside the 9-17 window.
-        telephony-dialplan-simulate dialplan \
-          --dest 2000 --when 2026-11-10T09:30 > lanes/in-window.txt
-        telephony-dialplan-simulate dialplan \
-          --dest 9196 --when 2026-11-10T09:30 > lanes/echo.txt
-        telephony-dialplan-simulate dialplan \
-          --dest 2000 --when 2026-11-10T21:30 > lanes/after-hours.txt
+        # Tuesdays: FreeSWITCH's wday 3, inside and outside
+        # the 9-17 window.
+        pbx-lens simulate -dest 2000 -when 2026-11-10T09:30 \
+          dialplan > lanes/in-window.txt
+        pbx-lens simulate -dest 9196 dialplan > lanes/echo.txt
+        pbx-lens simulate -dest 2000 -when 2026-11-10T21:30 \
+          dialplan > lanes/after-hours.txt
         # Inbound DID: the public context transfers to the
         # ring group, which rings in-window.
-        telephony-dialplan-simulate dialplan \
-          --dest 441632960961 --when 2026-11-10T09:30 > lanes/did.txt
+        pbx-lens simulate -dest 441632960961 -when 2026-11-10T09:30 \
+          dialplan > lanes/did.txt
         # International gate: default directory vars carry
         # international toll_allow -> the LCR bridge fires;
         # a domestic-only caller hits the denial leg.
-        telephony-dialplan-simulate dialplan \
-          --dest 4915112345678 > lanes/pstn-allowed.txt
-        telephony-dialplan-simulate dialplan --no-default-vars \
-          --var toll_allow=domestic,local \
-          --dest 4915112345678 > lanes/pstn-denied.txt
-        # IVR menu: entry at the menu app with the fed digit
+        pbx-lens simulate -dest 4915112345678 dialplan \
+          > lanes/pstn-allowed.txt
+        pbx-lens simulate -no-default-vars \
+          -var toll_allow=domestic,local \
+          -dest 4915112345678 dialplan > lanes/pstn-denied.txt
+        # IVR menu: the menu app answers with the fed digit
         # (menu-entry routing lives in ivr.conf.xml, runtime
         # territory — the sim records the input honestly).
-        telephony-dialplan-simulate dialplan \
-          --dest 4000 --ivr-input 2 > lanes/ivr.txt
+        pbx-lens simulate -dest 4000 -ivr-input 2 dialplan > lanes/ivr.txt
         # Conference room join.
-        telephony-dialplan-simulate dialplan \
-          --dest 3000 > lanes/conference.txt
+        pbx-lens simulate -dest 3000 dialplan > lanes/conference.txt
         # Caller-id chain: a German destination overrides the
         # presented number with the +49 route (the +4 route
         # also matches but the more specific one applied
         # last), a Swiss destination takes the +4 route, a US
         # destination keeps the directory default (seeded via
-        # --var; the simulator does not expand dollar-brace
+        # -var; the simulator does not expand dollar-brace
         # references in set data, so pstn_defaults carries
         # the value verbatim).
-        telephony-dialplan-simulate dialplan --json \
-          --var outbound_caller_id_number=441632960961 \
-          --dest 4915112345678 > lanes/route-de.json
-        telephony-dialplan-simulate dialplan --json \
-          --var outbound_caller_id_number=441632960961 \
-          --dest 41441234567 > lanes/route-ch.json
-        telephony-dialplan-simulate dialplan --json \
-          --var outbound_caller_id_number=441632960961 \
-          --dest 12125550100 > lanes/route-us.json
+        pbx-lens simulate -json \
+          -var outbound_caller_id_number=441632960961 \
+          -dest 4915112345678 dialplan > lanes/route-de.json
+        pbx-lens simulate -json \
+          -var outbound_caller_id_number=441632960961 \
+          -dest 41441234567 dialplan > lanes/route-ch.json
+        pbx-lens simulate -json \
+          -var outbound_caller_id_number=441632960961 \
+          -dest 12125550100 dialplan > lanes/route-us.json
 
         cat lanes/*.txt lanes/*.json | tee $out
 
@@ -618,11 +601,11 @@ in
         grep -q '=> ring 1000' lanes/in-window.txt
         grep -q '=> ring 1001' lanes/in-window.txt
         # Echo test answers with the echo application.
-        grep -q '"type": "echo"' lanes/echo.txt
+        grep -q '=> echo test' lanes/echo.txt
         # After-hours: the time condition fails and the call
         # transfers to the echo-test destination.
         grep -q -- '- transfer 9196 XML default' lanes/after-hours.txt
-        grep -q '"type": "echo"' lanes/after-hours.txt
+        grep -q '=> echo test' lanes/after-hours.txt
         # DID: public context -> ring group, ringing in-window.
         grep -q -- '- transfer 2000 XML default' lanes/did.txt
         grep -q '=> ring 1001' lanes/did.txt
@@ -630,16 +613,17 @@ in
         # call bridges out through the gateway (LCR).
         grep -q '=> PSTN <dialed> via demo' lanes/pstn-allowed.txt
         # Domestic-only toll_allow: the denial leg hangs up.
-        grep -q '"type": "hangup"' lanes/pstn-denied.txt
-        grep -q 'call_rejected' lanes/pstn-denied.txt
+        grep -q '=> hangup (call_rejected)' lanes/pstn-denied.txt
         # IVR: the menu app answers with the fed digit.
         grep -q '=> IVR menu main (input: 2)' lanes/ivr.txt
         # Conference: the named room.
-        grep -q '"type": "conference"' lanes/conference.txt
-        grep -q '"room": "room"' lanes/conference.txt
-        # Caller-id chain (execution order = hunt order; the
-        # route extension's set ran BEFORE the bridge's
-        # default, most specific prefix last):
+        grep -q '=> conference room' lanes/conference.txt
+        # Caller-id chain (execution order = hunt order in
+        # matched_extensions; the route extension's set ran
+        # BEFORE the bridge's default, most specific prefix
+        # last). The variables object is a Go map, so its
+        # key order varies between runs: match keys, never
+        # line order.
         grep -q '"effective_caller_id_number": "496920085788"' lanes/route-de.json
         grep -q '"caller_id_route_49"' lanes/route-de.json
         grep -q '"caller_id_route_4"' lanes/route-de.json

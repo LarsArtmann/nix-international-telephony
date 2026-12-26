@@ -22,17 +22,16 @@ in
 
       httpPort = lib.mkOption {
         type = lib.types.port;
-        # NOT 8071: the operator API defaults to 8071 (operator.port), and
-        # every deploy with both units crash-looped the textagent on the bind
-        # (the 2026-10-14 port-clash burn; hosts now pin 8072 explicitly —
-        # this default makes the module safe standalone too).
+        # Two loopback listeners on one port crash-loop the second to
+        # start (the 2026-10-14 port-clash burn); hosts pin 8072
+        # explicitly, and this default keeps the module safe standalone.
         default = 8072;
         description = ''
           Loopback review-API port (list/approve/edit/discard drafts,
           on-demand draft, translate, suppression and presence
-          surfaces, GET /health). Defaults to 8072 because the operator
-          API defaults to 8071 (deploying both units on the module defaults
-          crash-looped the textagent on the bind). No PII beyond message
+          surfaces, GET /health). Every loopback listener in the stack
+          keeps a default port of its own (two on one port crash-loop
+          the second to start). No PII beyond message
           drafts; the shared secret gates everything except /health.
         '';
       };

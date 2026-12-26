@@ -1,0 +1,51 @@
+{
+  "capture": "FreeSWITCH 1.11.1 (nixpkgs, 6n0vcn1v5h1869dlwax9g1qwyv8n9f9g-freeswitch-1.11.1) event socket, loopback 127.0.0.1:8021",
+  "date": "2026-12-19",
+  "method": "NixOS VM test tests/operator.nix, taken with tests/esl_capture_make.py: one raw TCP connection per capture run, no event subscription, commands verbatim, frames stored as sent; the event-socket password and the directory password are replaced by <PASSWORD>, the message uuid by <UUID>",
+  "greeting": "Content-Type: auth/request\n\n",
+  "exchanges": [
+    {
+      "command": "auth <PASSWORD>",
+      "replies": [
+        "Content-Type: command/reply\nReply-Text: +OK accepted\n\n"
+      ]
+    },
+    {
+      "command": "api user_data 1000@pbx.test param password",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 16\n\n<PASSWORD>"
+      ]
+    },
+    {
+      "command": "api vm_read 1000@pbx.test unread <UUID>",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+      ]
+    },
+    {
+      "command": "api vm_read 1000@pbx.test read <NIL-UUID>",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+      ]
+    },
+    {
+      "command": "api vm_delete 1000@pbx.test <NIL-UUID>",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+      ]
+    },
+    {
+      "command": "auth <PASSWORD>",
+      "replies": [
+        "Content-Type: command/reply\nReply-Text: +OK accepted\n\n"
+      ]
+    },
+    {
+      "command": "api vm_delete 1000@pbx.test <UUID>",
+      "replies": [
+        "Content-Type: api/response\nContent-Length: 4\n\n+OK\n"
+      ]
+    }
+  ]
+}
+

@@ -7,6 +7,264 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-23 — `main` merged; both Go inputs relock onto the tips of their merge branches)
+
+- **The webphone input moves `c03e7a3a` -> `004aca40`, the pbx-lens
+  input `36a3302f` -> `8ff6a0dd`.** Each tip is this train's branch with
+  its repo's `main` in it: the webphone's native phone API branch
+  absorbed the 409 commits its base lacked (the PR's CI run passed all
+  ten jobs on `004aca40`: build, race tests, lints, duplication,
+  CHANGELOG coverage, catalog export, smoke and the browser E2E), and
+  the pbx-lens branch carries the operator surfaces (its tree is
+  `main` plus the branch; the two `main` commits it does not contain
+  change no file against the branch's base). The stack's `main` is
+  merged in the same commit: its one-number-per-line rule for a ring
+  group's DID (2026-12-18) replaces the first-member rule this branch
+  had derived on its own for the same boot refusal, and
+  `tests/eval.nix` pins main's rule.
+
+### Fixed (2026-12-23 — the CI check job can install Nix again)
+
+- **The `nix flake check` job bind-mounts the Nix store onto the big
+  disk instead of symlinking it.** The installer refuses a `/nix`
+  symlink, so since the store move landed (2026-12-18) every run of
+  that job died in its setup step, on `main` and on this branch, before
+  the first flake command (runs `50467178224` to `51433064500`). The
+  move itself stays: the store on `/mnt`, 8 GB of swap.
+
+### Fixed (2026-12-23 — three suites look at the webphone they boot; one stale render pin)
+
+- **`telephony-noreg-gateway`, `-splice` and `-tcp` wait for
+  `webphone.service`.** The full VM gate on this branch met the crash
+  loop the `Fixed (2026-12-18)` section below describes (the webphone
+  refusing a number two extensions present) under three green runs:
+  their scripts never looked at the webphone the base node boots.
+  `telephony-noreg-gateway-split` had failed on its health unit first.
+  This branch had derived its own first-member rule before the merge
+  showed main's (one number per line, dealt to the first member that
+  presents none yet); main's rule stands and `tests/eval.nix` pins it,
+  plus that no number appears on two extensions.
+- **`tests/eval.nix` names the lens-only render's real `wantedBy`.**
+  The `requiredBy`-to-`wantedBy` change of the next section had left
+  the pin stale (`[ ]` instead of `[ "multi-user.target" ]`), which
+  `checks.telephony-eval` reported on its next run.
+
+### Fixed (2026-12-22 — the shared event-socket password render fails closed and never strands the webphone)
+
+- **`telephony-esl-auth` never renders an empty password.** The unit
+  read its source file into the `printf` argument, so a source that was
+  not on disk yet produced an empty `/var/lib/telephony/esl-password`
+  and a successful unit; the failure then surfaced only inside the Go
+  apps. It now reads the password first and fails with a message naming
+  the source when the file is missing or empty.
+- **The webphone wants the render instead of requiring it.** A render
+  that fails in the boot transaction must not cancel the webphone's
+  start for good: the webphone starts, fails its own check on the
+  missing password file and restarts, and every restart pulls the
+  render again, so a secret provisioner that is merely late is picked
+  up without a reboot. A `Requires` with an `OnSuccess` bring-up was
+  tried and reverted: it re-ran the render on every webphone start
+  until the start limit failed the unit (two prod-boot runs, 2026-12-22).
+- **Tests.** `tests/prod-boot.nix` orders its secret stand-in before
+  `telephony-esl-auth.service` (the contract for a provisioner that
+  writes at boot) and asserts the webphone came up without a restart
+  (proven red without the ordering: the render failed closed at 12.9 s,
+  the webphone recovered at its first restart, NRestarts 1).
+  `tests/eval.nix` pins `wantedBy` carrying `webphone.service` and an
+  empty `requiredBy` for the phone API, and a `wantedBy` of exactly
+  `multi-user.target` for the lens-only shape.
+
+### Removed (2026-12-19 — the Python operator API, the operator window and the recordings view)
+
+- **The two Python apps are gone.** `packages/telephony-operator` (the
+  window, the loopback read-model API, the dialplan simulator) and
+  `packages/telephony-recordings-view`, with
+  `modules/telephony/oidc_session.py`. Their surfaces are Go code now:
+  the pbx-lens serves the call history, the health cards, the simulator
+  and the recordings browser; the webphone answers `/phone-api` itself
+  (`webphone.phoneApi.enable`). This is the first port under the
+  2026-12-02 ruling (issue #9).
+- **Options.** `services.telephony.operator.*` (enable, port, apiUser,
+  apiPasswordFile, authMode, oidc.*, smsMessageStore,
+  streamTokenSecret{,File}) and `recording.serve.*` are gone;
+  `recording.enable` and `recording.retentionDays` stay. The option
+  declarations that shared the operator's file moved into their own:
+  `modules/telephony/options/ringhook.nix` and
+  `modules/telephony/options/ops.nix`.
+- **Units, routes, groups.** `telephony-operator.service`,
+  `telephony-operator-auth.service`, `telephony-recordings-view.service`
+  and `telephony-recordings-auth.service` (the htpasswd render) are
+  gone. The nginx vhost no longer carries `/recordings/`, `/operator`,
+  `/operator/` or `/operator-api/`, and `services.telephony.web.routes`
+  no longer lists them: a deployment that renders its edge from that
+  table must drop the four routes. nginx no longer joins group
+  `telephony` (it serves no file from the stack's tree). Kept:
+  `telephony-esl-auth`, `telephony-fs-state-acl` (webphone, lens, text
+  agent), `telephony-recordings-dir`, the retention timer;
+  `telephony-sms-store-acl` renders for the text agent and the lens.
+- **Checks 59 -> 56.** `telephony-operator`,
+  `telephony-native-oidc-recordings` and `operator-js-harness` left with
+  their suites; `telephony-webphone-phone-api` proves the phone API
+  against the webphone's own service instead.
+- **Tests.** Six stdlib modules left with their subjects
+  (`test_dialplan_sim`, `test_oidc_session`, `test_operator_api`,
+  `test_operator_oidc`, `test_operator_sms`, `test_recordings_view`:
+  109 tests, 698 -> 589). The event-socket fake that
+  `test_operator_api` hosted moved to `tests/test_esl_capture.py`; the
+  capture fixtures, the capture maker and their specs stay.
+  `tests/eval.nix` drops the SMS-store, htpasswd and operator-port
+  fixtures and renames `phoneApiNoOperator*` to `phoneApi*` (the native
+  settings carry the CDR file under the read-only mirror and no
+  `phone_api_url`). `tests/pbx.nix` keeps the `/recordings/` 404
+  assertion without its serving leg; `tests/lens.nix` no longer boots
+  the operator; `tests/browser.nix` loses its operator block.
+- **Tooling and docs.** The `prettier` treefmt program, the
+  `.buildflow.yml` exclude block and the `lychee.toml` operator-webroot
+  exclusion are gone. README, FEATURES, TODO_LIST, ROADMAP, AGENTS,
+  DOMAIN_LANGUAGE and the ops, deploy, security and secrets guides
+  describe the lens surfaces and the native phone API; TODO rows about
+  the retired apps' OIDC path are re-targeted at the pbx-lens login or
+  dropped with their subject.
+- **Migration.** A host that sets `services.telephony.operator.*` or
+  `recording.serve.*` fails at eval until the block goes; the files
+  named by `operator.apiPasswordFile` and
+  `recording.serve.basicAuthPasswordFile` are no longer read;
+  `/operator/` and `/recordings/` on the PBX vhost answer 404.
+- **Gates on this tree.** `python3 -m unittest discover -s tests -t .`
+  (589 tests OK), `checks.telephony-eval`, `nix flake check --no-build`
+  (56 checks and both hosts evaluate), `scripts/doc_counts.py`,
+  `tests/drift_alarm.py`, `scripts/markers_check.py`,
+  `scripts/lock_guard.py`, `nix fmt`. The VM suites' verdicts are in
+  the train report (`docs/status/`), not here: they are read there
+  after the run.
+
+### Added (2026-12-19 — the pbx-lens serves the operator's PBX surfaces: health cards, dialplan simulator, recordings browser)
+
+- **`services.telephony.pbx-lens.health.enable`: the PBX health cards in
+  the lens.** FreeSWITCH's sofia profiles over the event socket, the
+  systemd units the stack runs (through `systemctl is-active` from the
+  lens's dynamic user; the unit gains systemd on its PATH) and the TLS
+  certificate's expiry. The event-socket password arrives as a systemd
+  credential (`esl-password`, the file `telephony-esl-auth` renders), so
+  the lens unit is ordered after that oneshot. `health.extraUnits` adds
+  units beside the stack's own; `health.tlsCertificate` defaults to the
+  stack's certificate (the self-signed file, `tls.certificate` in manual
+  mode, none under ACME) and turns the card off when null.
+- **`services.telephony.pbx-lens.simulate.enable` (default on): the
+  dialplan simulator.** The lens's `/simulate` page dry-runs a number
+  against the generated dialplan. The module re-homes
+  `dialplan/default.xml` and `dialplan/public.xml` from
+  `services.freeswitch.configDir` (the store copy FreeSWITCH itself
+  loads, secrets as placeholders) into one directory and passes
+  `-dialplan-dir`; an eval assertion refuses the page when those two
+  files are absent.
+- **One event-socket password render for both Go apps.**
+  `telephony-esl-auth` (`modules/telephony/pbx.nix`) replaces the
+  webphone-only render: it runs when the webphone's phone API or the
+  lens's health cards need the password, writes `shared.eslPasswordFile`
+  (`/var/lib/telephony/esl-password`), gives it group `webphone` only
+  when the webphone reads it, and is wanted by `webphone.service`
+  exactly then.
+- **The health view's derived values have one home.** `pbxWatchedUnits`
+  (freeswitch and nginx, plus coturn, the health check and the backup
+  units while their options are on) and `tlsCertificatePath` moved from
+  `pbx.nix`'s private bindings into `modules/telephony/shared.nix`; the
+  operator API reads the shared folds until its retirement.
+- **Tests follow.** `tests/eval.nix` gains `lensHealthCheck` (the flags,
+  the credential, the PATH entry, the ordering, the render existing for
+  the lens alone; none of it with health off) and follows the unit
+  rename. `tests/lens.nix` exercises the three surfaces on the lens
+  listener: `/api/pbx-health` (units active, certificate days, profiles
+  RUNNING), `/simulate` (the echo test, as JSON and as the page) and
+  `/recordings` (the listing and a ranged file fetch).
+
+### Changed (2026-12-19 — the webphone reads the phone API from FreeSWITCH directly; both Go inputs relock onto the merge branches)
+
+- **The webphone's phone API is served natively from FreeSWITCH.** The
+  webphone input now reads voicemail, call history and the sign-in
+  password proof directly from FreeSWITCH (event socket, voicemail
+  database, CDR CSV) instead of calling the Python operator API through
+  `/phone-api`. `modules/telephony/web.nix` sets the all-or-nothing
+  `services.webphone.settings.phone_api` block (`esl_password_file`,
+  `domain`, `voicemail_db`, `cdr_file`, `fs_root`) instead of the retired
+  `phone_api_url` (the new binary refuses to boot while that key is set).
+  The event-socket password is rendered once at boot into
+  `/var/lib/telephony/esl-password` (owner `root`, group `webphone`,
+  mode 0640) by the oneshot `telephony-esl-auth`, ordered `before` and
+  `requiredBy` `webphone.service` (the file is read by the webphone
+  process, unlike the env file systemd reads); the same render serves the
+  pbx-lens health cards (the next section below).
+  `webphone.service` gains the FreeSWITCH read-only view the operator API
+  and the lens already have: supplementary group `telephony-fs` and
+  `BindReadOnlyPaths` `/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro`,
+  ordered after `telephony-fs-state-acl.service`. `fsAclNeeded` in
+  `modules/telephony/pbx.nix` now includes `webphoneReadsFs`
+  (`webphone.enable && webphone.phoneApi.enable`), so the group and the
+  ACL oneshot exist in a deployment that runs neither the operator API
+  nor the lens. `/phone-api/*` paths, status codes and JSON bodies are
+  unchanged; `services.telephony.webphone.phoneApi.enable` stays the
+  switch and no host changes.
+- **Relock: `webphone` `e5b9ea1` -> `2454646`, `pbx-lens` `31d1b23` ->
+  `7b8b356`.** Full revs: webphone
+  `e5b9ea1637739ebb753d8b229be81c4edefcef0b` ->
+  `245464609d3e7d6fb066a1607040f14372a99158` (branch
+  `go-apps-merge/native-phone-api`, pull request LarsArtmann/webphone#323);
+  pbx-lens `31d1b23ede6eabf35e522e80871c928afc90c6e4` ->
+  `7b8b356cac3a82f362df58c19f09e1c2438dcf62` (branch
+  `go-apps-merge/operator-surfaces`, pull request LarsArtmann/pbx-lens#20).
+  Both are branch commits: the stack lands together with them. pbx-lens's
+  nested `go-nix-helpers` follows the relock as its lock family does:
+  `e0c4b700` -> `7309f0df`. Gate 0 (prove-before-lock), run 2026-12-19:
+  `nix build github:LarsArtmann/webphone/24546460#webphone` and
+  `nix build github:LarsArtmann/pbx-lens/7b8b356#default` both green;
+  gate 2 `nix build .#webphone` green. pbx-lens moved again the same day,
+  `7b8b356` -> `8ff6a0dd` (full
+  `8ff6a0dd28d845bc0c151b1216bfb2002e20a74a`, same branch and pull
+  request): the health report fix for a profile FreeSWITCH lists once per
+  binding, which `tests/lens.nix` surfaced. Gate 0 proof of that rev
+  green; only the `pbx-lens` node moved.
+- **`tests/eval.nix` follows.** The `operator.port` check no longer
+  expects an operator URL inside the webphone settings: it asserts the
+  native `phone_api` block there, and a new fixture with the operator API
+  off asserts the group, the ACL oneshot, the password oneshot and the
+  two unit grants for `webphone.service`.
+
+### Added (2026-12-19 — the event-socket capture maker, and the phone-API capture taken inside the operator suite)
+
+- **`tests/esl_capture_make.py` (new).** The capture maker the fixtures
+  README had listed as missing since 2026-12-03: one raw TCP connection
+  per run; the greeting, the auth and every command's reply stored as
+  sent (header order, LF endings, the `Content-Length` body, while the
+  blank line after an api body stays out of the stored frame); live
+  values replaced through `--replace <live value>=<PLACEHOLDER>`;
+  `--out` appends a second run to the same document; a refused password
+  exits 2 without naming it. Nine tests in `tests/test_esl_capture_make.py`
+  drive it against a scripted peer that answers with frames copied from
+  `tests/fixtures/esl-auth-exchange.json`.
+- **`tests/operator.nix` takes the phone-API capture inside its VM**
+  (suite green on the wiring, two runs on 2026-12-19). One connection
+  covers the directory password proof (`api user_data <ext>@<domain>
+  param password`), an idempotent `vm_read` while the deposited message
+  is still unread, and the two missing-uuid writes (`vm_read` and
+  `vm_delete` on the nil uuid), taken right before the suite's own
+  mark-read drill; a second connection takes the `vm_delete` success
+  reply on a fresh deposit after every existing assertion. The document
+  prints between `ESL-PHONE-API-CAPTURE-BEGIN` and
+  `ESL-PHONE-API-CAPTURE-END`; the event-socket password and the
+  directory password are replaced by `<PASSWORD>`, the message uuid by
+  `<UUID>`, the nil uuid by `<NIL-UUID>`. No assertion was weakened; the
+  suite gained the empty-box check after the second delete.
+- **`tests/fixtures/esl-phone-api-exchange.json` (new capture) and four
+  pins in `tests/test_esl_capture.py`.** FreeSWITCH 1.11.1, the nixpkgs
+  store build, captured by that suite: the directory password rides an
+  api body with no trailing LF (`Content-Length` 16 for a 16-character
+  password), and every voicemail write answers `+OK`, including a
+  `vm_read` or `vm_delete` on a uuid that does not exist. A missing uuid
+  is therefore no refusal on the wire, and without a uuid at all each
+  command acts on a whole domain or mailbox (mod_voicemail.c): the
+  caller's mailbox membership check plus a non-empty uuid are the only
+  guards. This closes the ROADMAP question about the `vm_delete`
+  error shape: there is none to map.
 ### Fixed (2026-12-18 — a ring group's numbers are declared one per line; the webphone's number-first contract)
 
 - CI run `50234560300` on `fdf40078` failed on one suite,

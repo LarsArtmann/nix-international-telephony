@@ -30,9 +30,11 @@ Raw ideas:
 - OIDC lockout resilience (2026-12-09): a break-glass path for the
   native-OIDC surfaces (a time-boxed loopback/allowlist bypass), a
   surface-health probe that distinguishes "app up" from "login
-  functional" (a synthetic login against the stub IdP — `/operator/healthz`
-  stayed green through 42 dead days), and an alarm on `sso_error=group`
-  occurrences in the operator/recordings journals
+  functional" (a synthetic login against the stub IdP — `/operator/healthz`,
+  a listener probe of the operator app retired 2026-12-19, stayed green
+  through 42 dead days), and an alarm on `sso_error=group` occurrences in
+  the pbx-lens journal — the lens is the stack's OIDC consumer since the
+  two Python apps left
 
 Shipped from this theme: fail2ban SIP + nginx/443 scanner jails, the
 security hardening guide (`docs/security.md`), the deeper edge
@@ -60,8 +62,9 @@ Raw ideas:
   quota/retention knobs beyond the recordings retention (per-box
   quotas, retention-duty policy); custom greeting upload lane; MWI
   NOTIFY for hardware phones; PSTN remote-access voicemail check; a
-  voicemail-DB backup assertion in `tests/backup.nix`; a PIN lockout
-  damper beside the operator API's
+  voicemail-DB backup assertion in `tests/backup.nix`; a voicemail PIN
+  lockout damper (the operator API's SIP-credential damper left with the
+  app on 2026-12-19; the webphone's session login is the door now)
 - Announcement option for the shipped `*97` no-record dial
 - `force_local_ip_v4` option for deterministic sofia binding (escape the
   auto-detect race outright); `apply-nat-acl` option when `natSipAddress`
@@ -70,10 +73,14 @@ Raw ideas:
   only — the verdict is NixOS-first): fax/SMS app structure, ESL-integrated
   profile sync, their iptables + fail2ban default posture
   (`docs/research/2026-09-16_fspbx-trial.md`)
-- Operator-window depth: CDR freshness/vm-db-size/gateway-REG-age cards,
-  recordings player, hangup-cause decode + colors, auto-refresh,
-  `vm_delete` error-shape mapping, auth-cache TTL option, sms-store
-  fixture depth, `parse_sms` bounded memory
+- Operator-surface depth (the pbx-lens since 2026-12-19, upstream repo):
+  CDR freshness/vm-db-size/gateway-REG-age cards, hangup-cause decode +
+  colors, auto-refresh, auth-cache TTL option, an SMS inbox (the operator
+  window's SMS tab left with the app; the bridge's log stays the source);
+  bridge-side: `parse_sms` bounded
+  memory (`vm_delete` error-shape mapping left this list on 2026-12-19:
+  the capture `tests/fixtures/esl-phone-api-exchange.json` shows a
+  missing uuid answers `+OK`, so there is no error shape to map)
 - Simulator depth: IVR menu modeling, `--when` datetime picker,
   `--tz`/UTC-anchored mode, per-leg recording links, host-side unit
   tests for the pure logic
@@ -90,7 +97,7 @@ Raw ideas:
   `/mms-media/<token>`, delivered to the webphone hook; posture held:
   HTTP-API-only, PBX blind —
   `docs/decisions/2026-09-17_mms-posture-http-api-only.md`). Remaining
-  raw idea: surface the staged media in an operator-window tab if a
+  raw idea: surface the staged media in a pbx-lens tab if a
   human-ops need appears
 - WhatsApp depth (the lane ships reply-only within the 24 h window; see
   open question 9 for the product direction): sticker outbound as a
@@ -101,9 +108,9 @@ Raw ideas:
   tracking (derive last-inbound per contact so the webphone could WARN
   before the window closes instead of failing 502 after the fact);
   `whatsapp.account.update`/coexistence events (currently log-only —
-  decide if any deserve operator surfacing); WhatsApp conversation-cost
-  observability (pricing rides the JSONL payloads — an operator tab
-  column is cheap once rows exist)
+  decide if any deserve surfacing in the pbx-lens); WhatsApp
+  conversation-cost observability (pricing rides the JSONL payloads — a
+  pbx-lens column is cheap once rows exist)
 
 ### 3. Web client maturity
 
@@ -213,13 +220,13 @@ Raw ideas:
 - webphone staleness alarm: warn/fail when upstream webphone HEAD
   outruns the pinned rev by N commits (stale-pin visibility, decoupled
   from lock-guard)
-- Operator-API → Go port (ruling 2026-12-02, issue #9): port the
-  `modules/telephony` services first and the operator API second, only
-  when a module needs a rewrite-sized change rather than a split; sketch
-  the Go shape against the fleet stack (cqrs-htmx/httputil) in a
-  STACK.md-grade record before any code; re-run `scc` after the port and
-  update the Python-row baseline in docs; `dialplan_sim.py` stays Python
-  until then
+- Python → Go ports (ruling 2026-12-02, issue #9): the operator API,
+  the dialplan simulator and the recordings view were ported on
+  2026-12-19 (pbx-lens and webphone hold the code). A remaining
+  `modules/telephony` service ports when it needs a rewrite-sized change
+  rather than a split; sketch the Go shape against the fleet stack
+  (cqrs-htmx/httputil) in a STACK.md-grade record before any code;
+  re-run `scc` after each port and update the Python-row baseline in docs
 - Markdown corpus census (the 2026-12-09 `scc` table: 43.5k Markdown
   lines dwarf the code) — derive the per-directory split once, then
   decide whether any doc-class prune follows; not urgent

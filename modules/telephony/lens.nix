@@ -76,6 +76,15 @@ let
         derived = simpleSpanSeconds cfg.pollEvery;
       in
       if derived == null then null else 3 * derived;
+
+  # The dialplan simulator's input: the generated FreeSWITCH dialplan as
+  # FreeSWITCH itself loads it (secrets stay placeholders in the store
+  # copy), re-homed under the file names the lens reads per request.
+  dialplanDir = pkgs.runCommand "telephony-lens-dialplan" { } ''
+    mkdir -p $out
+    cp ${toString config.services.freeswitch.configDir."dialplan/default.xml"} $out/default.xml
+    cp ${toString config.services.freeswitch.configDir."dialplan/public.xml"} $out/public.xml
+  '';
 in
 {
   options.services.telephony.pbx-lens = {
@@ -271,6 +280,51 @@ in
       description = "Agent transcripts dir re-scanned every poll.";
     };
 
+    health.enable = lib.mkEnableOption ''
+      the PBX health cards: FreeSWITCH's state over the event socket
+      (sofia profiles, registrations, the channel summary), the systemd
+      units the stack runs and the TLS certificate's expiry. The
+      event-socket password is the stack's own rendered file, handed to
+      the lens as a credential; the socket address is the binary's
+      loopback default.
+    '';
+
+    health.extraUnits = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "my-sbc.service" ];
+      description = ''
+        systemd units added to the health cards beside the stack's own
+        (freeswitch, nginx, coturn, the health check and the backup
+        units, each only while its option is on).
+      '';
+    };
+
+    health.tlsCertificate = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = shared.tlsCertificatePath;
+      description = ''
+        TLS certificate (PEM, full chain) whose expiry the health cards
+        report. Defaults to the stack's own certificate: the self-signed
+        one in self-signed mode, the tls.certificate file in manual mode,
+        none under ACME (its directories are root-only; the card then
+        reports the certificate as unavailable). null turns the card
+        off. The file must be readable by the lens's dynamic user.
+      '';
+    };
+
+    simulate.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        The dialplan simulator page (/simulate): dry-runs a dialled
+        number against the generated FreeSWITCH dialplan with the
+        routing FreeSWITCH itself applies (time windows, IVR input,
+        channel variables). It reads the store copy of the dialplan, so
+        it is on by default and costs nothing until a request arrives.
+      '';
+    };
+
     retention = {
       maxAge = lib.mkOption {
         type = lib.types.nullOr lib.types.nonEmptyStr;
@@ -410,6 +464,21 @@ in
         '';
       }
       {
+        assertion =
+          !cfg.simulate.enable
+          || (
+            config.services.freeswitch.configDir ? "dialplan/default.xml"
+            && config.services.freeswitch.configDir ? "dialplan/public.xml"
+            && config.services.freeswitch.configDir."dialplan/default.xml" != null
+            && config.services.freeswitch.configDir."dialplan/public.xml" != null
+          );
+        message = ''
+          services.telephony.pbx-lens.simulate needs the generated
+          FreeSWITCH dialplan on this host (services.freeswitch.configDir
+          carries dialplan/default.xml and dialplan/public.xml).
+        '';
+      }
+      {
         assertion = !cfg.monitoring.freshness.enable || cfg.pollEvery != null;
         message = ''
           services.telephony.pbx-lens.monitoring.freshness reads the
@@ -490,10 +559,18 @@ in
         # unit. (Absent when recording is off — a dangling After target
         # is a no-op.)
         "telephony-recordings-dir.service"
+      ]
+      ++ lib.optionals cfg.health.enable [
+        # The health cards dial FreeSWITCH's event socket with the
+        # stack's one rendered password file, handed over as a
+        # credential: the render must precede the unit start (a missing
+        # credential source refuses the start).
+        "telephony-esl-auth.service"
       ];
       wants = [
         "network-online.target"
       ]
+      ++ lib.optionals cfg.health.enable [ "telephony-esl-auth.service" ]
       ++ lib.optionals webhookIsBridgeLog [
         # Pull the bridge (and its ACL oneshot) when the lens is started
         # standalone on a fresh host: the bind below needs the bridge's
@@ -512,13 +589,13 @@ in
         StateDirectory = "pbx-lens";
         StateDirectoryMode = "0750";
         # CDR ingest reads FreeSWITCH's DynamicUser-private state through
-        # the same three-layer path as the operator API (pbx.nix): the
-        # ro bind is the only non-root way in (/var/lib/private is 0700
-        # root), the telephony-fs group carries the POSIX ACLs, and the
-        # supplementary group makes them effective for this unit's
-        # ephemeral identity. Deploy contract: point cdrFile at the
-        # bound path (/var/lib/telephony/freeswitch-ro/cdr-csv/
-        # Master.csv), exactly like operatorApiArgs does.
+        # the same three-layer path as the webphone's phone API
+        # (pbx.nix): the ro bind is the only non-root way in
+        # (/var/lib/private is 0700 root), the telephony-fs group
+        # carries the POSIX ACLs, and the supplementary group makes them
+        # effective for this unit's ephemeral identity. Deploy contract:
+        # point cdrFile at the bound path
+        # (/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv).
         # The bridge JSONL rides the SAME three layers through the
         # messaging bind (shared.nix paths), and the recordings tree
         # (recordings + transcripts) through the telephony group —
@@ -579,12 +656,26 @@ in
           ++ lib.optionals (cfg.transcriptsDir != null) [
             "-transcripts-dir ${cfg.transcriptsDir}"
           ]
+          ++ lib.optionals cfg.simulate.enable [ "-dialplan-dir ${dialplanDir}" ]
+          ++ lib.optionals cfg.health.enable (
+            [
+              "-esl-password-file \${CREDENTIALS_DIRECTORY}/esl-password"
+              "-units ${lib.concatStringsSep "," (shared.pbxWatchedUnits ++ cfg.health.extraUnits)}"
+            ]
+            ++ lib.optionals (cfg.health.tlsCertificate != null) [
+              "-tls-cert-file ${cfg.health.tlsCertificate}"
+            ]
+          )
         );
         LoadCredential =
           lib.optional (cfg.telnyxApiKeyFile != null) "telnyx-api-key:${cfg.telnyxApiKeyFile}"
           ++ lib.optional (
             cfg.auth.enable && cfg.auth.oidc.issuer != null
-          ) "oidc-client-secret:${cfg.auth.oidc.clientSecretFile}";
+          ) "oidc-client-secret:${cfg.auth.oidc.clientSecretFile}"
+          ++ lib.optional cfg.health.enable "esl-password:${shared.eslPasswordFile}";
+        # The health cards shell out to `systemctl is-active` for each
+        # watched unit: the binary must be on the unit's PATH.
+        path = lib.optionals cfg.health.enable [ pkgs.systemd ];
         # CSP knobs (csp.*): rendered as serve-unit environment, exactly
         # the env pair the binary documents (CSP_NONCE=1 enables the
         # nonce policy, CSP_REPORT_ONLY=1 flips its header). Empty list

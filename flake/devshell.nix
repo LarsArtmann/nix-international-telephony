@@ -80,8 +80,8 @@
       config.treefmt.build.wrapper
       # Lint binaries BuildFlow orchestrates, pinned to this flake's
       # nixpkgs: without them it falls back to `nix run nixpkgs#X`
-      # (registry revision, not the pinned one) — the same formatter
-      # version-skew class as the oxfmt/prettier war in .buildflow.yml.
+      # (registry revision, not the pinned one) — two versions of one
+      # formatter on a tree is how a gate goes red on style alone.
       bandit
       dprint
       lychee
@@ -141,14 +141,6 @@
       deadnix = {
         enable = true;
         no-lambda-pattern-names = true;
-      };
-      prettier = {
-        enable = true;
-        includes = [
-          "packages/telephony-operator/webroot/*.js"
-          "packages/telephony-operator/webroot/*.html"
-          "packages/telephony-operator/webroot/*.css"
-        ];
       };
     };
   };

@@ -112,8 +112,7 @@ in
         "network-online.target"
         "telnyx-webhooks.service"
         # The ACL oneshot must have granted the group read before the
-        # first tail pass opens the JSONL (same ordering contract as
-        # the operator API's SMS store read).
+        # first tail pass opens the JSONL.
         "telephony-sms-store-acl.service"
       ];
       wantedBy = [ "multi-user.target" ];

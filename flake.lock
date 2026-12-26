@@ -222,11 +222,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797688061,
-        "narHash": "sha256-h35Pgmr9OisCZmIpL+0mr79zoLmJL6TMPClu6//gw+M=",
+        "lastModified": 1797703295,
+        "narHash": "sha256-b6VcAZAO0vjOTASg9M67M8DanWavQEfkQ4d81vVYpJA=",
         "owner": "LarsArtmann",
         "repo": "pbx-lens",
-        "rev": "36a3302fa05b5ccd416477207e007a96ac9d6a9e",
+        "rev": "8ff6a0dd28d845bc0c151b1216bfb2002e20a74a",
         "type": "github"
       },
       "original": {
@@ -281,11 +281,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797782730,
-        "narHash": "sha256-ovIbERT+iZXZBfxwvoqcsg8DbMYoz4L13rpdlB2ahQE=",
+        "lastModified": 1798029700,
+        "narHash": "sha256-X65Od4/6udOMq6W5I/98oVzPs05KQCoiDmd05NTq/Ac=",
         "owner": "LarsArtmann",
         "repo": "webphone",
-        "rev": "c03e7a3a561913ebfce23ab824d3acee7e84e216",
+        "rev": "004aca401ebee691e9512e358153490e81eb67a8",
         "type": "github"
       },
       "original": {

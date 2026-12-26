@@ -4,6 +4,15 @@ The test peers around the native OIDC lane, and the class of failure they
 hid. AGENTS.md carries the one-line rule; the story lives here. Append new
 lessons at the bottom, annotate rather than rewrite.
 
+> **Annotated 2026-12-19.** The two surfaces this lesson is about — the
+> Python operator window and the recordings view — were retired into the
+> Go apps that day (pbx-lens, webphone), and `OidcSessionManager`
+> (`modules/telephony/oidc_session.py`) left with them. The invariant
+> stands and now guards the pbx-lens's OIDC login: the lens is the
+> stack's OIDC consumer, its login code lives upstream, and the
+> stack-side duties that remain are a scope-gating stub IdP in a VM
+> suite and an alarm on the lens's `sso_error=group` (TODO_LIST).
+
 ## A fake IdP that emits every claim tests nothing
 
 **The 42-day dead login (2026-10-28 → 2026-12-09).** The native-OIDC flip

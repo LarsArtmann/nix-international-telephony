@@ -115,8 +115,14 @@ let
   identitiesCheck =
     let
       ids = ringGroupDidEval.config.services.webphone.settings.identities or { };
+      numbers = pkgs.lib.attrValues ids;
     in
-    if ids == { "1000" = "441632960961"; } then
+    if
+      ids == {
+        "1000" = "441632960961";
+      }
+      && builtins.length numbers == builtins.length (pkgs.lib.unique numbers)
+    then
       "PASS: identities derive extension -> gateway DID (one line per number: the ring group's first member)"
     else
       "FAIL: identities derivation wrong: ${builtins.toJSON ids}";
@@ -618,120 +624,6 @@ let
     else
       "FAIL: typed csrf fronts missing or not tracking the domain";
 
-  # Operator SMS store derived default: with messaging enabled and the
-  # option left unset, the operator must read the bridge's JSONL through
-  # the collision-free ro bind (never the unwalkable private path —
-  # os.path.exists reports False on EACCES), carry the group-ACL heal
-  # unit, and order after the bridge. Guards the three-layer access
-  # pattern the same way the VM operator suite guards freeswitch-ro.
-  smsStoreEval = nixpkgs.lib.nixosSystem {
-    system = pkgs.stdenv.hostPlatform.system;
-    modules = [
-      telephonyModule
-      (import ./tls-mode-host.nix)
-      {
-        services.telephony = {
-          messaging = {
-            enable = true;
-            did = "+15550100000";
-            gatewaySecretFile = "/run/secrets/gw-secret";
-            telnyxApiKeyFile = "/run/secrets/telnyx-key";
-            webhookTokenFile = "/run/secrets/webhook-token";
-          };
-          operator = {
-            enable = true;
-            apiPasswordFile = "/run/secrets/operator-password";
-          };
-        };
-      }
-    ];
-  };
-
-  smsStoreCfg = smsStoreEval.config.services.telephony;
-  smsOperatorUnit = smsStoreEval.config.systemd.services.telephony-operator;
-  smsStoreExecStart = toString smsOperatorUnit.serviceConfig.ExecStart;
-
-  smsStoreCheck =
-    if
-      smsStoreCfg.operator.smsMessageStore == "/var/lib/telnyx-webhooks/inbound.jsonl"
-      &&
-        builtins.match ".*--sms-store '?/var/lib/telephony/telnyx-webhooks-ro/inbound.jsonl'?.*" smsStoreExecStart
-        != null
-      && builtins.elem "/var/lib/private/telnyx-webhooks:/var/lib/telephony/telnyx-webhooks-ro" (
-        smsOperatorUnit.serviceConfig.BindReadOnlyPaths or [ ]
-      )
-      && builtins.elem "telnyx-webhooks.service" smsOperatorUnit.after
-      && smsStoreEval.config.systemd.services ? telephony-sms-store-acl
-    then
-      "PASS: derived smsMessageStore reads the bridge JSONL via ro bind + ACL unit + ordering"
-    else
-      "FAIL: derived operator.smsMessageStore access wiring incomplete";
-
-  # Shared htpasswd single-writer invariant (2026-10-07 race fix): when
-  # the operator API runs (operator.enable OR webphone.phoneApi.enable)
-  # telephony-operator-auth is the ONLY unit that may write the shared
-  # recordings.htpasswd; telephony-recordings-auth exists only when the
-  # API is off entirely. Two un-ordered oneshots truncate-writing the
-  # same file let boot order decide which basic-auth surface loses its
-  # login.
-  htpasswdRaceEval = nixpkgs.lib.nixosSystem {
-    system = pkgs.stdenv.hostPlatform.system;
-    modules = [
-      telephonyModule
-      (import ./tls-mode-host.nix)
-      {
-        services.telephony = {
-          recording = {
-            enable = true;
-            serve = {
-              enable = true;
-              basicAuthPasswordFile = "/run/secrets/recordings-password";
-            };
-          };
-          operator = {
-            enable = true;
-            apiPasswordFile = "/run/secrets/operator-password";
-          };
-        };
-      }
-    ];
-  };
-
-  htpasswdRaceServices = htpasswdRaceEval.config.systemd.services;
-
-  htpasswdSoloEval = nixpkgs.lib.nixosSystem {
-    system = pkgs.stdenv.hostPlatform.system;
-    modules = [
-      telephonyModule
-      (import ./tls-mode-host.nix)
-      {
-        services.telephony = {
-          recording = {
-            enable = true;
-            serve = {
-              enable = true;
-              basicAuthPasswordFile = "/run/secrets/recordings-password";
-            };
-          };
-          webphone.phoneApi.enable = false;
-        };
-      }
-    ];
-  };
-
-  htpasswdSoloServices = htpasswdSoloEval.config.systemd.services;
-
-  htpasswdWriterCheck =
-    if
-      htpasswdRaceServices ? telephony-operator-auth
-      && !(htpasswdRaceServices ? telephony-recordings-auth)
-      && htpasswdSoloServices ? telephony-recordings-auth
-      && !(htpasswdSoloServices ? telephony-operator-auth)
-    then
-      "PASS: shared htpasswd has exactly one writer in both API modes"
-    else
-      "FAIL: recordings/operator auth units violate the single-writer rule";
-
   # file<TAB>needle<TAB>expectedCount — one line per *File option.
   placeholderExpects = concatMapStringsSep "\n" (e: "${e.file}\t${e.needle}\t${toString e.count}") [
     {
@@ -985,18 +877,15 @@ let
       message = "messaging.did must be set when messaging.enable is true";
     }
     {
-      # The operator API and the ringhook shim both bind 127.0.0.1: one
+      # The text agent and the ringhook shim both bind 127.0.0.1: one
       # shared port crash-loops whichever unit starts second.
       name = "loopback-port-clash";
       extra = {
-        services.telephony.operator = {
-          enable = true;
-          apiPasswordFile = "/run/secrets/operator-api";
-        };
+        services.telephony.textagent.enable = true;
         services.telephony.ringhook = {
           enable = true;
           webhookSecretFile = "/run/secrets/ring";
-          port = 8071;
+          port = 8072;
         };
       };
       message = "two enabled loopback services share a port";
@@ -1573,7 +1462,7 @@ let
     else
       "FAIL: the recordings directory oneshot is missing for a consumer or present with none";
 
-  # pbx-lens happy path: CDR ingest rides the operator's three-layer
+  # pbx-lens happy path: CDR ingest rides the three-layer
   # FS-state read path (ro bind + telephony-fs group + ACL ordering),
   # and the module registers its state for the stack backups; with no
   # cdrFile none of the FS access wiring may appear (smallest surface).
@@ -2042,29 +1931,88 @@ let
     else
       "FAIL: webphone system.db missing from state.sqliteDatabases";
 
-  # services.telephony.operator.port: every consumer follows the option —
-  # the unit's --port, the nginx upstreams and the app's phone_api_url.
-  operatorPortEval = nixpkgs.lib.nixosSystem {
+  # Native phone API (webphone.phoneApi.enable): the webphone reads
+  # FreeSWITCH's state itself, and the read path stands on its own. The
+  # telephony-fs group, the ACL oneshot, the unit's read-only bind and
+  # the password render belong to the phone API (a missing group or bind
+  # costs the unit its start, a missing password file costs the app its
+  # boot); with the phone API off none of that surface may appear
+  # (smallest surface).
+  phoneApiEval = nixpkgs.lib.nixosSystem {
+    system = pkgs.stdenv.hostPlatform.system;
+    modules = [
+      telephonyModule
+      (import ./tls-mode-host.nix)
+      {
+        services.telephony.webphone.phoneApi.enable = true;
+      }
+    ];
+  };
+
+  phoneApiCheck =
+    let
+      # The plain tls-mode host leaves webphone.phoneApi.enable at its
+      # default (off): the off-arm of the same wiring.
+      phoneApiOffSvc = tlsEvals.self-signed.config.systemd.services.webphone.serviceConfig;
+      settings = builtins.toJSON phoneApiEval.config.services.webphone.settings;
+    in
+    if
+      phoneApiEval.config.users.groups ? telephony-fs
+      && phoneApiEval.config.systemd.services ? telephony-fs-state-acl
+      && phoneApiEval.config.systemd.services ? telephony-esl-auth
+      # Wants, not Requires: a failed render must leave the webphone's
+      # own restart loop as the recovery path.
+      && builtins.elem "webphone.service" phoneApiEval.config.systemd.services.telephony-esl-auth.wantedBy
+      && phoneApiEval.config.systemd.services.telephony-esl-auth.requiredBy == [ ]
+      && builtins.elem "telephony-fs" phoneApiEval.config.systemd.services.webphone.serviceConfig.SupplementaryGroups
+      && builtins.elem "/var/lib/private/freeswitch:/var/lib/telephony/freeswitch-ro" phoneApiEval.config.systemd.services.webphone.serviceConfig.BindReadOnlyPaths
+      &&
+        phoneApiEval.config.services.webphone.settings.phone_api.esl_password_file
+        == "/var/lib/telephony/esl-password"
+      &&
+        phoneApiEval.config.services.webphone.settings.phone_api.domain
+        == phoneApiEval.config.services.telephony.domain
+      && hasInfix "\"cdr_file\":\"/var/lib/telephony/freeswitch-ro/cdr-csv/Master.csv\"" settings
+      && !(hasInfix "phone_api_url" settings)
+      # Phone API off (and no lens health): no password render, no
+      # phone_api block, and the webphone unit carries no telephony-fs
+      # grant.
+      && !(tlsEvals.self-signed.config.systemd.services ? telephony-esl-auth)
+      && !(tlsEvals.self-signed.config.services.webphone.settings ? phone_api)
+      && !builtins.elem "telephony-fs" (phoneApiOffSvc.SupplementaryGroups or [ ])
+    then
+      "PASS: the native phone API carries its own ACL group, read-only bind, settings and password render"
+    else
+      "FAIL: the native phone API's ACL group, read-only bind, settings or password render is missing, or leaked while the phone API is off";
+
+  # services.telephony.pbx-lens.health + simulate: the health cards get
+  # the stack's one rendered event-socket password as a credential, the
+  # watched units (the shared fold plus the host's extras) and the TLS
+  # certificate; the simulator gets the generated dialplan by default.
+  # The password render exists for the lens ALONE here (the phone API is
+  # off), so nothing may require it on the webphone's behalf; with
+  # health off (lensEval) no credential and no health flag may appear.
+  lensHealthEval = nixpkgs.lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     modules = [
       telephonyModule
       (import ./tls-mode-host.nix)
       {
         services.telephony = {
-          operator = {
+          webphone.phoneApi.enable = false;
+          pbx-lens = {
             enable = true;
-            apiPasswordFile = "/run/secrets/operator-password";
-            port = 18171;
+            health.enable = true;
+            health.extraUnits = [ "extra.service" ];
           };
-          webphone.phoneApi.enable = true;
         };
       }
     ];
   };
 
-  operatorPortExecStart =
+  lensHealthExecStart =
     let
-      es = operatorPortEval.config.systemd.services.telephony-operator.serviceConfig.ExecStart;
+      es = lensHealthEval.config.systemd.services.pbx-lens.serviceConfig.ExecStart;
     in
     if builtins.isList es then
       builtins.concatStringsSep " " (
@@ -2072,18 +2020,32 @@ let
       )
     else
       es;
-  operatorPortNginx = builtins.toJSON operatorPortEval.config.services.nginx.virtualHosts;
-  operatorPortSettings = builtins.toJSON operatorPortEval.config.services.webphone.settings;
-  operatorPortCheck =
+  lensHealthCheck =
+    let
+      lensSvc = lensHealthEval.config.systemd.services.pbx-lens;
+      lensOff = lensEval.config.systemd.services.pbx-lens.serviceConfig;
+      lensOffExecStart = builtins.toJSON lensOff.ExecStart;
+    in
     if
-      hasInfix "--port 18171" operatorPortExecStart
-      && hasInfix "http://127.0.0.1:18171/api/" operatorPortNginx
-      && hasInfix "http://127.0.0.1:18171\"" operatorPortSettings
-      && !(hasInfix ":8071" operatorPortNginx)
+      hasInfix "-esl-password-file \${CREDENTIALS_DIRECTORY}/esl-password" lensHealthExecStart
+      && hasInfix "-units freeswitch.service,nginx.service,turnserver.service,extra.service" lensHealthExecStart
+      && hasInfix "-tls-cert-file /var/lib/telephony/tls/cert.pem" lensHealthExecStart
+      && hasInfix "-dialplan-dir /nix/store/" lensHealthExecStart
+      && builtins.elem "esl-password:/var/lib/telephony/esl-password" lensSvc.serviceConfig.LoadCredential
+      && builtins.elem "telephony-esl-auth.service" lensSvc.after
+      && (lensSvc.serviceConfig.path or [ ]) != [ ]
+      && lensHealthEval.config.systemd.services ? telephony-esl-auth
+      && lensHealthEval.config.systemd.services.telephony-esl-auth.requiredBy == [ ]
+      # Health only: nothing pulls the render except the default target
+      # (the webphone does not read the file with the phone API off).
+      && lensHealthEval.config.systemd.services.telephony-esl-auth.wantedBy == [ "multi-user.target" ]
+      && !(builtins.any (cred: hasInfix "esl-password:" cred) (lensOff.LoadCredential or [ ]))
+      && !(hasInfix "-esl-password-file" lensOffExecStart)
+      && !(lensEval.config.systemd.services ? telephony-esl-auth)
     then
-      "PASS: operator.port drives the unit, the nginx upstreams and phone_api_url"
+      "PASS: pbx-lens.health rides the shared password render, the shared watched units and the stack certificate; simulate is on by default"
     else
-      "FAIL: operator.port is not followed by every consumer";
+      "FAIL: pbx-lens.health or simulate is not wired as documented";
 
   # Native OIDC sign-in (pbx-lens -auth-oidc-*): a configured issuer must
   # render all five flags, keep the secret behind a systemd credential
@@ -2212,8 +2174,8 @@ let
 
   # Web edge = "external" (the nginx-exit foundations): renders NO nginx
   # vhost, forces no nginx, and emits the route table the host renders
-  # its edge from. The minimal webphone host (no dashboard/recordings/
-  # operator/messaging) carries the four always-on routes.
+  # its edge from. The minimal webphone host (no dashboard, no
+  # messaging) carries the four always-on routes.
   webEdgeExternalEval = nixpkgs.lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     modules = [
@@ -2536,8 +2498,6 @@ in
           identityOwnerCheck
           identitiesAbsentCheck
           faxCheck
-          smsStoreCheck
-          htpasswdWriterCheck
           agentCheck
           lensCheck
           recordingsDirCheck
@@ -2553,7 +2513,8 @@ in
           asrCheck
           asrNegativeCheck
           lensOidcCheck
-          operatorPortCheck
+          phoneApiCheck
+          lensHealthCheck
           lensOidcNoAuthCheck
           lensOidcEmptyGroupsCheck
           webEdgeExternalCheck
@@ -2745,7 +2706,7 @@ in
           *) echo "$webEdgeAcmeNegativeCheck"; exit 1 ;;
         esac
         # CRM + file-sourced TURN + messaging + whatsapp + identities + agent + lens wiring must land in the config.
-        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$smsStoreCheck" "$htpasswdWriterCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$operatorPortCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
+        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$phoneApiCheck" "$lensHealthCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
           case "$check" in
             PASS*) ;;
             *) echo "$check"; exit 1 ;;

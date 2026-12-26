@@ -207,7 +207,7 @@ tcp_probe 5080 "sip external"
 # Env-gated: PBX_EXTENSION + PBX_PASSWORD (both or none). Mints a real
 # session through the vhost (CSRF dance), reads the extension's voicemail
 # feed, and byte-range-fetches the first recording — asserting the SAME
-# 206 Range passthrough operator.nix pins inside the VM, from OFF-host,
+# 206 Range passthrough tests/webphone-phone-api.nix pins inside the VM, from OFF-host,
 # through the production caddy. Absent creds SKIP (a probe must never
 # invent credentials).
 if [ -n "${PBX_EXTENSION:-}" ] && [ -n "${PBX_PASSWORD:-}" ]; then
