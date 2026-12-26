@@ -463,6 +463,9 @@ Session proof (local reproduction), not a CI verdict: the lane is outside
    parallel fix (note 8), which unsets the variables at the top of the
    hook. The first gap is closed there; the other two stay, and the hook
    as `origin/master` has it carries all three.
+   → corrected again 02:00 CET, 2026-12-26: the line above dates
+   itself 21:55 CET, 2026-12-25. That clock time was written from
+   memory; the host read 01:45 CET, 2026-12-26 when it was checked.
 8. A parallel fix of the same hazard is being written on the deploy
    repo's local `master` (daemon commits since 2026-12-25 18:05, not on
    origin when this was written): its own `internal/gitenv`, an `unset`
