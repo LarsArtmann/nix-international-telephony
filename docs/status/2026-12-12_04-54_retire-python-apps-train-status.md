@@ -458,6 +458,11 @@ Session proof (local reproduction), not a CI verdict: the lane is outside
    with the branch's hook, or land the fixes first. The commit message of
    `9ff81146` says the port race refused two pushes in a row; one is
    on record, the third attempt's failing package is not in its tail.
+   → corrected 21:55 CET, 2026-12-25: at 21:43 CET the main checkout's
+   installed hook was replaced by the local-`master` version of the
+   parallel fix (note 8), which unsets the variables at the top of the
+   hook. The first gap is closed there; the other two stay, and the hook
+   as `origin/master` has it carries all three.
 8. A parallel fix of the same hazard is being written on the deploy
    repo's local `master` (daemon commits since 2026-12-25 18:05, not on
    origin when this was written): its own `internal/gitenv`, an `unset`
