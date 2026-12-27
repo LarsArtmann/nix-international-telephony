@@ -21,7 +21,7 @@ in
   name = "telephony-webphone-phone-api";
 
   nodes.machine =
-    { pkgs, ... }:
+    { ... }:
     {
       imports = common.baseNode;
 

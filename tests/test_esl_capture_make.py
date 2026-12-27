@@ -16,7 +16,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from tests import esl_capture, esl_capture_make
+from tests import esl_capture_make
 from tests.esl_capture import AUTH, EslCapture, load
 
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -48,7 +48,7 @@ class ScriptedEventSocket(threading.Thread):
             while True:
                 try:
                     chunk = conn.recv(4096)
-                except socket.timeout:
+                except TimeoutError:
                     return
                 if not chunk:
                     return
@@ -108,12 +108,8 @@ class CaptureMakerSpec(unittest.TestCase):
             self.assertEqual(code, 0, out)
             document = json.loads(out_file.read_text(encoding="utf-8"))
             self.assertEqual(out, out_file.read_text(encoding="utf-8"))
-        self.assertEqual(
-            list(document), ["capture", "date", "method", "greeting", "exchanges"]
-        )
-        self.assertEqual(
-            document["greeting"], load("esl-auth-exchange.json")["greeting"]
-        )
+        self.assertEqual(list(document), ["capture", "date", "method", "greeting", "exchanges"])
+        self.assertEqual(document["greeting"], load("esl-auth-exchange.json")["greeting"])
         self.assertEqual(document["exchanges"][0]["command"], "auth <PASSWORD>")
         self.assertEqual(
             document["exchanges"][0]["replies"],
@@ -205,9 +201,7 @@ class CaptureMakerFramingSpec(unittest.TestCase):
             esl_capture_make.content_length(b"Content-Type: api/response\nContent-Length: x\n\n")
 
     def test_a_header_without_a_length_has_none(self):
-        self.assertIsNone(
-            esl_capture_make.content_length(b"Content-Type: command/reply\nReply-Text: +OK\n\n")
-        )
+        self.assertIsNone(esl_capture_make.content_length(b"Content-Type: command/reply\nReply-Text: +OK\n\n"))
         self.assertEqual(
             esl_capture_make.content_length(b"Content-Type: api/response\nContent-Length: 41\n\n"),
             41,

@@ -101,7 +101,7 @@ def drain_terminator(sock):
                 return
             if chunk.strip(b"\r\n"):
                 raise FramingError("bytes other than a blank line followed an api body")
-    except socket.timeout:
+    except TimeoutError:
         return
     finally:
         sock.settimeout(READ_TIMEOUT)
