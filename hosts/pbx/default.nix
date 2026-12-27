@@ -6,7 +6,6 @@
 #   nixos-rebuild switch --flake .#pbx-prod --target-host root@pbx.example.com
 
 {
-  pkgs,
   config,
   modulesPath,
   ...
