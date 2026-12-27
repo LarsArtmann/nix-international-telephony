@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed (2026-12-26 — the train lands: three pulls merged, the deploy repo follows)
+
+- **The three upstream pulls are on their mains.** pbx-lens#20
+  (`8ff6a0dd`, merged as `11785d33`), webphone#323 (`004aca40`, merged
+  as `1a27ddbb`) and this repository's #10 (`7a1b877`, merged as
+  `66619b0a`) were merged in that order on 2026-12-26, on the owner's
+  word. The deploy repo's
+  Artmann-Technologies/pbx-artmann#60 carries the host config and
+  the relock onto these mains (merged as `a2a4c9ef` on 2026-12-27). The train's report
+  is archived with a verdict on every item; the session's own report is
+  `docs/status/2026-12-26_14-08_retire-python-apps-train-four-pulls-open-hook-incident-repaired-self-review.md`.
+
+### Fixed (2026-12-26 — one CI run in three on a loaded runner)
+
+- **`telephony-cdr-visibility` asserts the fields that prove a missed
+  call.** The suite read field 7 of the CDR row as billsec; in
+  `mod_cdr_csv`'s default template field 7 is duration, the parked
+  leg's wall time, which rounds to a second on a loaded runner (run
+  `51850570772`: an empty answer stamp, duration 1, billsec 0). The
+  assertion is the empty answer stamp at [5] and billsec 0 at [8]
+  (`e82456c`).
+
 ### Changed (2026-12-23 — `main` merged; both Go inputs relock onto the tips of their merge branches)
 
 - **The webphone input moves `c03e7a3a` -> `004aca40`, the pbx-lens

@@ -304,6 +304,13 @@ touching that area. The sharpest traps, inline:
   BEFORE the verification that proves it, and lands in the same
   commit — a verdict written after the fact is the `5f331e6`
   overclaim class.
+- A clock time or a count in a durable text comes from the command that
+  wrote the line, never from memory: `date` in the same command that
+  appends a time to a report (2026-12-26: a correction dated 21:55 CET
+  was written at 01:45 CET, and the repair cost a second CI hour), and
+  a number in a commit message cites the log it was counted from (the
+  same day, in the deploy repo: a message claims "two pushes in a row"
+  where the kept tails prove one).
 - Write verdicts into durable docs only after they exist (the
   2026-10-07 stash ritual held only because the commit was delayed).
 - Read-only probe discipline: CI logs are for TRIAGE, local
@@ -404,7 +411,14 @@ touching that area. The sharpest traps, inline:
   open-work sections (§b/§c/§f/§g; planning `## Step 2` M-tables); §a/§d/§e
   stay bare. An unstruck row carrying a routed verdict beats the
   row-uniformity heuristic; a stale marker gets a `→ corrected` append,
-  never a rewrite.
+  never a rewrite. A table in a scoped section needs a header the marker
+  gate reads as one (first cell `#`, `ID`, `Item`, `What`, `Task`, `Nr`,
+  `Aspect`, `Area`, `Layer`, `Name`, `Phase`, `Step`, `Cat`); any other
+  first cell is an unmarked item (2026-12-27: the train report's `Task
+  group` header was its sixty-first finding and became `Task`). Bare for
+  §a/§d/§e is prose only: `rows --strict` flags a wholly unstruck §a
+  table, whose rows strike as done (`session-proofed by the producing
+  session; hashes in-row`, the 2026-10-28 report).
 - The marker gates (`scripts/markers_check.py` + `checks.markers-check`)
   sweep content and run two git-history monotonicity arms (file-level, and
   per-item post-archive): a verdict count that drops and is never repaired
