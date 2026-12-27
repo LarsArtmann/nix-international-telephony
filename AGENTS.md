@@ -304,6 +304,13 @@ touching that area. The sharpest traps, inline:
   BEFORE the verification that proves it, and lands in the same
   commit — a verdict written after the fact is the `5f331e6`
   overclaim class.
+- A clock time or a count in a durable text comes from the command that
+  wrote the line, never from memory: `date` in the same command that
+  appends a time to a report (2026-12-26: a correction dated 21:55 CET
+  was written at 01:45 CET, and the repair cost a second CI hour), and
+  a number in a commit message cites the log it was counted from (the
+  same day, in the deploy repo: a message claims "two pushes in a row"
+  where the kept tails prove one).
 - Write verdicts into durable docs only after they exist (the
   2026-10-07 stash ritual held only because the commit was delayed).
 - Read-only probe discipline: CI logs are for TRIAGE, local
