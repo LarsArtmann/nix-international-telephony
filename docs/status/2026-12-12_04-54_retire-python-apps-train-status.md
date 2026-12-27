@@ -21,18 +21,18 @@ of writing (the `main.go` verb registration and the event-socket capture peer).
 
 ## a) Fully done (verified in this session)
 
-| Item | Proof |
-| --- | --- |
-| Dialplan engine `internal/dialplan` committed (`42acc15`) | after rebase: `go build ./...` 0, `go vet` 0, `go test ./internal/dialplan/` ok |
-| Recordings browser committed (`9ccb431`), goldens regenerated | after rebase: `go test ./internal/web/` ok (90 s), `TestSkipBodyCachingCoversTheRouteTable` 20 routes |
-| Both commits rebased onto lens main `a9eafad` and pushed on `go-apps-merge/operator-surfaces` | `git push` RC 0, worktree clean apart from the verb work |
-| `go.sum` drift restored (26 toolchain lines, saved as `go.sum.drift.patch`) | `git status` shows no `go.sum` |
-| Stack plan and the two 2026-12-11 reports committed (`ae5cb99`) and pushed on `go-apps-merge/retire-python-apps` | commit and push RC 0 |
-| Stack, webphone and pbx-artmann worktrees fast-forwarded to their main tips | `git merge --ff-only` RC 0 each |
-| Five CLI templates reviewed against the raise sites; `simulateHelpLine` const added, `WayOut` on all five | vet 0, `go test ./cmd/pbx-lens/` ok, lint log empty |
-| `cmd/pbx-lens/simulate.go` written (194 lines): `simulate`, `runSimulate`, JSON and text rendering over every outcome, target and trace type | vet 0, build 0, test 0; lint shows only the expected `unused` findings until the verb is registered |
-| Health spec `~/.cache/go-apps-merge/scratch/pbxhealth-spec.md` (296 lines, sections A to H, 15 decisions) | agent checks pass; read by the manager in full |
-| The stack check's exact fixture dialplan extracted without a build | `scratch/simfixture/dialplan/{default,public}.xml`, 193 and 16 lines, taken from the two store paths the check derivation names |
+| Item                                                                                                                                         | Proof                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Dialplan engine `internal/dialplan` committed (`42acc15`)                                                                                    | after rebase: `go build ./...` 0, `go vet` 0, `go test ./internal/dialplan/` ok                                                 |
+| Recordings browser committed (`9ccb431`), goldens regenerated                                                                                | after rebase: `go test ./internal/web/` ok (90 s), `TestSkipBodyCachingCoversTheRouteTable` 20 routes                           |
+| Both commits rebased onto lens main `a9eafad` and pushed on `go-apps-merge/operator-surfaces`                                                | `git push` RC 0, worktree clean apart from the verb work                                                                        |
+| `go.sum` drift restored (26 toolchain lines, saved as `go.sum.drift.patch`)                                                                  | `git status` shows no `go.sum`                                                                                                  |
+| Stack plan and the two 2026-12-11 reports committed (`ae5cb99`) and pushed on `go-apps-merge/retire-python-apps`                             | commit and push RC 0                                                                                                            |
+| Stack, webphone and pbx-artmann worktrees fast-forwarded to their main tips                                                                  | `git merge --ff-only` RC 0 each                                                                                                 |
+| Five CLI templates reviewed against the raise sites; `simulateHelpLine` const added, `WayOut` on all five                                    | vet 0, `go test ./cmd/pbx-lens/` ok, lint log empty                                                                             |
+| `cmd/pbx-lens/simulate.go` written (194 lines): `simulate`, `runSimulate`, JSON and text rendering over every outcome, target and trace type | vet 0, build 0, test 0; lint shows only the expected `unused` findings until the verb is registered                             |
+| Health spec `~/.cache/go-apps-merge/scratch/pbxhealth-spec.md` (296 lines, sections A to H, 15 decisions)                                    | agent checks pass; read by the manager in full                                                                                  |
+| The stack check's exact fixture dialplan extracted without a build                                                                           | `scratch/simfixture/dialplan/{default,public}.xml`, 193 and 16 lines, taken from the two store paths the check derivation names |
 
 ## b) Partially done
 
@@ -47,15 +47,15 @@ of writing (the `main.go` verb registration and the event-socket capture peer).
 
 ## c) Not started
 
-| Task group | Content |
-| --- | --- |
-| Lens CLI | `simulate_test.go`, the renderer test in `cli_messages_test.go`, hand run of the 12 lanes, commit and push |
-| Lens health package | `sofia.go`, `health.go` and their tests; `esl_test.go` |
-| Lens web | `/ops` health cards, `/frag/pbx-health`, `/api/pbx-health`, `/simulate` page, `server.go` mounts, `endpoints_test.go`, `caching_test.go`, goldens, serve flags (`-dialplan-dir`, `-esl-password-file`, `-esl-host`, `-esl-port`, `-units`, `-tls-cert-file`) |
-| Lens docs and gates | FEATURES, DOMAIN_LANGUAGE (Python differences table), CHANGELOG, AGENTS (budget 219 lines), nolint ledger check, pinned gates in `nix develop`, landing on main |
-| Webphone | phone API spec, config block, native `internal/pbx` behind the existing client interface, native routes replacing the `/phone-api/` proxy, tests, docs, gates |
-| Stack | `dialplan-sim` lanes on the lens binary, module switch (lens unit needs the event-socket password, `systemctl`, cert file), deletion of the two Python apps and five test modules plus their VM suites, docs, the relock commit |
-| pbx-artmann | config for the new lens surfaces, redirects for `pbx.artmann.tech/recordings/` and `/operator/`, landing |
+| Task group          | Content                                                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lens CLI            | `simulate_test.go`, the renderer test in `cli_messages_test.go`, hand run of the 12 lanes, commit and push                                                                                                                                                   |
+| Lens health package | `sofia.go`, `health.go` and their tests; `esl_test.go`                                                                                                                                                                                                       |
+| Lens web            | `/ops` health cards, `/frag/pbx-health`, `/api/pbx-health`, `/simulate` page, `server.go` mounts, `endpoints_test.go`, `caching_test.go`, goldens, serve flags (`-dialplan-dir`, `-esl-password-file`, `-esl-host`, `-esl-port`, `-units`, `-tls-cert-file`) |
+| Lens docs and gates | FEATURES, DOMAIN_LANGUAGE (Python differences table), CHANGELOG, AGENTS (budget 219 lines), nolint ledger check, pinned gates in `nix develop`, landing on main                                                                                              |
+| Webphone            | phone API spec, config block, native `internal/pbx` behind the existing client interface, native routes replacing the `/phone-api/` proxy, tests, docs, gates                                                                                                |
+| Stack               | `dialplan-sim` lanes on the lens binary, module switch (lens unit needs the event-socket password, `systemctl`, cert file), deletion of the two Python apps and five test modules plus their VM suites, docs, the relock commit                              |
+| pbx-artmann         | config for the new lens surfaces, redirects for `pbx.artmann.tech/recordings/` and `/operator/`, landing                                                                                                                                                     |
 
 ## d) Went wrong or was at risk
 
