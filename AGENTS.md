@@ -411,7 +411,14 @@ touching that area. The sharpest traps, inline:
   open-work sections (§b/§c/§f/§g; planning `## Step 2` M-tables); §a/§d/§e
   stay bare. An unstruck row carrying a routed verdict beats the
   row-uniformity heuristic; a stale marker gets a `→ corrected` append,
-  never a rewrite.
+  never a rewrite. A table in a scoped section needs a header the marker
+  gate reads as one (first cell `#`, `ID`, `Item`, `What`, `Task`, `Nr`,
+  `Aspect`, `Area`, `Layer`, `Name`, `Phase`, `Step`, `Cat`); any other
+  first cell is an unmarked item (2026-12-27: the train report's `Task
+  group` header was its sixty-first finding and became `Task`). Bare for
+  §a/§d/§e is prose only: `rows --strict` flags a wholly unstruck §a
+  table, whose rows strike as done (`session-proofed by the producing
+  session; hashes in-row`, the 2026-10-28 report).
 - The marker gates (`scripts/markers_check.py` + `checks.markers-check`)
   sweep content and run two git-history monotonicity arms (file-level, and
   per-item post-archive): a verdict count that drops and is never repaired
