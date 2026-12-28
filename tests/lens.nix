@@ -101,6 +101,12 @@ in
     machine.succeed(
         "systemctl cat pbx-lens | grep -F -- '-webhook-log /var/lib/telephony/telnyx-webhooks-ro/inbound.jsonl'"
     )
+    # The restart policy, rendered into the unit: without a Restart= a
+    # crashed or watchdog-killed lens stays dead (a 502 on the vhost)
+    # until a human switches. on-failure, not always, so a clean stop
+    # stays stopped.
+    machine.succeed("systemctl cat pbx-lens | grep -Fx 'Restart=on-failure'")
+    machine.succeed("systemctl cat pbx-lens | grep -Fx 'RestartSec=5s'")
     # is-active on a finished Type=oneshot reports "inactive" (exit 3),
     # so this reads the state string instead of requiring exit 0.
     acl_state = machine.execute(
