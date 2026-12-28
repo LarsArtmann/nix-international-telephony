@@ -27,7 +27,11 @@ managed, absent = untouched, report-only lanes never mutate):
       surface — the timed-dispatch lane, auto-minted on Default),
   13. number-level inbound call recording (account-wide: EVERY number
       the account holds converges to the pinned enabled/channels/format
-      triple — the portal's per-number "record inbound calls" section).
+      triple — the portal's per-number "record inbound calls" section),
+  14. the number deletion lock (unconditional: every number the
+      deployment OWNS converges to deletion_lock_enabled = true; an
+      unlocked number leaves the account with one DELETE call, and a
+      fresh purchase or port-in arrives unlocked).
 
 The desired state lives with the DEPLOYMENT, never in this public repo
 (DIDs, domains and resource ids are deployment facts). Expected shape,
@@ -1237,6 +1241,7 @@ def build_plan(state):
             )
 
     steps.extend(recording_steps(state))
+    steps.extend(deletion_lock_steps(state))
 
     return steps
 
@@ -1310,6 +1315,68 @@ def recording_steps(state):
                 "PATCH phone_number recording",
                 f"{row.get('phone_number')}: {detail}",
                 patch_recording,
+            )
+        )
+    return steps
+
+
+def owned_phone_numbers(state):
+    """The live number records this deployment owns.
+
+    Ownership rule, the narrowest one that covers every lane relying on a
+    number: the desired state NAMES the number (the core `phone_number`,
+    a `phone_numbers` row key, a `whatsapp_dids` entry) or the number is
+    ATTACHED live to the desired FQDN connection or the desired
+    messaging profile. Both halves are needed: a named number may not be
+    routed yet (a fresh order, a WhatsApp DID before its attach), and an
+    attached number may be absent from the desired state. Every other
+    number on the account is not this deployment's to touch.
+    """
+    named = {DESIRED["phone_number"]}
+    named.update((DESIRED.get("phone_numbers") or {}).keys())
+    named.update(whatsapp_dids())
+    connection_id = str(state.fqdn_connection["id"]) if state.fqdn_connection else None
+    profile_id = str(state.messaging_profile["id"]) if state.messaging_profile else None
+    owned = []
+    for record in state.phone_numbers:
+        if record.get("phone_number") in named:
+            owned.append(record)
+            continue
+        # str() on both sides: the summary views hand ids back as strings
+        # or numbers, and a null attachment is never ours.
+        on_connection = connection_id is not None and str(record.get("connection_id")) == connection_id
+        on_profile = profile_id is not None and str(record.get("messaging_profile_id")) == profile_id
+        if on_connection or on_profile:
+            owned.append(record)
+    return owned
+
+
+def deletion_lock_steps(state):
+    """Plan one PATCH per OWNED number whose deletion lock is off.
+
+    Unconditional by design (no desired key): the lock is a property of
+    every number this deployment relies on, not operator taste, and the
+    cost of an unlocked number is the number itself (one DELETE call).
+    Only an explicit true counts as locked, so a record carrying false or
+    no field at all (a fresh purchase, a port-in) is re-locked at the next
+    --apply. The step is NOT report-only: an unlocked owned number trips
+    --drift-exit-code like any other drift. The lane never deletes; its
+    only mutation is the lock PATCH.
+    """
+    steps = []
+    for record in owned_phone_numbers(state):
+        current = record.get("deletion_lock_enabled")
+        if current is True:
+            continue
+
+        def patch_lock(client, state, record=record):
+            client.patch(f"/phone_numbers/{record['id']}", {"deletion_lock_enabled": True})
+
+        steps.append(
+            Step(
+                "PATCH number deletion lock",
+                f"{record.get('phone_number')}: deletion_lock_enabled {current!r} -> True",
+                patch_lock,
             )
         )
     return steps
