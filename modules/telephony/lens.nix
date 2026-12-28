@@ -585,6 +585,11 @@ in
         # appkit sends READY=1 after the listener binds and STOPPING=1 at
         # the graceful drain; the binary feeds the watchdog at half this.
         WatchdogSec = "30";
+        # A crashed or watchdog-killed lens stayed dead until a system
+        # switch (December 2026: days behind a 502 vhost). on-failure,
+        # not always: a clean stop stays stopped.
+        Restart = "on-failure";
+        RestartSec = "5s";
         DynamicUser = true;
         StateDirectory = "pbx-lens";
         StateDirectoryMode = "0750";
