@@ -121,6 +121,9 @@ def number_record(connection_id=CREDENTIAL_CONNECTION_ID, profile_id=PROFILE_ID)
         "connection_id": connection_id,
         "messaging_profile_id": profile_id,
         "status": "active",
+        # Converged: an owned number carries its deletion lock (the lock
+        # lane plans a PATCH for anything but an explicit true).
+        "deletion_lock_enabled": True,
     }
 
 
@@ -1060,6 +1063,7 @@ class ReconcilerTests(unittest.TestCase):
                 "phone_number": "+15550100099",
                 "connection_id": "3053900000000000009",
                 "messaging_profile_id": None,
+                "deletion_lock_enabled": True,
             }
         )
         steps = self.run_plan(fake)
@@ -1094,7 +1098,9 @@ class ReconcilerTests(unittest.TestCase):
 
     def test_phone_numbers_map_unknown_connection_is_report_only(self):
         self.phone_map_desired({"connection": "ghost-connection"})
-        fake = self.phone_map_host({"id": self.EXTRA_NUMBER_ID, "phone_number": "+15550100099"})
+        fake = self.phone_map_host(
+            {"id": self.EXTRA_NUMBER_ID, "phone_number": "+15550100099", "deletion_lock_enabled": True}
+        )
         steps = self.run_plan(fake)
         self.assertEqual(len(steps), 1)
         self.assertTrue(steps[0].report_only)
@@ -1114,6 +1120,7 @@ class ReconcilerTests(unittest.TestCase):
                 "phone_number": "+15550100099",
                 "connection_id": CREATED_CONNECTION_ID,
                 "messaging_profile_id": PROFILE_ID,
+                "deletion_lock_enabled": True,
             }
         )
         steps = self.run_plan(fake)
@@ -1482,6 +1489,175 @@ class ReconcilerDriftTests(unittest.TestCase):
         steps = self.run_plan(fake)
         notice = next(step for step in steps if step.verb == "NOTICE retired_outbound_voice_profile")
         self.assertIn("still referenced by the desired state", notice.detail)
+
+
+class ReconcilerDeletionLockTests(unittest.TestCase):
+    """Family 14, the number deletion lock: every OWNED number converges to
+    deletion_lock_enabled = true (the Telnyx API reference's phone-number
+    field, PATCHed on /phone_numbers/<id>). Owned = named by the desired
+    state (core number, phone_numbers row, whatsapp_dids entry) or attached
+    to the desired connection or messaging profile; anything else on the
+    account is somebody else's number and stays untouched."""
+
+    run_plan = ReconcilerTests.run_plan
+    converged_host = ReconcilerTests.converged_host
+    LOCK_VERB = "PATCH number deletion lock"
+    LOCK_BODY = {"deletion_lock_enabled": True}
+    FOREIGN_CONNECTION_ID = "3053900000000000009"
+    FOREIGN_PROFILE_ID = "5f0e8d6a-1111-4a58-8f98-a0c7cb45acde"
+
+    @staticmethod
+    def other_record(number, record_id, lock=False, connection_id=None, profile_id=None):
+        """A second account number in the list endpoint's shape."""
+        return {
+            "id": record_id,
+            "record_type": "phone_number",
+            "phone_number": number,
+            "connection_id": connection_id,
+            "messaging_profile_id": profile_id,
+            "status": "active",
+            "deletion_lock_enabled": lock,
+        }
+
+    def lock_host(self, primary_lock, *others):
+        """A converged account whose primary number carries `primary_lock`
+        (None removes the field: a record without it reads as unlocked),
+        followed by `others` (full number records)."""
+        fake = self.converged_host()
+        primary = number_record(connection_id=CREATED_CONNECTION_ID)
+        if primary_lock is None:
+            del primary["deletion_lock_enabled"]
+        else:
+            primary["deletion_lock_enabled"] = primary_lock
+        fake.store["GET /phone_numbers?page[size]=100"] = {"data": [primary, *others]}
+        return fake
+
+    def main_against(self, fake, *flags):
+        """main() over the scripted sender: the real argparse and
+        exit-code path (mirrors test_drift_exit_code_gates_ci). DESIRED is
+        restored because load_desired rebinds the module global."""
+        backed = reconcile.TelnyxClient("test-key", sender=fake)
+        originals = (
+            reconcile.TelnyxClient,
+            reconcile.load_api_key,
+            reconcile.preflight,
+            reconcile.DESIRED,
+        )
+        try:
+            reconcile.TelnyxClient = lambda key: backed
+            reconcile.load_api_key = lambda path: ("test-key", path)
+            reconcile.preflight = lambda client: []
+            with tempfile.NamedTemporaryFile("w", suffix=".json") as desired_file:
+                json.dump(reconcile.DESIRED, desired_file)
+                desired_file.flush()
+                return reconcile.main(["--desired", desired_file.name, *flags])
+        finally:
+            (
+                reconcile.TelnyxClient,
+                reconcile.load_api_key,
+                reconcile.preflight,
+                reconcile.DESIRED,
+            ) = originals
+
+    def lock_details(self, steps):
+        return [step.detail for step in steps if step.verb == self.LOCK_VERB]
+
+    def test_unlocked_owned_number_plans_the_lock_and_fails_the_drift_gate(self):
+        # A fresh purchase or port-in arrives unlocked. The step is NOT
+        # report-only, so the nightly canary (dry-run + --drift-exit-code)
+        # exits 2 instead of shipping the gap invisibly.
+        fake = self.lock_host(False)
+        client = reconcile.TelnyxClient("test-key", sender=fake)
+        steps = reconcile.build_plan(reconcile.discover(client))
+        self.assertEqual(self.lock_details(steps), ["+15550100000: deletion_lock_enabled False -> True"])
+        self.assertEqual([step.verb for step in steps], [self.LOCK_VERB])
+        self.assertFalse(steps[0].report_only)
+        self.assertEqual(self.main_against(fake, "--drift-exit-code"), 2)
+        self.assertEqual(fake.log, [])  # a dry run mutates nothing
+
+    def test_locked_owned_number_plans_nothing_and_the_drift_gate_stays_green(self):
+        fake = self.lock_host(True)
+        self.assertEqual(self.run_plan(fake), [])
+        self.assertEqual(self.main_against(fake, "--drift-exit-code"), 0)
+
+    def test_apply_patches_exactly_the_lock_body(self):
+        # FakeTelnyx raises on any unscripted request, so a DELETE (or a
+        # second write) would fail the run: the passing run IS the
+        # lane-never-deletes proof.
+        fake = self.lock_host(False)
+        self.assertEqual(self.main_against(fake, "--apply"), 0)
+        self.assertEqual(fake.log, [("PATCH", f"/phone_numbers/{NUMBER_ID}", self.LOCK_BODY)])
+
+    def test_unowned_number_is_left_alone_even_when_unlocked(self):
+        # Not named by the desired state and attached to nothing of ours:
+        # a foreign connection, a foreign profile, or nothing at all.
+        foreign = (
+            self.other_record("+15550100001", "3053900000000000001", connection_id=self.FOREIGN_CONNECTION_ID),
+            self.other_record("+15550100002", "3053900000000000002", profile_id=self.FOREIGN_PROFILE_ID),
+            self.other_record("+15550100003", "3053900000000000003"),
+        )
+        fake = self.lock_host(True, *foreign)
+        self.assertEqual(self.run_plan(fake), [])
+        self.assertEqual(fake.log, [])
+        self.assertEqual(self.main_against(fake, "--drift-exit-code"), 0)
+
+    def test_number_attached_to_the_desired_connection_or_profile_is_owned(self):
+        # Unnamed by the desired state, but inbound voice (our connection)
+        # or SMS (our messaging profile) lands on it: ours to lock.
+        on_connection = self.other_record("+15550100001", "3053900000000000001", connection_id=CREATED_CONNECTION_ID)
+        on_profile = self.other_record("+15550100002", "3053900000000000002", profile_id=PROFILE_ID)
+        fake = self.lock_host(True, on_connection, on_profile)
+        steps = self.run_plan(fake)
+        self.assertEqual(
+            self.lock_details(steps),
+            [
+                "+15550100001: deletion_lock_enabled False -> True",
+                "+15550100002: deletion_lock_enabled False -> True",
+            ],
+        )
+        self.assertEqual(
+            fake.log,
+            [
+                ("PATCH", "/phone_numbers/3053900000000000001", self.LOCK_BODY),
+                ("PATCH", "/phone_numbers/3053900000000000002", self.LOCK_BODY),
+            ],
+        )
+
+    def test_number_named_by_the_desired_state_is_owned_before_it_is_routed(self):
+        # A fresh order sits on the account attached to nothing of ours
+        # yet: the phone_numbers row and the whatsapp_dids entry still
+        # make it ours, so the lock lands together with the routing PATCH.
+        extra = self.other_record("+15550100001", "3053900000000000001")
+        whatsapp_did = "+15550100002"
+        reconcile.DESIRED["phone_numbers"] = {extra["phone_number"]: {"connection": reconcile.DESIRED["connection_name"]}}
+        reconcile.DESIRED["whatsapp_dids"] = [whatsapp_did]
+        self.addCleanup(reconcile.DESIRED.pop, "phone_numbers", None)
+        self.addCleanup(reconcile.DESIRED.pop, "whatsapp_dids", None)
+        fake = self.lock_host(True, extra, self.other_record(whatsapp_did, "3053900000000000002"))
+        steps = self.run_plan(fake)
+        self.assertEqual(
+            self.lock_details(steps),
+            [
+                "+15550100001: deletion_lock_enabled False -> True",
+                f"{whatsapp_did}: deletion_lock_enabled False -> True",
+            ],
+        )
+        # The routing lane's attach PATCH rides the same run; the lock
+        # PATCHes target exactly the two named numbers.
+        locks = [entry for entry in fake.log if entry[2] == self.LOCK_BODY]
+        self.assertEqual(
+            [entry[1] for entry in locks],
+            ["/phone_numbers/3053900000000000001", "/phone_numbers/3053900000000000002"],
+        )
+        routing = next(entry for entry in fake.log if entry[1] == "/phone_numbers/3053900000000000001" and entry[0] == "PATCH" and "connection_id" in entry[2])
+        self.assertEqual(routing[2], {"connection_id": CREATED_CONNECTION_ID})
+
+    def test_record_without_the_lock_field_counts_as_unlocked(self):
+        # A response that omits the key is no proof of a lock.
+        fake = self.lock_host(None)
+        steps = self.run_plan(fake)
+        self.assertEqual(self.lock_details(steps), ["+15550100000: deletion_lock_enabled None -> True"])
+        self.assertEqual(fake.log, [("PATCH", f"/phone_numbers/{NUMBER_ID}", self.LOCK_BODY)])
 
 
 if __name__ == "__main__":
