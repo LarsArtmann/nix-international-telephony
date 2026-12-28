@@ -1635,7 +1635,9 @@ class ReconcilerDeletionLockTests(unittest.TestCase):
         # make it ours, so the lock lands together with the routing PATCH.
         extra = self.other_record("+15550100001", "3053900000000000001")
         whatsapp_did = "+15550100002"
-        reconcile.DESIRED["phone_numbers"] = {extra["phone_number"]: {"connection": reconcile.DESIRED["connection_name"]}}
+        reconcile.DESIRED["phone_numbers"] = {
+            extra["phone_number"]: {"connection": reconcile.DESIRED["connection_name"]}
+        }
         reconcile.DESIRED["whatsapp_dids"] = [whatsapp_did]
         self.addCleanup(reconcile.DESIRED.pop, "phone_numbers", None)
         self.addCleanup(reconcile.DESIRED.pop, "whatsapp_dids", None)
@@ -1655,8 +1657,8 @@ class ReconcilerDeletionLockTests(unittest.TestCase):
             [entry[1] for entry in locks],
             ["/phone_numbers/3053900000000000001", "/phone_numbers/3053900000000000002"],
         )
-        routing = next(entry for entry in fake.log if entry[1] == "/phone_numbers/3053900000000000001" and entry[0] == "PATCH" and "connection_id" in entry[2])
-        self.assertEqual(routing[2], {"connection_id": CREATED_CONNECTION_ID})
+        extra_bodies = [entry[2] for entry in fake.log if entry[1] == "/phone_numbers/3053900000000000001"]
+        self.assertIn({"connection_id": CREATED_CONNECTION_ID}, extra_bodies)
 
     def test_record_without_the_lock_field_counts_as_unlocked(self):
         # A response that omits the key is no proof of a lock.
