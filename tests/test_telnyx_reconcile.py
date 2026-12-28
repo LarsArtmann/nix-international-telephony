@@ -1493,11 +1493,17 @@ class ReconcilerDriftTests(unittest.TestCase):
 
 class ReconcilerDeletionLockTests(unittest.TestCase):
     """Family 14, the number deletion lock: every OWNED number converges to
-    deletion_lock_enabled = true (the Telnyx API reference's phone-number
-    field, PATCHed on /phone_numbers/<id>). Owned = named by the desired
-    state (core number, phone_numbers row, whatsapp_dids entry) or attached
-    to the desired connection or messaging profile; anything else on the
-    account is somebody else's number and stays untouched."""
+    deletion_lock_enabled = true. Owned = named by the desired state (core
+    number, phone_numbers row, whatsapp_dids entry) or attached to the
+    desired connection or messaging profile; anything else on the account
+    is somebody else's number and stays untouched.
+
+    Field provenance (no wire capture, keyed cloud API): transcribed from
+    the Telnyx API reference, phone-number configurations, read
+    2026-12-28. "Update a phone number" (PATCH /phone_numbers/{id}) takes
+    deletion_lock_enabled (boolean, default false); the list endpoint's
+    PhoneNumberDetailed carries it as a REQUIRED response property, so the
+    lane needs no extra discovery read."""
 
     run_plan = ReconcilerTests.run_plan
     converged_host = ReconcilerTests.converged_host
