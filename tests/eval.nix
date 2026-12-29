@@ -1441,18 +1441,21 @@ let
   # off keeps the needle short): no nixosSystem, no build.
   agentDialplanText =
     agent:
-    (import ../modules/freeswitch.nix {
-      inherit (pkgs) lib;
-      inherit pkgs;
-    })
-      {
-        domain = "eval.test";
-        extensions = { };
-        eventSocketPassword = "eval";
-        enableRecording = false;
-        inherit agent;
-      }
-      ."dialplan/default.xml".text;
+    let
+      config =
+        (import ../modules/freeswitch.nix {
+          inherit (pkgs) lib;
+          inherit pkgs;
+        })
+        {
+          domain = "eval.test";
+          extensions = { };
+          eventSocketPassword = "eval";
+          enableRecording = false;
+          inherit agent;
+        };
+    in
+    config."dialplan/default.xml".text;
   agentBase = {
     extension = "9100";
     answerDids = [ ];
