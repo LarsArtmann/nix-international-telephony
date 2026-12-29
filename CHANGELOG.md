@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-29 — the health check fails on an agent whose greeting never rendered)
+
+- **`telephony-health` fails when the agent's `/health` carries
+  `greeting_rendered` false, and equally when the field is missing or
+  the body is not JSON.** A fail-closed agent still answers 200 with
+  `esl` true, so on 2026-12-29 it read healthy while it answered every
+  call with a tone and transferred it with zero turns. The journal line
+  names the state, the payload's `last_error` and the fix
+  (`journalctl -u telephony-agent`). Proven in `tests/monitoring.nix`
+  against the real agent booting on a PLACEHOLDER key and against
+  canned loopback payloads.
+
 ### Fixed (2026-12-29 — the voice agent's Gemini requests no longer carry a field the API refuses)
 
 - **`speak()` and `transcribe()` send only the shapes the live API
