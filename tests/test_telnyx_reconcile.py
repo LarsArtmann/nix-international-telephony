@@ -54,7 +54,9 @@ class FakeTelnyx:
 
     Capture: no wire capture (keyed cloud API) — answer shapes transcribed from the
     Telnyx API reference, docs/providers/telnyx.md; the real webhook SIGNATURE wire is
-    pinned by tests/sign_webhook.py and the 40008 window shape by docs/providers/telnyx.md."""
+    pinned by tests/sign_webhook.py and the 40008 window shape by docs/providers/telnyx.md.
+    The method set on /ai/assistants/{id} (GET, POST, DELETE; no PATCH route) is
+    transcribed from team-telnyx/openapi openapi/spec3.json (fetched 2026-12-29)."""
 
     def __init__(self, connections, fqdns, number, profiles, whatsapp=None, fail_paths=None, numbers=None):
         self.fail_paths = fail_paths or {}
@@ -94,6 +96,10 @@ class FakeTelnyx:
                 self.log.append((method, path, body))
                 return 200, {"data": {"id": "patched"}}
             raise AssertionError(f"unexpected {key}")
+        if path.startswith("/ai/assistants/") and method == "PATCH":
+            # No more permissive than the wire: the assistant endpoint
+            # answers no PATCH, so a lane that writes one fails here.
+            raise AssertionError(f"{key}: the assistant endpoint has no PATCH route")
         if method in ("POST", "PATCH"):
             self.log.append((method, path, body))
             if method == "POST":
@@ -535,7 +541,12 @@ class ReconcilerTests(unittest.TestCase):
         steps = self.run_plan(fake)
         self.assertEqual(steps, [])
 
-    def test_ai_assistant_model_drift_plans_patch(self):
+    def test_ai_assistant_model_drift_writes_post_update(self):
+        # A model drift is written as a POST update of the stored assistant
+        # carrying the drift key as its top-level `model` field: the
+        # endpoint lists GET, POST and DELETE only (no PATCH route), the
+        # same update the greeting-delay lane rides. The step keeps its
+        # `PATCH ai_assistant` label (a planned write, not the HTTP verb).
         reconcile.DESIRED["ai_assistants"] = [{"name": "Woolly", "model": "kimi"}]
         self.addCleanup(reconcile.DESIRED.pop, "ai_assistants", None)
         fake = self.converged_host(
@@ -544,8 +555,36 @@ class ReconcilerTests(unittest.TestCase):
         steps = self.run_plan(fake)
         self.assertEqual(len(steps), 1)
         self.assertEqual(steps[0].verb, "PATCH ai_assistant")
+        self.assertEqual(steps[0].detail, "Woolly: model 'gemini' -> 'kimi'")
         self.assertFalse(steps[0].report_only)
-        self.assertEqual(fake.log, [("PATCH", "/ai/assistants/a1", {"model": "kimi"})])
+        self.assertEqual(fake.log, [("POST", "/ai/assistants/a1", {"model": "kimi"})])
+
+    def test_ai_assistant_lanes_never_patch(self):
+        # Model drift AND a declared greeting delay on one assistant: two
+        # planned writes, both POST to the assistant, and no PATCH on an
+        # /ai/assistants path anywhere (the stub refuses one outright).
+        reconcile.DESIRED["ai_assistants"] = [{"name": "Woolly", "model": "kimi", "greeting_delay_ms": 1500}]
+        self.addCleanup(reconcile.DESIRED.pop, "ai_assistants", None)
+        fake = self.converged_host(
+            **{"GET /ai/assistants?page[size]=100": {"data": [{"id": "a1", "name": "Woolly", "model": "gemini"}]}}
+        )
+        steps = self.run_plan(fake)
+        self.assertEqual(
+            [step.detail for step in steps],
+            [
+                "Woolly: model 'gemini' -> 'kimi'",
+                "Woolly: telephony_settings.greeting_delay_ms absent (platform default 250 ms) -> 1500",
+            ],
+        )
+        self.assertEqual({step.verb for step in steps}, {"PATCH ai_assistant"})
+        self.assertEqual(
+            fake.log,
+            [
+                ("POST", "/ai/assistants/a1", {"model": "kimi"}),
+                ("POST", "/ai/assistants/a1", {"telephony_settings": {"greeting_delay_ms": 1500}}),
+            ],
+        )
+        self.assertNotIn("PATCH", [method for method, _path, _body in fake.log])
 
     def test_ai_assistant_missing_is_report_only(self):
         reconcile.DESIRED["ai_assistants"] = [{"name": "Woolly", "model": "kimi"}]
