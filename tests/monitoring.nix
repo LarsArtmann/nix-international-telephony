@@ -163,6 +163,9 @@ in
 
     def fails_with(body, message):
         healthy.succeed(f"printf '%s' '{body}' > /tmp/agent-health-body")
+        # Three starts in a row would trip systemd's start limit; the
+        # counter is reset so each canned payload gets its own verdict.
+        healthy.succeed("systemctl reset-failed telephony-health.service")
         healthy.wait_until_fails("systemctl start telephony-health.service")
         journal = healthy.succeed("journalctl -u telephony-health --no-pager | tail -5")
         assert message in journal, journal
