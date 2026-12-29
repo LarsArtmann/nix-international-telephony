@@ -16,6 +16,10 @@
 #     therefore requires recording.enable; this service only writes
 #     per-turn WAVs (deleted after transcription) and the JSONL
 #     transcript next to the call recording.
+#   * A call the agent cannot finish (time cap, three silent turns, a
+#     model or handler error, no transferDestination) is handed to the
+#     voicemail deposit the dialplan generates for agent.voicemailMember
+#     instead of a hangup; null keeps the hangup those paths always had.
 #   * Secrets ride $CREDENTIALS_DIRECTORY (LoadCredential): the Gemini API
 #     key, the event-socket password and the system prompt (the
 #     agent's brain, read per call so an edit plus a unit restart
@@ -73,6 +77,10 @@ in
         ) cfg.agent.answerDids;
         message = "services.telephony.agent.answerDids: every DID must be the did of a configured gateway (the interception happens in the public dialplan's DID handling).";
       }
+      {
+        assertion = cfg.agent.voicemailMember == null || cfg.extensions ? ${cfg.agent.voicemailMember};
+        message = "services.telephony.agent.voicemailMember must be a defined extension (the deposit goes into that extension's mailbox, the same rule ring-group members follow).";
+      }
     ];
 
     warnings = lib.mkIf (cfg.agent.transferDestination == null) [
@@ -97,6 +105,11 @@ in
         AGENT_GREETING = cfg.agent.greeting;
         AGENT_TRANSFER_DESTINATION =
           if cfg.agent.transferDestination != null then cfg.agent.transferDestination else "";
+        # The dialplan destination of the voicemail deposit generated for
+        # agent.voicemailMember (modules/freeswitch.nix names it the same
+        # way); empty = the failure paths hang the caller up.
+        AGENT_VOICEMAIL_DESTINATION =
+          if cfg.agent.voicemailMember != null then "voicemail_${cfg.agent.voicemailMember}" else "";
         AGENT_MAX_TURNS = toString cfg.agent.maxTurns;
         AGENT_TURN_MAX_SECONDS = toString cfg.agent.turnMaxSeconds;
         AGENT_MAX_CALL_SECONDS = toString cfg.agent.maxCallSeconds;
