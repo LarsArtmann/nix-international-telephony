@@ -13,7 +13,10 @@ conversations with Google's Gemini models:
      answer (chat) -> speak the answer (Gemini 3.8 text-to-speech)"
      until the caller or the model ends the call ([ACTION: end]) or
      asks for a human ([ACTION: transfer] -> uuid_transfer to
-     AGENT_TRANSFER_DESTINATION).
+     AGENT_TRANSFER_DESTINATION). A call the agent cannot finish (time
+     cap, silence, an error, no human destination) is handed to the
+     voicemail deposit behind AGENT_VOICEMAIL_DESTINATION when the
+     module configured one, and hung up otherwise.
   3. Every turn is appended to a JSONL transcript next to the call
      recording; the per-turn audio files are deleted after
      transcription (the full-call recording is the permanent record).
@@ -329,7 +332,7 @@ class Agent:
                     empty_turns += 1
                     if empty_turns >= 3:
                         self._speak_line(call, fallback_line(call.language, "silence"))
-                        self._hangup(call)
+                        self._to_voicemail_or_hangup(call)
                         self._transcribe_line(transcript_path, {"type": "end", "reason": "silence"})
                         return
                     continue
@@ -372,13 +375,13 @@ class Agent:
                 self._route_transfer_or_end(call, transcript_path)
             else:
                 self._speak_line(call, fallback_line(call.language, "time_up"))
-                self._hangup(call)
+                self._to_voicemail_or_hangup(call)
                 self._transcribe_line(transcript_path, {"type": "end", "reason": "turn_or_time_limit"})
         except Exception as error:  # noqa: BLE001 - one bad call must not kill the agent
             self.last_error = f"call {call.uuid}: {error}"
-            log(f"call {call.uuid}: handler failed ({type(error).__name__}: {error}); hanging up")
+            log(f"call {call.uuid}: handler failed ({type(error).__name__}: {error}); ending the call")
             try:
-                self._hangup(call)
+                self._to_voicemail_or_hangup(call)
             except Exception as hangup_error:  # noqa: BLE001 - the cleanup best effort
                 log(f"call {call.uuid}: hangup after handler failure failed: {hangup_error}")
             try:
@@ -396,10 +399,10 @@ class Agent:
             self._transcribe_line(transcript_path, {"type": "end", "reason": "transferred"})
         elif not forced:
             self._speak_line(call, fallback_line(call.language, "goodbye"))
-            self._hangup(call)
+            self._to_voicemail_or_hangup(call)
             self._transcribe_line(transcript_path, {"type": "end", "reason": "transfer_unavailable"})
         else:
-            self._hangup(call)
+            self._to_voicemail_or_hangup(call)
             self._transcribe_line(transcript_path, {"type": "end", "reason": "error_farewell"})
 
     def _finish_call(self, call, transcript_path, reason):
@@ -410,7 +413,7 @@ class Agent:
             # Fail-closed with zero Gemini involvement: a tone, then
             # goodbye. No API key means no speech, not a broken promise.
             self._broadcast(call, None)
-            self._hangup(call)
+            self._to_voicemail_or_hangup(call)
         self._transcribe_line(transcript_path, {"type": "end", "reason": reason})
 
     def _record_turn(self, call, index):
@@ -515,6 +518,35 @@ class Agent:
         destination = self.config.transfer_destination
         log(f"call {call.uuid}: transferring to {destination}")
         self.esl.command(f"uuid_transfer {call.uuid} {destination} XML default")
+
+    def _to_voicemail_or_hangup(self, call):
+        """How a call the agent cannot finish leaves. With the voicemail
+        deposit the module generates for services.telephony.agent.
+        voicemailMember the caller is handed there instead of being cut
+        off (the mailbox the human ring group's no-answer uses); only a
+        refused handover falls back to the hangup, so a caller is never
+        left parked. A channel that is already gone is left alone. Without
+        a deposit this is the hangup it always was."""
+        destination = self.config.voicemail_destination
+        if not destination:
+            self._hangup(call)
+            return
+        if call.hungup.is_set():
+            log(f"call {call.uuid}: caller already gone, nothing to hand to voicemail")
+            return
+        log(f"call {call.uuid}: handing the caller to voicemail {destination}")
+        try:
+            self.esl.command(f"uuid_transfer {call.uuid} {destination} XML default")
+            return
+        except (ESLCommandError, ConnectionError, OSError, TimeoutError) as error:
+            # -ERR No Such Channel is the caller leaving inside this very
+            # race; anything else (a dead socket, a refused transfer) must
+            # not leave the caller parked on a dead conversation.
+            log(f"call {call.uuid}: voicemail handover failed ({error}); hanging up instead")
+        try:
+            self._hangup(call)
+        except (ESLCommandError, ConnectionError, OSError, TimeoutError) as error:
+            log(f"call {call.uuid}: hangup after the failed voicemail handover failed too: {error}")
 
     def _hangup(self, call):
         log(f"call {call.uuid}: hanging up")
