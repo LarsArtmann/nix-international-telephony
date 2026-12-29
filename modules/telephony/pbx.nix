@@ -96,7 +96,7 @@ let
     agent =
       if cfg.agent.enable then
         {
-          inherit (cfg.agent) extension answerDids accountcode;
+          inherit (cfg.agent) extension answerDids accountcode voicemailMember;
           languagesByDid = cfg.agent.languageByDid;
           greetingsByDid = cfg.agent.greetingByDid;
         }

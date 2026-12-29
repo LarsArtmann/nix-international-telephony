@@ -91,7 +91,9 @@
   #   { extension; answerDids; accountcode; languagesByDid; greetingsByDid; }
   # the extension answers, records and parks for the telephony-agent
   # service, and the listed gateway DIDs transfer here (public context)
-  # ahead of their didDestination.
+  # ahead of their didDestination. A voicemailMember adds the deposit
+  # extension the agent hands a call it cannot finish to (see
+  # agentVoicemailEntry).
   agent ? null,
   # Path to the vanilla template's conference.conf.xml (the upstream
   # services.freeswitch module's configTemplate). When set, the module
@@ -424,7 +426,9 @@ let
   # AI voice agent: answer, record like every other dialplan path, then
   # park — the telephony-agent service picks the channel up from the
   # event socket (the ai_agent variable marks it) and drives the turn
-  # loop. Parked channels sit in silence between turns.
+  # loop. Parked channels sit in silence between turns. The agent's
+  # voicemail deposit rides the same block, so a tree without a member
+  # renders exactly as before the option existed.
   agentEntry = optionalString (agent != null) ''
     <extension name="ai_agent">
       <condition field="destination_number" expression="^${escapeXML agent.extension}$">
@@ -433,6 +437,27 @@ let
         ${optionalString enableRecording (recordingActions "ai_agent")}
         <action application="set" data="ai_agent=1"/>
         <action application="park"/>
+      </condition>
+    </extension>
+  ''
+  + agentVoicemailEntry;
+
+  # The agent's voicemail deposit (agent.voicemailMember; not rendered
+  # without one): the telephony-agent service transfers a call it cannot
+  # finish — time cap, silence, an error, no human destination — here
+  # over the event socket instead of hanging the caller up, so the caller
+  # keeps the chance to leave a message in the mailbox the ring group's
+  # no-answer uses. Scoped like every other voicemail deposit of this
+  # module (the default context only, never the public one) and shaped
+  # like their fall-through (answer, a beat, voicemail). The destination
+  # carries letters, so no phone dials it: only the transfer reaches it.
+  agentVoicemailEntry =
+    optionalString (agent != null && agent ? voicemailMember && agent.voicemailMember != null) ''
+    <extension name="ai_agent_voicemail">
+      <condition field="destination_number" expression="^voicemail_${escapeXML agent.voicemailMember}$">
+        <action application="answer"/>
+        <action application="sleep" data="1000"/>
+        <action application="voicemail" data="default ''$''${domain} ${agent.voicemailMember}"/>
       </condition>
     </extension>
   '';
