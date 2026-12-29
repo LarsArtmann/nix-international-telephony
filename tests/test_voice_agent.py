@@ -5,6 +5,9 @@
 # a real API key, transfer on [ACTION: transfer] / DTMF 0, hangup on
 # [ACTION: end], silence and turn caps) against stub collaborators.
 # Stdlib only, like the service itself.
+#
+# VoicemailHandoverSpec covers the failure paths' exit once the module
+# generates a voicemail deposit for agent.voicemailMember.
 
 import base64
 import gc
@@ -188,6 +191,30 @@ def run_call(agent, call):
     thread.start()
     thread.join(timeout=10)
     return thread
+
+
+def trace_socket(agent):
+    """Record the agent's event-socket traffic in issue order, playback
+    executes and api commands alike, so a test can pin which came last."""
+    timeline = []
+    execute, command = agent.esl.sendmsg_execute, agent.esl.command
+
+    def traced_execute(uuid, app, arg, **kwargs):
+        timeline.append(("execute", app))
+        return execute(uuid, app, arg, **kwargs)
+
+    def traced_command(text):
+        timeline.append(("command", text))
+        return command(text)
+
+    agent.esl.sendmsg_execute = traced_execute
+    agent.esl.command = traced_command
+    return timeline
+
+
+def channel_commands(agent, uuid):
+    """The api commands addressing one channel, in issue order."""
+    return [command for command in agent.esl.commands if f" {uuid} " in command]
 
 
 class WavTest(unittest.TestCase):
@@ -1206,6 +1233,195 @@ class AgentLoopTest(unittest.TestCase):
             self.assertNotIn("uuid-midrec", agent.active)
             transcript = self.read_transcript(tmpdir, "uuid-midrec")
             self.assertIn("hung up during record", transcript[-1].get("reason", ""))
+
+
+class VoicemailHandoverSpec(unittest.TestCase):
+    """The exit of every failure path once the module generates a voicemail
+    deposit (services.telephony.agent.voicemailMember ->
+    AGENT_VOICEMAIL_DESTINATION): the caller is handed to that dialplan
+    destination instead of being cut off, so a call the agent could not
+    finish reaches a mailbox the way a ring group's no-answer does. The
+    model's own end directive and the human transfer stay what they were,
+    and without a deposit every path hangs up as before."""
+
+    DEPOSIT = "voicemail_1000"
+
+    def make_agent(self, tmpdir, deposit=DEPOSIT, **overrides):
+        if deposit is not None:
+            overrides["AGENT_VOICEMAIL_DESTINATION"] = deposit
+        return AgentLoopTest.make_agent(self, tmpdir, env_overrides=overrides)
+
+    def handover(self, uuid):
+        return f"uuid_transfer {uuid} {self.DEPOSIT} XML default"
+
+    def read_transcript(self, tmpdir, uuid):
+        return AgentLoopTest.read_transcript(self, tmpdir, uuid)
+
+    def test_time_cap_hands_the_caller_to_voicemail_after_the_farewell(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = self.make_agent(tmpdir, AGENT_MAX_CALL_SECONDS="0")
+            timeline = trace_socket(agent)
+            run_call(agent, voice_agent.CallState("uuid-timeup-vm", agent.config))
+            # The farewell plays to its completion first; the transfer is
+            # the channel's last command and no kill follows it.
+            self.assertEqual(
+                timeline[-2:],
+                [("execute", "playback"), ("command", self.handover("uuid-timeup-vm"))],
+            )
+            self.assertEqual(channel_commands(agent, "uuid-timeup-vm"), [self.handover("uuid-timeup-vm")])
+            self.assertEqual(agent.active, {})
+            transcript = self.read_transcript(tmpdir, "uuid-timeup-vm")
+            self.assertEqual(transcript[-1]["reason"], "turn_or_time_limit")
+
+    def test_three_silent_turns_hand_the_caller_to_voicemail(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = self.make_agent(tmpdir)
+            agent.esl.record_bytes = 0  # the turn recorder stays silent
+            run_call(agent, voice_agent.CallState("uuid-silent-vm", agent.config))
+            self.assertEqual(len(agent.esl.record_starts()), 3)
+            self.assertEqual(channel_commands(agent, "uuid-silent-vm")[-1], self.handover("uuid-silent-vm"))
+            self.assertEqual(agent.active, {})
+            transcript = self.read_transcript(tmpdir, "uuid-silent-vm")
+            self.assertEqual(transcript[-1]["reason"], "silence")
+
+    def test_handler_exception_hands_the_caller_to_voicemail(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = self.make_agent(tmpdir)
+
+            class ExplodingSpeaker(FakeGemini):
+                def speak(self, text, language=None):
+                    raise RuntimeError("tts engine exploded")
+
+            agent.gemini = ExplodingSpeaker(["hello"])
+            run_call(agent, voice_agent.CallState("uuid-crash-vm", agent.config))
+            self.assertEqual(channel_commands(agent, "uuid-crash-vm")[-1], self.handover("uuid-crash-vm"))
+            self.assertEqual(agent.active, {})
+            transcript = self.read_transcript(tmpdir, "uuid-crash-vm")
+            self.assertEqual(transcript[-1]["reason"], "error: tts engine exploded")
+
+    def test_chat_error_without_a_human_destination_hands_the_caller_to_voicemail(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+
+            class FailingChat(FakeGemini):
+                def chat(self, system_prompt, turns):
+                    raise voice_agent.GeminiError("model down")
+
+            agent = self.make_agent(tmpdir, gemini=FailingChat(["hello"]), transfer_destination="")
+            run_call(agent, voice_agent.CallState("uuid-chaterr-vm", agent.config))
+            self.assertEqual(channel_commands(agent, "uuid-chaterr-vm")[-1], self.handover("uuid-chaterr-vm"))
+            spoken = [call[1] for call in agent.gemini.calls if call[0] == "speak"]
+            self.assertIn(voice_agent.fallback_line("en-US", "chat_error_end"), spoken)
+            transcript = self.read_transcript(tmpdir, "uuid-chaterr-vm")
+            self.assertEqual(transcript[-1]["reason"], "error_farewell")
+
+    def test_transfer_request_without_a_human_destination_hands_the_caller_to_voicemail(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gemini = FakeGemini(["hello", "One moment. [ACTION: transfer]"])
+            agent = self.make_agent(tmpdir, gemini=gemini, transfer_destination="")
+            run_call(agent, voice_agent.CallState("uuid-notransfer-vm", agent.config))
+            self.assertEqual(
+                channel_commands(agent, "uuid-notransfer-vm")[-1],
+                self.handover("uuid-notransfer-vm"),
+            )
+            spoken = [call[1] for call in agent.gemini.calls if call[0] == "speak"]
+            self.assertIn(voice_agent.fallback_line("en-US", "goodbye"), spoken)
+            transcript = self.read_transcript(tmpdir, "uuid-notransfer-vm")
+            self.assertEqual(transcript[-1]["reason"], "transfer_unavailable")
+
+    def test_unconfigured_agent_hands_the_caller_to_voicemail(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            write_credential(tmpdir, "gemini_key", "PLACEHOLDER-OWNER-MUST-REPLACE")
+            write_credential(tmpdir, "esl_pass", "pw")
+            write_credential(tmpdir, "system_prompt", "be helpful")
+            env = agent_config(tmpdir, AGENT_VOICEMAIL_DESTINATION=self.DEPOSIT)
+            with mock.patch.dict(os.environ, env):
+                config = voice_agent.Config()
+            agent = voice_agent.Agent(config, FakeGemini())
+            agent.esl = StubEsl()
+            agent.greeting_wav = None
+            run_call(agent, voice_agent.CallState("uuid-ph-vm", agent.config))
+            self.assertEqual(agent.esl.commands[-1], self.handover("uuid-ph-vm"))
+            self.assertEqual(agent.gemini.calls, [], "no Gemini call may happen without a key")
+            transcript = self.read_transcript(tmpdir, "uuid-ph-vm")
+            self.assertEqual(transcript[-1]["reason"], "not_configured")
+
+    def test_refused_handover_falls_back_to_the_hangup(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = self.make_agent(tmpdir, AGENT_MAX_CALL_SECONDS="0")
+            command = agent.esl.command
+
+            def refusing_command(text):
+                # The real client raises ESLCommandError on a -ERR answer
+                # (EslClientTest pins it); the kill must still go out.
+                if text.startswith("uuid_transfer"):
+                    raise voice_agent.ESLCommandError("-ERR refused")
+                return command(text)
+
+            agent.esl.command = refusing_command
+            run_call(agent, voice_agent.CallState("uuid-refused-vm", agent.config))
+            self.assertEqual(
+                channel_commands(agent, "uuid-refused-vm"),
+                ["uuid_kill uuid-refused-vm normal_clearing"],
+                "a caller whose handover was refused must not be left parked",
+            )
+            self.assertEqual(agent.active, {})
+            transcript = self.read_transcript(tmpdir, "uuid-refused-vm")
+            self.assertEqual(transcript[-1]["reason"], "turn_or_time_limit")
+
+    def test_a_caller_already_gone_is_not_transferred(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = self.make_agent(tmpdir, AGENT_MAX_CALL_SECONDS="0")
+            call = voice_agent.CallState("uuid-gone-vm", agent.config)
+            call.hungup.set()  # the CHANNEL_HANGUP event arrived before the exit ran
+            run_call(agent, call)
+            self.assertEqual(
+                channel_commands(agent, "uuid-gone-vm"),
+                [],
+                "nothing may be sent for a channel that no longer exists",
+            )
+            self.assertEqual(agent.active, {})
+            transcript = self.read_transcript(tmpdir, "uuid-gone-vm")
+            self.assertEqual(transcript[-1]["reason"], "turn_or_time_limit")
+
+    def test_without_a_deposit_the_time_cap_hangs_up_as_before(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            agent = self.make_agent(
+                tmpdir,
+                deposit=None,
+                AGENT_VOICEMAIL_DESTINATION="",
+                AGENT_MAX_CALL_SECONDS="0",
+            )
+            self.assertEqual(agent.config.voicemail_destination, "")
+            run_call(agent, voice_agent.CallState("uuid-plain-vm", agent.config))
+            self.assertEqual(
+                channel_commands(agent, "uuid-plain-vm"),
+                ["uuid_kill uuid-plain-vm normal_clearing"],
+            )
+
+    def test_the_model_transfer_still_goes_to_the_human_destination(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gemini = FakeGemini(["hello", "Connecting you. [ACTION: transfer]"])
+            agent = self.make_agent(tmpdir, gemini=gemini)
+            run_call(agent, voice_agent.CallState("uuid-human-vm", agent.config))
+            self.assertEqual(
+                channel_commands(agent, "uuid-human-vm")[-1],
+                "uuid_transfer uuid-human-vm 2000 XML default",
+            )
+            self.assertNotIn(self.DEPOSIT, " ".join(agent.esl.commands))
+            transcript = self.read_transcript(tmpdir, "uuid-human-vm")
+            self.assertEqual(transcript[-1]["reason"], "transferred")
+
+    def test_the_model_end_directive_still_hangs_up(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gemini = FakeGemini(["hello", "Goodbye now. [ACTION: end]"])
+            agent = self.make_agent(tmpdir, gemini=gemini)
+            run_call(agent, voice_agent.CallState("uuid-end-vm", agent.config))
+            self.assertEqual(
+                channel_commands(agent, "uuid-end-vm")[-1],
+                "uuid_kill uuid-end-vm normal_clearing",
+            )
+            transcript = self.read_transcript(tmpdir, "uuid-end-vm")
+            self.assertEqual(transcript[-1]["reason"], "agent_end")
 
 
 class DispatchTest(unittest.TestCase):
