@@ -1246,10 +1246,10 @@ class VoicemailHandoverSpec(unittest.TestCase):
 
     DEPOSIT = "voicemail_1000"
 
-    def make_agent(self, tmpdir, deposit=DEPOSIT, **overrides):
+    def make_agent(self, tmpdir, deposit=DEPOSIT, gemini=None, **overrides):
         if deposit is not None:
             overrides["AGENT_VOICEMAIL_DESTINATION"] = deposit
-        return AgentLoopTest.make_agent(self, tmpdir, env_overrides=overrides)
+        return AgentLoopTest.make_agent(self, tmpdir, env_overrides=overrides, gemini=gemini)
 
     def handover(self, uuid):
         return f"uuid_transfer {uuid} {self.DEPOSIT} XML default"
@@ -1333,7 +1333,9 @@ class VoicemailHandoverSpec(unittest.TestCase):
             write_credential(tmpdir, "gemini_key", "PLACEHOLDER-OWNER-MUST-REPLACE")
             write_credential(tmpdir, "esl_pass", "pw")
             write_credential(tmpdir, "system_prompt", "be helpful")
-            env = agent_config(tmpdir, AGENT_VOICEMAIL_DESTINATION=self.DEPOSIT)
+            # No human destination either: the unconfigured agent has
+            # nothing but the mailbox to offer.
+            env = agent_config(tmpdir, transfer_destination="", AGENT_VOICEMAIL_DESTINATION=self.DEPOSIT)
             with mock.patch.dict(os.environ, env):
                 config = voice_agent.Config()
             agent = voice_agent.Agent(config, FakeGemini())
