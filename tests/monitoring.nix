@@ -122,7 +122,10 @@ in
     )
     healthy.wait_until_fails("systemctl start telephony-health.service")
     journal = healthy.succeed("journalctl -u telephony-health --no-pager | tail -5")
-    assert "agent greeting not rendered (last_error: none)" in journal, journal
+    # last_error is whatever the agent last recorded (an ESL connect
+    # retry from before FreeSWITCH listened), so only the stable prefix
+    # of the verdict is pinned here; the canned payloads pin the rest.
+    assert "agent greeting not rendered (last_error: " in journal, journal
     assert "read journalctl -u telephony-agent for the greeting render line" in journal, journal
 
     # A stand-in now answers /health with a RENDERED agent, so the rest of
