@@ -135,6 +135,34 @@ in
               echo "telephony-health: agent is down or ESL-disconnected" >&2
               exit 1
             fi
+            # A mute agent is the one failure every other gate misses: the
+            # render finished (or failed) BEFORE the health server came up,
+            # so an unrendered greeting still answers 200 with esl true while
+            # the agent answers with a tone and transfers every call with
+            # zero turns (the 2026-12-29 production shape). The verdict is a
+            # jq parse, never a grep: a missing field or a non-JSON body
+            # fails too (a parse error must not read as rendered). No
+            # retries: only a reload or a restart changes the render state.
+            agent_greeting=$(
+              echo "$agent_health" | ${pkgs.jq}/bin/jq -r '
+                if type != "object" then
+                  "state unknown: the payload is not a JSON object"
+                elif (.greeting_rendered | type) != "boolean" then
+                  "state unknown: the payload carries no boolean greeting_rendered"
+                elif .greeting_rendered then
+                  "rendered"
+                else
+                  "not rendered"
+                end
+              ' 2>/dev/null
+            ) || agent_greeting="state unknown: the payload is not JSON ($agent_health)"
+            if [ "$agent_greeting" != rendered ]; then
+              agent_last_error=$(
+                echo "$agent_health" | ${pkgs.jq}/bin/jq -r '.last_error // "none"' 2>/dev/null
+              ) || agent_last_error=unknown
+              echo "telephony-health: agent greeting $agent_greeting (last_error: $agent_last_error): the agent answers with a tone and transfers every call; read journalctl -u telephony-agent for the greeting render line" >&2
+              exit 1
+            fi
           ''}
           ${lib.optionalString (cfg.monitoring.requireGatewayReg && registeredGateways != { }) ''
             # A losing registration means no PSTN calls in or out.
