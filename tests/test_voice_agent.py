@@ -456,8 +456,11 @@ class GeminiHttpTest(unittest.TestCase):
         content = step["content"]
         self.assertEqual(content[1]["type"], "audio")
         self.assertEqual(content[1]["mime_type"], "audio/wav")
-        self.assertEqual(content[1]["sample_rate"], 8000)
-        self.assertEqual(content[1]["channels"], 1)
+        # The live API answers 400 to both fields on a WAV input part (A/B
+        # 2026-12-03): `Rate and channels are only supported for TYPE_L16
+        # audio.`
+        self.assertNotIn("sample_rate", content[1])
+        self.assertNotIn("channels", content[1])
         self.assertEqual(
             base64.b64decode(content[1]["data"]),
             WAV_BYTES,
@@ -483,7 +486,7 @@ class GeminiHttpTest(unittest.TestCase):
         )
         self.assertIs(body["store"], False)
 
-    def test_speak_requests_wav_eight_k_and_returns_wav(self):
+    def test_speak_requests_wav_and_returns_wav(self):
         self.next_reply = {
             "output": [
                 {
@@ -504,7 +507,10 @@ class GeminiHttpTest(unittest.TestCase):
         self.assertEqual(body["input"][0]["type"], "user_input")
         self.assertEqual(body["response_format"]["type"], "audio")
         self.assertEqual(body["response_format"]["mime_type"], "audio/wav")
-        self.assertEqual(body["response_format"]["sample_rate"], 8000)
+        # The live API answers 400 `Request contains an invalid argument.`
+        # to a sample_rate here (A/B 2026-12-03); the WAV comes back at
+        # 24 kHz and FreeSWITCH resamples on playback.
+        self.assertNotIn("sample_rate", body["response_format"])
         self.assertEqual(
             body["generation_config"]["speech_config"],
             [{"voice": "Kore", "language": "en-US"}],
@@ -547,7 +553,10 @@ class GoldenRequestBodyTest(GeminiHttpTest):
     key, a dropped `store: false`, a changed response_format — that
     leaves every individual assertion green. When one of these fails,
     regenerate the golden DELIBERATELY (the API contract changed), never
-    by reflex."""
+    by reflex. One contract is settled by wire, not by docs: the live API
+    answers 400 to `sample_rate` in an audio/wav response_format and to
+    `sample_rate`/`channels` on an audio/wav input part (A/B 2026-12-03),
+    so the goldens carry neither and both Gemini stubs refuse them."""
 
     def test_transcribe_body_is_golden(self):
         self.next_reply = {"output": [{"content": [{"type": "text", "text": "hello"}]}]}
@@ -569,8 +578,6 @@ class GoldenRequestBodyTest(GeminiHttpTest):
                                 "type": "audio",
                                 "mime_type": "audio/wav",
                                 "data": base64.b64encode(WAV_BYTES).decode(),
-                                "sample_rate": 8000,
-                                "channels": 1,
                             },
                         ],
                     }
@@ -578,6 +585,9 @@ class GoldenRequestBodyTest(GeminiHttpTest):
                 "store": False,
             },
         )
+        audio_part = self.requests[0]["body"]["input"][0]["content"][1]
+        self.assertNotIn("sample_rate", audio_part)
+        self.assertNotIn("channels", audio_part)
 
     def test_chat_body_is_golden(self):
         self.next_reply = {"output": [{"content": [{"type": "text", "text": "Hi."}]}]}
@@ -625,12 +635,14 @@ class GoldenRequestBodyTest(GeminiHttpTest):
                 "response_format": {
                     "type": "audio",
                     "mime_type": "audio/wav",
-                    "sample_rate": 8000,
                 },
                 "generation_config": {"speech_config": [{"voice": "Kore", "language": "en-US"}]},
                 "store": False,
             },
         )
+        body = self.requests[0]["body"]
+        self.assertEqual(body["response_format"], {"type": "audio", "mime_type": "audio/wav"})
+        self.assertNotIn("sample_rate", body["response_format"])
 
     def test_speak_body_is_golden_in_the_mapped_language(self):
         self.next_reply = {
