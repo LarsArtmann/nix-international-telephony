@@ -82,8 +82,6 @@ class GeminiClient:
             "type": "audio",
             "mime_type": "audio/wav",
             "data": base64.b64encode(wav_bytes).decode("ascii"),
-            "sample_rate": 8000,
-            "channels": 1,
         }
 
     def transcribe(self, wav_bytes):
@@ -163,7 +161,6 @@ class GeminiClient:
             "response_format": {
                 "type": "audio",
                 "mime_type": "audio/wav",
-                "sample_rate": 8000,
             },
             "generation_config": {
                 "speech_config": [
