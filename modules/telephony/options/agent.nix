@@ -161,6 +161,21 @@ in
         '';
       };
 
+      voicemailMember = lib.mkOption {
+        type = lib.types.nullOr digitString;
+        default = null;
+        example = "1000";
+        description = ''
+          Mailbox the agent hands a caller to when it cannot finish the
+          call (time cap, three silent turns, a model or handler error,
+          no transferDestination): the dialplan gains one internal
+          extension that deposits into this extension's voicemail —
+          the same box a ring group's no-answer uses when its
+          voicemailMember names it. null keeps today's behaviour: those
+          paths hang the caller up. Must be a defined extension.
+        '';
+      };
+
       maxTurns = lib.mkOption {
         type = lib.types.ints.positive;
         default = 20;
