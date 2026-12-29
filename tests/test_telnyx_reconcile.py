@@ -556,6 +556,52 @@ class ReconcilerTests(unittest.TestCase):
         self.assertTrue(steps[0].report_only)
         self.assertEqual(fake.log, [])
 
+    def test_ai_assistant_greeting_delay_drift_plans_nested_write(self):
+        # Declared 1500 against a live assistant carrying NO
+        # telephony_settings.greeting_delay_ms: the absent field rides the
+        # platform default (250), is reported as that state and is never
+        # silently equal, so one write pins the explicit number. The write
+        # is POST: the assistant update endpoint has no PATCH route.
+        reconcile.DESIRED["ai_assistants"] = [{"name": "Woolly", "model": "kimi", "greeting_delay_ms": 1500}]
+        self.addCleanup(reconcile.DESIRED.pop, "ai_assistants", None)
+        fake = self.converged_host(
+            **{"GET /ai/assistants?page[size]=100": {"data": [{"id": "a1", "name": "Woolly", "model": "kimi"}]}}
+        )
+        steps = self.run_plan(fake)
+        self.assertEqual(len(steps), 1)
+        self.assertEqual(steps[0].verb, "PATCH ai_assistant")
+        self.assertFalse(steps[0].report_only)
+        self.assertIn(
+            "telephony_settings.greeting_delay_ms absent (platform default 250 ms) -> 1500",
+            steps[0].detail,
+        )
+        self.assertEqual(
+            fake.log,
+            [("POST", "/ai/assistants/a1", {"telephony_settings": {"greeting_delay_ms": 1500}})],
+        )
+
+    def test_ai_assistant_undeclared_greeting_delay_writes_nothing(self):
+        # An entry without the key never plans a greeting-delay step, even
+        # when the live assistant carries a value: the lane is opt-in per
+        # entry, so a deployment that pins only name+model is untouched.
+        reconcile.DESIRED["ai_assistants"] = [{"name": "Woolly", "model": "kimi"}]
+        self.addCleanup(reconcile.DESIRED.pop, "ai_assistants", None)
+        fake = self.converged_host(
+            **{
+                "GET /ai/assistants?page[size]=100": {
+                    "data": [
+                        {
+                            "id": "a1",
+                            "name": "Woolly",
+                            "model": "kimi",
+                            "telephony_settings": {"greeting_delay_ms": 2000},
+                        }
+                    ]
+                }
+            }
+        )
+        self.assertEqual(self.run_plan(fake), [])
+
     def test_call_control_app_active_drift_plans_patch(self):
         app_id = "3048844541827221178"
         reconcile.DESIRED["call_control_applications"] = {app_id: {"active": True}}
