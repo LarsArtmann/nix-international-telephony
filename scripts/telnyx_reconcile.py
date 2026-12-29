@@ -31,7 +31,11 @@ managed, absent = untouched, report-only lanes never mutate):
   14. the number deletion lock (unconditional: every number the
       deployment OWNS converges to deletion_lock_enabled = true; an
       unlocked number leaves the account with one DELETE call, and a
-      fresh purchase or port-in arrives unlocked).
+      fresh purchase or port-in arrives unlocked), and
+  15. the stored assistants' greeting delay (per AI entry, optional:
+      telephony_settings.greeting_delay_ms, the wait after answer before
+      the greeting starts; an absent live field rides the platform
+      default and is never silently equal).
 
 The desired state lives with the DEPLOYMENT, never in this public repo
 (DIDs, domains and resource ids are deployment facts). Expected shape,
@@ -55,8 +59,10 @@ all keys required (see REQUIRED_DESIRED_KEYS):
                                          # signup + VOICE OTP are portal
                                          # steps the API cannot replay)
       "ai_assistants": [                 # OPTIONAL: AI assistants to keep
-        {"name": "…", "model": "…"}     # present with the pinned model
-      ],                                  # (missing assistant = report-only;
+        {"name": "…", "model": "…",      # present with the pinned model;
+         "greeting_delay_ms": 1500}      # an entry's optional delay (0-2000)
+      ],                                  # pins telephony_settings.greeting_delay_ms
+                                         # (missing assistant = report-only;
                                          # full config is taste, snapshotted
                                          # deployment-side, never reconciled)
       "call_control_applications": {     # OPTIONAL: app id -> pins (id-keyed:
@@ -942,7 +948,8 @@ def build_plan(state):
     # the operator action, never claims API-convergible drift.
     steps.extend(whatsapp_steps(state))
 
-    # AI assistants: presence + model only. The full configuration
+    # AI assistants: presence + model, plus the optional per-entry greeting
+    # delay (greeting_delay_steps below). The rest of the configuration
     # (instructions, voice, greeting, integrations) is owner taste that
     # evolves faster than a desired-state file — deployments snapshot it
     # (e.g. telnyx/assistants.<name>.snapshot.json) instead of reconciling
@@ -977,6 +984,8 @@ def build_plan(state):
                     ),
                 )
             )
+        if assistant is not None and "greeting_delay_ms" in wanted_assistant:
+            steps.extend(greeting_delay_steps(name, assistant, wanted_assistant["greeting_delay_ms"]))
 
     # Call-control + fax applications: id-keyed pins (apps may carry no
     # human name — the API's first_name is nullable). `active` is always
@@ -1380,6 +1389,60 @@ def deletion_lock_steps(state):
             )
         )
     return steps
+
+
+# The stored assistant's greeting delay, telephony_settings.greeting_delay_ms:
+# the platform's wait after answer before the assistant starts its greeting
+# (0-2000 ms; unset rides the platform default). The dial payload's per-call
+# assistant block cannot carry it, so the stored assistant is the only lever
+# on a greeting that talks over the far end's first hello.
+GREETING_DELAY_MAX_MS = 2000
+GREETING_DELAY_DEFAULT_MS = 250
+
+
+def greeting_delay_steps(name, assistant, wanted_delay):
+    """Plan one write when the stored greeting delay is not the declared one.
+
+    Only an entry that DECLARES greeting_delay_ms reaches this lane: every
+    other assistant entry plans nothing here, whatever it carries live.
+    The live value is read from the assistants LIST record (the detail GET
+    returns telephony_settings null, live-proven 2026-11-01). An absent
+    live field is never equal to a declared value: it rides the platform
+    default, which Telnyx may move, so the plan names that state and
+    writes the explicit number.
+
+    The write is POST: the assistant update endpoint has no PATCH route
+    (OpenAPI spec3, team-telnyx/openapi), and every update saves a
+    version and promotes it (promote_to_main defaults true).
+    """
+    if (
+        not isinstance(wanted_delay, int)
+        or isinstance(wanted_delay, bool)
+        or not 0 <= wanted_delay <= GREETING_DELAY_MAX_MS
+    ):
+        raise ReconcileError(
+            f"ai_assistants[{name}].greeting_delay_ms must be an integer 0..{GREETING_DELAY_MAX_MS}, "
+            f"got {wanted_delay!r}"
+        )
+    telephony = assistant.get("telephony_settings") or {}
+    current = telephony.get("greeting_delay_ms")
+    if current == wanted_delay:
+        return []
+
+    def post_greeting_delay(client, state, assistant=assistant, delay=wanted_delay):
+        client.post(
+            f"/ai/assistants/{assistant['id']}",
+            {"telephony_settings": {"greeting_delay_ms": delay}},
+        )
+
+    live = f"absent (platform default {GREETING_DELAY_DEFAULT_MS} ms)" if current is None else repr(current)
+    return [
+        Step(
+            "PATCH ai_assistant",
+            f"{name}: telephony_settings.greeting_delay_ms {live} -> {wanted_delay}",
+            post_greeting_delay,
+        )
+    ]
 
 
 def preflight(client):
