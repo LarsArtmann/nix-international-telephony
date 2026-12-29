@@ -48,6 +48,17 @@ AGENT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/mod
 LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
+# The two request shapes the live API answered 400 on 2026-12-03: a WAV
+# response_format carrying sample_rate, and a WAV input part carrying
+# sample_rate or channels. The stub answers with the recorded bodies.
+REFUSED_RESPONSE_FORMAT = {"error": {"message": "Request contains an invalid argument.", "code": "invalid_request"}}
+REFUSED_AUDIO_PART = {"error": {"message": "Rate and channels are only supported for TYPE_L16 audio."}}
+
+
+def is_wav(block):
+    return (block.get("mime_type") or block.get("mimeType") or "").lower() == "audio/wav"
+
+
 class FakeGeminiHttp(threading.Thread):
     """A real loopback HTTP stand-in for the Gemini API.
 
@@ -56,10 +67,15 @@ class FakeGeminiHttp(threading.Thread):
     (reply with audio), an audio input block means transcription (reply
     with the caller's words), anything else is the chat turn (reply with
     the scripted answer, which may carry an [ACTION: ...] directive).
+    The two request shapes the live API refused on 2026-12-03 get its
+    recorded 400 instead, so a payload that regresses back to one of
+    them fails here rather than passing behind a permissive peer.
 
     Capture: no wire capture exists for the Gemini API (keyed cloud peer) — the response
     envelopes are transcribed from the Interactions API docs and OpenAPI spec,
-    request shapes verified against ai.google.dev primary docs 2026-11-14."""
+    request shapes verified against ai.google.dev primary docs 2026-11-14; the two
+    400s are the provider's recorded answers to the deployed payloads in a live A/B
+    on 2026-12-03 (first body verbatim, second message text only)."""
 
     def __init__(
         self,
@@ -92,9 +108,9 @@ class FakeGeminiHttp(threading.Thread):
                     self.end_headers()
                     self.wfile.write(raw)
                     return
-                payload = harness.reply_for(body)
+                status, payload = harness.reply_for(body)
                 raw = json.dumps(payload).encode()
-                self.send_response(200)
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
@@ -111,8 +127,22 @@ class FakeGeminiHttp(threading.Thread):
         return f"http://127.0.0.1:{self.port}"
 
     def reply_for(self, body):
+        """(status, body): the recorded 400 for a request shape the live API
+        refuses, else the 200 answer to the call's shape."""
+        response_format = body.get("response_format")
+        if isinstance(response_format, dict) and is_wav(response_format) and "sample_rate" in response_format:
+            return 400, REFUSED_RESPONSE_FORMAT
+        for step in body.get("input", []):
+            for block in step.get("content", []):
+                if (
+                    isinstance(block, dict)
+                    and block.get("type") == "audio"
+                    and is_wav(block)
+                    and ("sample_rate" in block or "channels" in block)
+                ):
+                    return 400, REFUSED_AUDIO_PART
         if "response_format" in body:
-            return {
+            return 200, {
                 "output": [
                     {
                         "content": [
@@ -132,7 +162,7 @@ class FakeGeminiHttp(threading.Thread):
                     text = self.transcript
         if text is None:
             text = self.chat_replies.pop(0) if self.chat_replies else "I can help."
-        return {"output": [{"content": [{"type": "text", "text": text}]}]}
+        return 200, {"output": [{"content": [{"type": "text", "text": text}]}]}
 
     def run(self):
         self.httpd.serve_forever()
