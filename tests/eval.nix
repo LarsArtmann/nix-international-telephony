@@ -1451,8 +1451,7 @@ let
         eventSocketPassword = "eval";
         inherit agent;
       }
-    ."dialplan/default.xml"
-    .text;
+      ."dialplan/default.xml".text;
   agentBase = {
     extension = "9100";
     answerDids = [ ];
@@ -1462,15 +1461,20 @@ let
   };
   agentDepositCheck =
     if
-      agentDialplanText agentBase
-      == agentDialplanText (agentBase // {
-        voicemailMember = null;
-      })
+      agentDialplanText agentBase == agentDialplanText (
+        agentBase
+        // {
+          voicemailMember = null;
+        }
+      )
       && !(hasInfix "voicemail_" (agentDialplanText agentBase))
       && hasInfix ''expression="^voicemail_1001$"'' (
-        agentDialplanText (agentBase // {
-          voicemailMember = "1001";
-        })
+        agentDialplanText (
+          agentBase
+          // {
+            voicemailMember = "1001";
+          }
+        )
       )
     then
       "PASS: the agent voicemail deposit renders only for a set voicemailMember"
