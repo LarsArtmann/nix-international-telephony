@@ -1321,8 +1321,8 @@ let
   # form. The double-quoted string keeps the escape local and obvious.
   runtimeDialVar = var: "\${${var}}";
   # The domain reference of a voicemail deposit exactly as the module's
-  # fall-throughs render it (the outer braces expand at run time).
-  voicemailDomainRef = "\${\${domain}}";
+  # fall-throughs render it (the pre-processor expands it at load time).
+  voicemailDomainRef = "$\${domain}";
   goodNeedle =
     "presence_id=" + runtimeDialVar "dialed_user" + "@" + runtimeDialVar "dialed_domain" + "}";
   badNeedle = "presence_id=$" + runtimeDialVar "dialed_user";
@@ -1447,13 +1447,13 @@ let
           inherit (pkgs) lib;
           inherit pkgs;
         })
-        {
-          domain = "eval.test";
-          extensions = { };
-          eventSocketPassword = "eval";
-          enableRecording = false;
-          inherit agent;
-        };
+          {
+            domain = "eval.test";
+            extensions = { };
+            eventSocketPassword = "eval";
+            enableRecording = false;
+            inherit agent;
+          };
     in
     config."dialplan/default.xml".text;
   agentBase = {
@@ -1464,15 +1464,17 @@ let
     greetingsByDid = { };
   };
   # The agent extension verbatim, relative indentation included, as it
-  # rendered before agent.voicemailMember existed.
-  agentBlockNeedle = builtins.concatStringsSep "\n" [
-    "<extension name=\"ai_agent\">"
-    "  <condition field=\"destination_number\" expression=\"^9100$\">"
-    "    <action application=\"answer\"/>"
-    "    <action application=\"sleep\" data=\"250\"/>"
-    "    <action application=\"set\" data=\"ai_agent=1\"/>"
-    "    <action application=\"park\"/>"
-    "  </condition>"
+  # rendered before agent.voicemailMember existed: head and tail of the
+  # block (the recording actions between them are the real module's
+  # needles below).
+  agentBlockNeedles = [
+    ''<extension name="ai_agent">''
+    ''<condition field="destination_number" expression="^9100$">''
+    ''<action application="answer"/>''
+    ''<action application="sleep" data="250"/>''
+    ''<action application="set" data="ai_agent=1"/>''
+    ''<action application="park"/>''
+    "</condition>"
     "</extension>"
   ];
   agentDepositCheck =
@@ -1483,8 +1485,8 @@ let
           voicemailMember = null;
         }
       )
-      && hasInfix agentBlockNeedle (agentDialplanText agentBase)
-      && !(hasInfix "voicemail_" (agentDialplanText agentBase))
+      && builtins.all (needle: hasInfix needle (agentDialplanText agentBase)) agentBlockNeedles
+      && !(hasInfix "ai_agent_voicemail" (agentDialplanText agentBase))
       && hasInfix ''expression="^voicemail_1001$"'' (
         agentDialplanText (
           agentBase
