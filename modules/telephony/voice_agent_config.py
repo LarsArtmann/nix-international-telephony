@@ -110,6 +110,10 @@ class Config:
         self.languages_by_did = env_json("AGENT_LANGUAGES_BY_DID", {})
         self.greetings_by_did = env_json("AGENT_GREETINGS_BY_DID", {})
         self.transfer_destination = env("AGENT_TRANSFER_DESTINATION", "")
+        # Dialplan destination of the voicemail deposit the module generates
+        # for services.telephony.agent.voicemailMember; empty = a call the
+        # agent cannot finish is hung up (the behaviour without a member).
+        self.voicemail_destination = env("AGENT_VOICEMAIL_DESTINATION", "")
         self.max_turns = env_int("AGENT_MAX_TURNS", 20)
         self.turn_max_seconds = env_int("AGENT_TURN_MAX_SECONDS", 10)
         self.max_call_seconds = env_int("AGENT_MAX_CALL_SECONDS", 600)

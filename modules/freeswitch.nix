@@ -444,7 +444,7 @@ let
 
   # The agent's voicemail deposit (agent.voicemailMember; not rendered
   # without one): the telephony-agent service transfers a call it cannot
-  # finish — time cap, silence, an error, no human destination — here
+  # finish (time cap, silence, an error, no human destination) here
   # over the event socket instead of hanging the caller up, so the caller
   # keeps the chance to leave a message in the mailbox the ring group's
   # no-answer uses. Scoped like every other voicemail deposit of this
