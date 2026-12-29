@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-29 — the reconciler's assistant model write rides the update route)
+
+- **The AI assistant model lane of `scripts/telnyx_reconcile.py` writes
+  `POST /ai/assistants/{id}`, not a PATCH the API has no route for.** A
+  model drift was planned as `client.patch` on the stored assistant, but
+  Telnyx's OpenAPI spec (`team-telnyx/openapi`, `openapi/spec3.json`,
+  fetched 2026-12-29) lists `/ai/assistants/{assistant_id}` as GET, POST
+  and DELETE only: the lane had never been exercised live and its first
+  real `--apply` would have failed. The write is now the same update the
+  greeting-delay lane rides: `{"model": "<pinned model>"}`, the request's
+  top-level `model` field (`UpdateAssistantRequestWithPromotion`, no
+  other field sent; every update saves and promotes an assistant
+  version). The plan line keeps its `PATCH ai_assistant` label: it names
+  the planned write, not the HTTP verb. The test stub now refuses a PATCH
+  on `/ai/assistants/*` like the wire does, so no lane can hide behind it
+  again. No live call was made for this fix.
+
 ### Fixed (2026-12-29 — the health check fails on an agent whose greeting never rendered)
 
 - **`telephony-health` fails when the agent's `/health` carries
