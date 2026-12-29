@@ -1468,14 +1468,8 @@ let
   # block (the recording actions between them are the real module's
   # needles below).
   agentBlockNeedles = [
-    ''<extension name="ai_agent">''
-    ''<condition field="destination_number" expression="^9100$">''
-    ''<action application="answer"/>''
-    ''<action application="sleep" data="250"/>''
-    ''<action application="set" data="ai_agent=1"/>''
-    ''<action application="park"/>''
-    "</condition>"
-    "</extension>"
+    "<extension name=\"ai_agent\">\n  <condition field=\"destination_number\" expression=\"^9100$\">\n    <action application=\"answer\"/>\n    <action application=\"sleep\" data=\"250\"/>"
+    "    <action application=\"set\" data=\"ai_agent=1\"/>\n    <action application=\"park\"/>\n  </condition>\n</extension>"
   ];
   agentDepositCheck =
     if
