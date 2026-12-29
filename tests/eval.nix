@@ -1320,6 +1320,9 @@ let
   # single-dollar braces (${dialed_user}), not the doubled pre-processor
   # form. The double-quoted string keeps the escape local and obvious.
   runtimeDialVar = var: "\${${var}}";
+  # The domain reference of a voicemail deposit exactly as the module's
+  # fall-throughs render it (the outer braces expand at run time).
+  voicemailDomainRef = "\${\${domain}}";
   goodNeedle =
     "presence_id=" + runtimeDialVar "dialed_user" + "@" + runtimeDialVar "dialed_domain" + "}";
   badNeedle = "presence_id=$" + runtimeDialVar "dialed_user";
@@ -1375,6 +1378,9 @@ let
             systemPromptFile = "/run/secrets/agent-prompt";
             apiKeyFile = "/run/secrets/gemini-key";
             transferDestination = "2000";
+            # The mailbox the ring group's no-answer defaults to: the
+            # agent's failure paths hand a caller to the same box.
+            voicemailMember = "1001";
             languageByDid."441632960961" = "de-DE";
             greetingByDid."441632960961" = "Guten Tag";
           };
@@ -1397,6 +1403,7 @@ let
       && agentUnit.environment.GEMINI_TTS_MODEL == "gemini-3.8-flash-lite-tts"
       && agentUnit.environment.GEMINI_VOICE == "Kore"
       && agentUnit.environment.AGENT_TRANSFER_DESTINATION == "2000"
+      && agentUnit.environment.AGENT_VOICEMAIL_DESTINATION == "voicemail_1001"
       && agentUnit.environment.AGENT_TURNS_DIR == "/var/lib/telephony/recordings/ai-turns"
       && agentUnit.environment.HTTP_PORT == "8070"
       && agentUnit.environment.AGENT_LANGUAGES_BY_DID == "{\"441632960961\":\"de-DE\"}"
@@ -1425,6 +1432,50 @@ let
       "PASS: agent service wiring (Gemini credentials + env, recordings access, turn/transcript dirs)"
     else
       "FAIL: agent service wiring incomplete";
+
+  # agent.voicemailMember promises no change for any other user: a tree
+  # without the member (null, or an attrset that never heard of the key,
+  # what a consumer of flake.lib.telephony.mkFreeSwitchConfig may pass)
+  # must render the default dialplan byte-identical to the agent it always
+  # had, and only a set member adds the deposit. Pure generator calls: no
+  # nixosSystem, no build.
+  agentDialplanText =
+    agent:
+    (import ../modules/freeswitch.nix {
+      inherit (pkgs) lib;
+      inherit pkgs;
+    })
+      {
+        domain = "eval.test";
+        extensions = { };
+        eventSocketPassword = "eval";
+        inherit agent;
+      }
+    ."dialplan/default.xml"
+    .text;
+  agentBase = {
+    extension = "9100";
+    answerDids = [ ];
+    accountcode = null;
+    languagesByDid = { };
+    greetingsByDid = { };
+  };
+  agentDepositCheck =
+    if
+      agentDialplanText agentBase
+      == agentDialplanText (agentBase // {
+        voicemailMember = null;
+      })
+      && !(hasInfix "voicemail_" (agentDialplanText agentBase))
+      && hasInfix ''expression="^voicemail_1001$"'' (
+        agentDialplanText (agentBase // {
+          voicemailMember = "1001";
+        })
+      )
+    then
+      "PASS: the agent voicemail deposit renders only for a set voicemailMember"
+    else
+      "FAIL: the agent voicemail deposit changed a tree without a member, or did not render for one";
 
   # The shared recordings directory is created for every module that
   # has a path under the tree, with or without call recording: the lens
@@ -2499,6 +2550,7 @@ in
           identitiesAbsentCheck
           faxCheck
           agentCheck
+          agentDepositCheck
           lensCheck
           recordingsDirCheck
           lensAuthCheck
@@ -2536,7 +2588,7 @@ in
         xmls = mapAttrsToList (_: directoryXml) tlsEvals;
         inherit publicDialplanXml ringGroupDidToplevel;
         inherit ringhookToplevel;
-        inherit agentDefaultXml agentPublicXml;
+        inherit agentDefaultXml agentPublicXml voicemailDomainRef;
         secretsDirXml = secretsXmls."directory/default.xml";
         secretsEsXml = secretsXmls."autoload_configs/event_socket.conf.xml";
         secretsExtXml = secretsXmls."sip_profiles/external.xml";
@@ -2706,7 +2758,7 @@ in
           *) echo "$webEdgeAcmeNegativeCheck"; exit 1 ;;
         esac
         # CRM + file-sourced TURN + messaging + whatsapp + identities + agent + lens wiring must land in the config.
-        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$agentCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$phoneApiCheck" "$lensHealthCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
+        for check in "$crmCheck" "$webphoneLensCheck" "$webphoneLensNegativeCheck" "$turnFileCheck" "$messagingCheck" "$whatsappCheck" "$whatsappNoopCheck" "$messagingSignatureCheck" "$messagingNoKeyCheck" "$ringhookCheck" "$csrfCheck" "$identitiesCheck" "$identitiesAbsentCheck" "$faxCheck" "$agentCheck" "$agentDepositCheck" "$lensCheck" "$recordingsDirCheck" "$lensAuthCheck" "$lensOidcCheck" "$phoneApiCheck" "$lensHealthCheck" "$lensGrowCheck" "$lensFreshnessNoPollerCheck" "$lensCspOrphanReportOnlyCheck" "$webphoneSystemDbCheck" "$pushCheck" "$pushNegativeCheck" "$webphoneMetricsCheck" "$asrCheck" "$asrNegativeCheck" "$textagentCheck" "$oauth2Check" "$quotaCheck"; do
           case "$check" in
             PASS*) ;;
             *) echo "$check"; exit 1 ;;
@@ -2731,6 +2783,16 @@ in
         for needle in 'expression="^9100$"' 'data="ai_agent=1"' 'application="park"' '_ai_agent.wav'; do
           grep -F "$needle" "$agentDefaultXml" > /dev/null || {
             echo "FAIL: default dialplan lost an agent needle: $needle"
+            exit 1
+          }
+        done
+        # The agent's voicemail deposit (agent.voicemailMember): ONE
+        # internal extension in the default context that deposits into the
+        # member's mailbox, shaped like every other fall-through; the
+        # service env above carries its destination.
+        for needle in 'name="ai_agent_voicemail"' 'expression="^voicemail_1001$"' "<action application=\"voicemail\" data=\"default $voicemailDomainRef 1001\"/>"; do
+          grep -F "$needle" "$agentDefaultXml" > /dev/null || {
+            echo "FAIL: default dialplan lost the agent voicemail deposit: $needle"
             exit 1
           }
         done
