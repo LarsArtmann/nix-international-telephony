@@ -429,18 +429,19 @@ let
   # loop. Parked channels sit in silence between turns. The agent's
   # voicemail deposit rides the same block, so a tree without a member
   # renders exactly as before the option existed.
-  agentEntry = optionalString (agent != null) ''
-    <extension name="ai_agent">
-      <condition field="destination_number" expression="^${escapeXML agent.extension}$">
-        <action application="answer"/>
-        <action application="sleep" data="250"/>
-        ${optionalString enableRecording (recordingActions "ai_agent")}
-        <action application="set" data="ai_agent=1"/>
-        <action application="park"/>
-      </condition>
-    </extension>
-  ''
-  + agentVoicemailEntry;
+  agentEntry =
+    optionalString (agent != null) ''
+      <extension name="ai_agent">
+        <condition field="destination_number" expression="^${escapeXML agent.extension}$">
+          <action application="answer"/>
+          <action application="sleep" data="250"/>
+          ${optionalString enableRecording (recordingActions "ai_agent")}
+          <action application="set" data="ai_agent=1"/>
+          <action application="park"/>
+        </condition>
+      </extension>
+    ''
+    + agentVoicemailEntry;
 
   # The agent's voicemail deposit (agent.voicemailMember; not rendered
   # without one): the telephony-agent service transfers a call it cannot
@@ -452,15 +453,16 @@ let
   # like their fall-through (answer, a beat, voicemail). The destination
   # carries letters, so no phone dials it: only the transfer reaches it.
   agentVoicemailEntry =
-    optionalString (agent != null && agent ? voicemailMember && agent.voicemailMember != null) ''
-    <extension name="ai_agent_voicemail">
-      <condition field="destination_number" expression="^voicemail_${escapeXML agent.voicemailMember}$">
-        <action application="answer"/>
-        <action application="sleep" data="1000"/>
-        <action application="voicemail" data="default ''$''${domain} ${agent.voicemailMember}"/>
-      </condition>
-    </extension>
-  '';
+    optionalString (agent != null && agent ? voicemailMember && agent.voicemailMember != null)
+      ''
+        <extension name="ai_agent_voicemail">
+          <condition field="destination_number" expression="^voicemail_${escapeXML agent.voicemailMember}$">
+            <action application="answer"/>
+            <action application="sleep" data="1000"/>
+            <action application="voicemail" data="default ''$''${domain} ${agent.voicemailMember}"/>
+          </condition>
+        </extension>
+      '';
 
   gatewayList = lib.mapAttrsToList (name: g: g // { inherit name; }) gateways;
   # Least-cost routing: ascending priority, then name for determinism.
