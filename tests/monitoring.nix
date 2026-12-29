@@ -149,12 +149,14 @@ in
     healthy.wait_until_succeeds("systemctl start telephony-health.service")
 
     # --- Agent greeting gate, canned payloads: only a rendered agent passes ---
-    # The unrendered payload is the 2026-12-29 production leg; the other
-    # two prove the parse never reads a missing field or a non-JSON body
-    # as rendered.
+    # The unrendered payload is the 2026-12-29 production leg; the
+    # truncated answer still carries the esl literal the ESL gate greps
+    # for, so it reaches the greeting gate and proves a parse error never
+    # reads as rendered (a body without the literal already dies at the
+    # ESL gate as "down or ESL-disconnected").
     mute = '{"agent": "telephony-agent", "esl": true, "calls_active": 0, "calls_total": 0, "key": "present", "greeting_rendered": false, "last_error": "greeting render: HTTP 503 upstream unavailable"}'
     fieldless = '{"agent": "telephony-agent", "esl": true, "calls_active": 0, "calls_total": 0, "key": "present", "last_error": null}'
-    not_json = "<html><body>502 Bad Gateway</body></html>"
+    not_json = '{"agent": "telephony-agent", "esl": true, "calls_active": 0, "calls_total": 0, "key": "present", "greeting_rendered": tr'
 
     def fails_with(body, message):
         healthy.succeed(f"printf '%s' '{body}' > /tmp/agent-health-body")
