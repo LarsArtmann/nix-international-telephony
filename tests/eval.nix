@@ -1436,9 +1436,9 @@ let
   # agent.voicemailMember promises no change for any other user: a tree
   # without the member (null, or an attrset that never heard of the key,
   # what a consumer of flake.lib.telephony.mkFreeSwitchConfig may pass)
-  # must render the default dialplan byte-identical to the agent it always
-  # had, and only a set member adds the deposit. Pure generator calls: no
-  # nixosSystem, no build.
+  # must render the agent block exactly as before the option existed, and
+  # only a set member adds the deposit. Pure generator calls (recording
+  # off keeps the needle short): no nixosSystem, no build.
   agentDialplanText =
     agent:
     (import ../modules/freeswitch.nix {
@@ -1449,6 +1449,7 @@ let
         domain = "eval.test";
         extensions = { };
         eventSocketPassword = "eval";
+        enableRecording = false;
         inherit agent;
       }
       ."dialplan/default.xml".text;
@@ -1459,6 +1460,18 @@ let
     languagesByDid = { };
     greetingsByDid = { };
   };
+  # The agent extension verbatim, relative indentation included, as it
+  # rendered before agent.voicemailMember existed.
+  agentBlockNeedle = builtins.concatStringsSep "\n" [
+    "<extension name=\"ai_agent\">"
+    "  <condition field=\"destination_number\" expression=\"^9100$\">"
+    "    <action application=\"answer\"/>"
+    "    <action application=\"sleep\" data=\"250\"/>"
+    "    <action application=\"set\" data=\"ai_agent=1\"/>"
+    "    <action application=\"park\"/>"
+    "  </condition>"
+    "</extension>"
+  ];
   agentDepositCheck =
     if
       agentDialplanText agentBase == agentDialplanText (
@@ -1467,6 +1480,7 @@ let
           voicemailMember = null;
         }
       )
+      && hasInfix agentBlockNeedle (agentDialplanText agentBase)
       && !(hasInfix "voicemail_" (agentDialplanText agentBase))
       && hasInfix ''expression="^voicemail_1001$"'' (
         agentDialplanText (
