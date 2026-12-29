@@ -18,7 +18,9 @@ managed, absent = untouched, report-only lanes never mutate):
      the lane the FreeSWITCH gateway actually authenticates as),
   6. OVP whitelisted destinations per profile (set-compared),
   7. the messaging profile's country allowlist + alpha sender,
-  8. AI assistants present with pinned models (multi-entry, name+model),
+  8. AI assistants present with pinned models (multi-entry, name+model;
+     a model drift is written as a POST update, the endpoint has no
+     PATCH route),
   9. call-control application pins (id-keyed, report-only today),
   10. extra managed phone numbers (each onto a connection and/or
       messaging profile),
@@ -954,8 +956,14 @@ def build_plan(state):
     # evolves faster than a desired-state file — deployments snapshot it
     # (e.g. telnyx/assistants.<name>.snapshot.json) instead of reconciling
     # it. A MISSING assistant is therefore report-only; a model drift is
-    # an actionable PATCH (Telnyx rejects the PATCH honestly when the
-    # target model needs a BYOK key the assistant lacks — error 10015).
+    # an actionable write: POST /ai/assistants/{id} carrying the drift
+    # key as the assistant object's top-level `model` field (the spec
+    # lists GET, POST and DELETE on that path, no PATCH, so the lane
+    # rides the same update as greeting_delay_steps below). The step
+    # keeps its `PATCH ai_assistant` label: it names the planned write,
+    # the deployment runbooks pin that wording. Telnyx refuses the write
+    # honestly when the target model needs a BYOK key the assistant
+    # lacks (error 10015).
     for wanted_assistant in DESIRED.get("ai_assistants") or []:
         name = wanted_assistant["name"]
         assistant = next(
@@ -978,7 +986,7 @@ def build_plan(state):
                 Step(
                     "PATCH ai_assistant",
                     f"{name}: model {assistant.get('model')!r} -> {wanted_assistant['model']!r}",
-                    lambda client, state, assistant=assistant, wanted=wanted_assistant: client.patch(
+                    lambda client, state, assistant=assistant, wanted=wanted_assistant: client.post(
                         f"/ai/assistants/{assistant['id']}",
                         {"model": wanted["model"]},
                     ),
