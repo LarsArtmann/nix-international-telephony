@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2026-12-29 — the voice agent's Gemini requests no longer carry a field the API refuses)
+
+- **`speak()` and `transcribe()` send only the shapes the live API
+  answers 200.** The agent does not use generateContent; it POSTs to
+  `{GEMINI_API_BASE}/interactions`
+  (`modules/telephony/voice_agent_gemini.py`), and two of its three
+  request shapes carried a field the provider refuses. The TTS request's
+  `response_format` had `sample_rate: 8000` next to `type: audio` and
+  `mime_type: audio/wav`; the caller's audio input part had
+  `sample_rate: 8000` and `channels: 1`. Those three lines are deleted
+  and nothing else changed: the model id `gemini-3.8-flash-lite-tts` is
+  current (the models page lists it) and
+  `generation_config.speech_config` as a list of `{voice, language}` is
+  the documented shape. The returned WAV is 24 kHz, passes `ensure_wav`
+  untouched, and FreeSWITCH resamples it on playback.
+- **The recorded A/B of 2026-12-03 (the production key, the deployed
+  payloads) is the whole proof; no live call was made for this fix.**
+  TTS with `sample_rate` 8000 answers `400` with the body
+  `{"error":{"message":"Request contains an invalid argument.","code":"invalid_request"}}`;
+  the identical request without `sample_rate` answers 200 with one
+  `audio/wav` block (RIFF rate 24000). The input part with both fields
+  answers `400 Rate and channels are only supported for TYPE_L16
+  audio.`; without them it answers 200.
+- **What it cost.** A refused greeting render fails all three attempts
+  at boot, so no greeting WAV exists and every call takes the
+  not-configured path without one Gemini turn: transfer to the
+  configured destination, and a transcript of two lines with zero turns
+  ending in `transferred_unconfigured`. Production shows exactly that
+  from at least 2026-11-18 while `/health` kept answering 200 with
+  `greeting_rendered: false`. The second repair matters on its own:
+  without it the agent would speak but hear nothing, because a failed
+  `transcribe()` leaves the caller text empty and three empty turns end
+  in the silence farewell. Both suites stayed green because both Gemini
+  test peers answered 200 to any shape.
+- **The stubs are strict.** `tests/gemini_stub.py` (the peer of the
+  `telephony-agent` VM test) and `FakeGeminiHttp` in
+  `tests/test_voice_agent_e2e.py` answer 400 with the two recorded
+  bodies, exactly to the two refused shapes (an `audio/wav`
+  `response_format` carrying `sample_rate`; an `audio/wav` input part
+  carrying `sample_rate` or `channels`) and 200 to everything else.
+  `tests/test_voice_agent.py` pins the accepted bodies: both goldens
+  carry neither field and assert its absence. Proven red once on
+  loopback: the deployed shapes get the recorded 400s from both stubs
+  and the real client with the three lines re-injected fails with
+  `HTTP 400`; the fixed client gets 200.
+- **Not yet live.** The fix reaches the pbx host only through the
+  deployment repo's relock onto this module and the switch after it.
+  The proof is a `greeting_rendered: true` from the host's `/health`
+  and a transcript with turns on a real call; until then the greeting
+  is unproven live, and `FEATURES.md` rates the agent accordingly.
+
 ### Changed (2026-12-23 — `main` merged; both Go inputs relock onto the tips of their merge branches)
 
 - **The webphone input moves `c03e7a3a` -> `004aca40`, the pbx-lens
@@ -3912,7 +3963,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   via `previous_interaction_id` is deliberately unused; the agent resends
   its own transcript). Input audio content carries `sample_rate`/`channels`
   metadata. The response walker stays envelope-tolerant (documented
-  `steps[].content[]`, legacy `candidates[].parts[]`).
+  `steps[].content[]`, legacy `candidates[].parts[]`). (Note
+  2026-12-29: the live API refused that `sample_rate` with 400 from at
+  least 2026-11-18, and the input part's `sample_rate`/`channels` too;
+  both are gone from the requests, see `[Unreleased]`.)
 - `services.telephony.agent` (`modules/telephony/agent.nix` +
   `voice-agent.py` + dialplan wiring in `modules/freeswitch.nix`): a
   loopback stdlib-Python service that answers inbound calls over the
