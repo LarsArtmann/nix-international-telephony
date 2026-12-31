@@ -11,7 +11,7 @@ let
   };
   music = fetchurl {
     url = "https://files.freeswitch.org/releases/sounds/freeswitch-sounds-music-8000-1.0.52.tar.gz";
-    hash = "sha256-JJHcuSppximwPqBw0kg5CKUuLFMN13eR9JpFpNcKqgc=";
+    hash = "sha256-bL9xR/ULuFXEyyASZp88T6ieYM+AqRzoCAEh/oo0/d4=";
   };
 in
 stdenv.mkDerivation {
