@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (2027-01-01 — the reconciler names every number without a port-out PIN)
+
+- **`scripts/telnyx_reconcile.py` reports the port-out gap night after
+  night: a report-only `NOTICE portout pin` step per owned phone number
+  whose live record carries `external_pin` empty (null or the empty
+  string).** The deletion-lock lane (2026-11-06) stops a DELETE; a
+  port-out is the other way a number leaves the account, and a port-out
+  request nobody answers is authorized automatically (Telnyx's port-out
+  quickstart: a response is due within 24 to 48 hours). The lane walks
+  `owned_phone_numbers(state)`, the lock lane's set; a record without the
+  field stays silent (the engine does not guess), and the step never
+  writes: the apply loop prints it as a note and `--drift-exit-code`
+  ignores it, like the WhatsApp VERIFY lane. The owner's decision (set a
+  PIN in the portal, or record the accepted-risk verdict) stays with the
+  owner; this lane only names the gap. Six tests in
+  `tests/test_telnyx_reconcile.py` (null, empty string, set, absent key,
+  unowned number, apply makes no request); the suite count moves from 610
+  to 616.
+
 ### Fixed (2026-12-29 — the reconciler's assistant model write rides the update route)
 
 - **The AI assistant model lane of `scripts/telnyx_reconcile.py` writes
