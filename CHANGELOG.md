@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (2027-01-01 — the prompt tarball pin moves to callie 1.0.53 because upstream removed 1.0.52)
+
+- **`packages/sounds.nix` fetches `freeswitch-sounds-en-us-callie-8000-1.0.53.tar.gz`
+  instead of 1.0.52: the upstream URL of the 1.0.52 file answers HTTP 404
+  since 2027-01-01 00:33 CET, which failed every clean build (the CI run
+  of c4fa61c died in the VM suites on that fetch) after the music tarball
+  of the same version had already been re-packed upstream earlier the same
+  night (the hash fix of the previous entry).** 1.0.53 is a superset of
+  1.0.52: the same 1,224 prompt files plus seven IVR prompts, nothing
+  removed (compared by tar listing against the last local copy of 1.0.52),
+  so every phrase the dial plans and the modules name still resolves. The
+  derivation version reads `callie-1.0.53-music-1.0.52`, the two packs are
+  pinned independently. The music pack stays on the 1.0.52 file upstream
+  serves today. `docs/lessons/freeswitch.md` carries the lesson: that host
+  is not an archive, and the durable fix is a mirror under owner control
+  (the deployment repo tracks it as the tarball-mirror decision).
+
 ### Added (2027-01-01 — the reconciler names every number without a port-out PIN)
 
 - **`scripts/telnyx_reconcile.py` reports the port-out gap night after
