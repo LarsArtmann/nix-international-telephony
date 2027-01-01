@@ -20,6 +20,15 @@ later lines.
 `freeswitch-sounds-en-us-callie-8000-1.0.52.tar.gz` (the name without
 `-8000-` 404s). Music pack: `freeswitch-sounds-music-8000-1.0.52.tar.gz`.
 
+## Upstream re-packs and drops old sound tarballs (2027-01-01)
+
+`files.freeswitch.org` is not an archive: it re-packed the music 1.0.52
+tarball (hash mismatch, fixed 2027-01-01) and removed callie 1.0.52 (HTTP
+404 from 2027-01-01 00:33 CET), so every clean build failed. The pin moved
+to callie 1.0.53 (a superset: the same 1,224 prompt files plus seven IVR
+prompts). The durable fix is a tarball mirror under owner control; until
+it exists, a 404 on a pinned tarball is this lesson again.
+
 ## Upstream module shape
 
 The upstream `services.freeswitch` module copies `${package}/share/
