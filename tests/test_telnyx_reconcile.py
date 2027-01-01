@@ -1753,5 +1753,97 @@ class ReconcilerDeletionLockTests(unittest.TestCase):
         self.assertEqual(fake.log, [("PATCH", f"/phone_numbers/{NUMBER_ID}", self.LOCK_BODY)])
 
 
+
+class ReconcilerPortoutPinTests(unittest.TestCase):
+    """Family 16, the port-out PIN: every OWNED number whose live
+    external_pin is empty is named in ONE report-only VERIFY step — the
+    deletion lock stops a delete, never a port-out. Same ownership rule
+    as the lock lane (named by the desired state, or attached to the
+    desired connection or messaging profile). A record WITHOUT the field
+    plans nothing: the engine does not know that shape, so it stays
+    silent. Field provenance (no wire capture, no spec transcription):
+    external_pin read null on every number of the account this engine
+    runs against, 2026-11-06 — hence the fail-safe on the key."""
+
+    run_plan = ReconcilerTests.run_plan
+    converged_host = ReconcilerTests.converged_host
+    other_record = ReconcilerDeletionLockTests.other_record
+    main_against = ReconcilerDeletionLockTests.main_against
+    FOREIGN_CONNECTION_ID = ReconcilerDeletionLockTests.FOREIGN_CONNECTION_ID
+    PIN_VERB = "NOTICE portout pin"
+
+    def pin_host(self, primary_pin, *others):
+        """A converged, locked account whose primary number carries
+        external_pin = `primary_pin` (None reads as null), followed by
+        `others` (full number records). The default fixture carries NO
+        external_pin key: that is the fail-safe shape of its own test."""
+        fake = self.converged_host()
+        primary = number_record(connection_id=CREATED_CONNECTION_ID)
+        primary["external_pin"] = primary_pin
+        fake.store["GET /phone_numbers?page[size]=100"] = {"data": [primary, *others]}
+        return fake
+
+    @staticmethod
+    def pin_detail(number, pin):
+        return (
+            f"{number}: port-out PIN is empty (external_pin {pin!r}) — a port-out request "
+            "not answered within one to two days is authorized automatically; the owner "
+            "sets a PIN in the portal or records the accepted-risk verdict on the todo row"
+        )
+
+    def test_null_pin_plans_one_report_only_step_and_the_drift_gate_stays_green(self):
+        # The 2026-11-06 live shape: the key is there, the value is null.
+        # Report-only: it prints in every plan and never counts as drift.
+        fake = self.pin_host(None)
+        client = reconcile.TelnyxClient("test-key", sender=fake)
+        steps = reconcile.build_plan(reconcile.discover(client))
+        self.assertEqual([step.verb for step in steps], [self.PIN_VERB])
+        self.assertTrue(steps[0].report_only)
+        self.assertEqual(steps[0].detail, self.pin_detail(reconcile.DESIRED["phone_number"], None))
+        self.assertEqual(self.main_against(fake, "--drift-exit-code"), 0)
+        self.assertEqual(fake.log, [])  # a dry run mutates nothing
+
+    def test_empty_string_pin_plans_the_same_step(self):
+        fake = self.pin_host("")
+        steps = self.run_plan(fake)
+        self.assertEqual(
+            [step.detail for step in steps],
+            [self.pin_detail(reconcile.DESIRED["phone_number"], "")],
+        )
+        self.assertTrue(steps[0].report_only)
+        self.assertEqual(fake.log, [])
+
+    def test_set_pin_plans_nothing(self):
+        fake = self.pin_host("4271")
+        self.assertEqual(self.run_plan(fake), [])
+        self.assertEqual(fake.log, [])
+
+    def test_record_without_the_pin_field_plans_nothing(self):
+        # A response that omits the key is no proof of an empty PIN: the
+        # lane does not know that shape, so it says nothing (the default
+        # fixture carries no external_pin key — exactly that shape).
+        fake = self.converged_host()
+        self.assertNotIn("external_pin", fake.number)
+        self.assertEqual(self.run_plan(fake), [])
+        self.assertEqual(self.main_against(fake, "--drift-exit-code"), 0)
+
+    def test_unowned_number_with_a_null_pin_is_left_alone(self):
+        foreign = dict(
+            self.other_record("+15550100001", "3053900000000000001", connection_id=self.FOREIGN_CONNECTION_ID),
+            external_pin=None,
+        )
+        fake = self.pin_host("4271", foreign)
+        self.assertEqual(self.run_plan(fake), [])
+        self.assertEqual(fake.log, [])
+
+    def test_apply_makes_no_request_for_the_step(self):
+        # FakeTelnyx raises on any unscripted request and logs every
+        # mutation: the passing --apply run with an empty log IS the
+        # never-writes proof (the step prints as a NOTE and is skipped).
+        fake = self.pin_host(None)
+        self.assertEqual(self.main_against(fake, "--apply"), 0)
+        self.assertEqual(fake.log, [])
+
+
 if __name__ == "__main__":
     unittest.main()
