@@ -37,7 +37,11 @@ managed, absent = untouched, report-only lanes never mutate):
   15. the stored assistants' greeting delay (per AI entry, optional:
       telephony_settings.greeting_delay_ms, the wait after answer before
       the greeting starts; an absent live field rides the platform
-      default and is never silently equal).
+      default and is never silently equal), and
+  16. the port-out PIN (report-only: every OWNED number whose live
+      external_pin is empty is named in every plan — a port-out nobody
+      answers is authorized within one to two days; a record without
+      the field stays silent).
 
 The desired state lives with the DEPLOYMENT, never in this public repo
 (DIDs, domains and resource ids are deployment facts). Expected shape,
@@ -1259,6 +1263,7 @@ def build_plan(state):
 
     steps.extend(recording_steps(state))
     steps.extend(deletion_lock_steps(state))
+    steps.extend(portout_pin_steps(state))
 
     return steps
 
@@ -1394,6 +1399,40 @@ def deletion_lock_steps(state):
                 "PATCH number deletion lock",
                 f"{record.get('phone_number')}: deletion_lock_enabled {current!r} -> True",
                 patch_lock,
+            )
+        )
+    return steps
+
+
+def portout_pin_steps(state):
+    """Report-only VERIFY steps, one per OWNED number whose port-out
+    PIN is empty.
+
+    The deletion lock stops a delete, never a port-out: a request nobody
+    answers is authorized by the carrier within one to two days, and the
+    guard is the number's PIN (external_pin) — owner taste (an owner-held
+    value, or an explicit accepted-risk verdict), so the lane never
+    writes. It names the gap in every plan and never counts as drift.
+    Fail-safe on the field name: a live record WITHOUT the key plans
+    nothing (the engine does not know that shape, so it stays silent); a
+    null or empty value is the finding.
+    """
+    steps = []
+    for record in owned_phone_numbers(state):
+        if "external_pin" not in record:
+            continue
+        pin = record["external_pin"]
+        if pin:
+            continue
+        steps.append(
+            Step(
+                "VERIFY portout pin",
+                f"{record.get('phone_number')}: port-out PIN is empty (external_pin {pin!r}) — "
+                "a port-out request not answered within one to two days is authorized "
+                "automatically; the owner sets a PIN in the portal or records the "
+                "accepted-risk verdict on the todo row",
+                lambda client, state: None,
+                report_only=True,
             )
         )
     return steps
