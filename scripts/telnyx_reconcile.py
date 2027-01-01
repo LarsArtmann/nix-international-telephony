@@ -1426,7 +1426,7 @@ def portout_pin_steps(state):
             continue
         steps.append(
             Step(
-                "VERIFY portout pin",
+                "NOTICE portout pin",
                 f"{record.get('phone_number')}: port-out PIN is empty (external_pin {pin!r}) — "
                 "a port-out request not answered within one to two days is authorized "
                 "automatically; the owner sets a PIN in the portal or records the "
